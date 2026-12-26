@@ -9,9 +9,9 @@ import {identitySync, io} from '../lib/appColors.js';
 import {appLaunchPlatformData} from '../lib/desktopActions.js';
 import {Dnf5, NO_TIMEOUT, dnf5Activatable, dnf5IsAtomic, dnf5NotAuthorized, dnf5SystemBus,
     waitForOfflineDownload} from '../lib/dnf5.js';
-import {CHECK_TIMING, OS_UPDATES_ENABLED, OS_UPDATES_REMINDER, OS_UPDATES_PATH, OS_UPDATES_XML,
+import {CHECK_TIMING, OS_UPDATES_ENABLED, OS_UPDATES_REMINDER, OS_UPDATES_URGENT_SINCE, OS_UPDATES_PATH, OS_UPDATES_XML,
     applyOfflineStatus, authorizationRefused, backgroundDownload, offlineUpdateKind, osNames, osUpdateAboutView, osUpdateCanCheck, osUpdateDue,
-    osUpdateState, reminderDelay, skipUpdate} from '../lib/osUpdates.js';
+    osUpdateState, reminderDelay, skipUpdate, updateUrgent} from '../lib/osUpdates.js';
 import {updateIndicator} from '../lib/updateIndicator.js';
 import {sessionExit} from '../lib/sessionExit.js';
 
@@ -395,6 +395,7 @@ export class OsUpdatesFeature {
             }, cancellable);
             cancellable.set_error_if_cancelled();
             Object.assign(session, result, {downloadFailure: false, checkFailed: false, checkedAt: unixTime()});
+            this._settings.set_int64(OS_UPDATES_URGENT_SINCE, session.urgent ? session.lastUpdate : 0);
             if (backgroundDownload(session, this._conditions(), this._settings.get_string(OS_UPDATES_REMINDER), wallTime()))
                 this._download(false);
         } catch {
@@ -469,7 +470,10 @@ export class OsUpdatesFeature {
         const ready = unlocked && phase === 'ready';
         this._suppressBanner = unlocked && (ready || phase === 'downloading' || (phase === 'available' && !session.unauthorized));
         this._clearSource('_reminderSource');
-        const delay = ready ? reminderDelay(session, this._settings.get_string(OS_UPDATES_REMINDER), wallTime()) : 0;
+        const delay = ready ? reminderDelay({
+            urgent: updateUrgent(session, this._settings.get_int64(OS_UPDATES_URGENT_SINCE)),
+            lastUpdate: session.lastUpdate,
+        }, this._settings.get_string(OS_UPDATES_REMINDER), wallTime()) : 0;
         if (delay > 0) {
             this._reminderSource = after(delay, () => {
                 this._reminderSource = 0;

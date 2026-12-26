@@ -35,6 +35,45 @@ Static fallbacks as in spec 24 Rev 23's neutral palette.
 Accessibility: the track is a group named "Windows to show"; segments are radio buttons with their checked state. Cards on another desk are named
 `${title}, ${desk}`.
 
+## Rev 2: the card row slides and scrolls (user, 2026-12-26)
+
+With more windows than fit, the panel stops 16 from the screen's sides and the row scrolls behind it (spec 24 A). Until now the row jumped, and only keys, hover
+and the two buttons moved it.
+
+- **Slide:** a new scroll position is reached in 200 ms (300 ms for a scroll button's page), `STANDARD_DECELERATE`, from where the row is drawn at that moment. At once
+  with reduced motion or animations off, before the popup shows, when its cards are rebuilt, and while the panel changes width.
+- **Keyboard:** a slide started by a key begins at most one card step (184) from its end, so a held Tab never leaves the selected card behind and wrapping from the last
+  window to the first doesn't fly past every card.
+- **Wheel:** one notch moves one card step; down and right go to later windows. A notch during a slide adds to its end point. High-resolution wheels move by their fraction of a notch:
+  Mutter sends every wheel movement as a smooth event marked emulated, plus a discrete one per half to full notch, so the smooth one counts and the discrete one is dropped.
+- **Touchpad** (and other continuous sources): the row follows the fingers, 10 px per scroll unit as in `lib/smoothScroll.js`, along the axis that moved more. No fling.
+- Scrolling works wherever the pointer is while the popup shows, and does nothing when all cards fit.
+- **Selection:** wheel and touchpad don't move it by themselves. A card that comes under a pointer resting on the row is selected, as with hover; a scroll that brings no other card there, such as one
+  past the end, keeps the selection. Selection by a card moving under the pointer never scrolls the row; only real pointer motion brings a partly hidden card into view, and not during a slide.
+- The row isn't mirrored in right-to-left languages, so directions aren't either.
+
+## Rev 3: the row fades at an edge with more cards (user picked mockup A, 2026-12-26)
+
+- **Fade:** where the row goes on past the viewport, the cards fade to nothing over the viewport's last 56 px.
+  Its strength follows the drawn place: none at the end of the list, full from 56 px away. No fade when all cards fit. The scroll buttons stay beside the row.
+- **How:** the panel is opaque without frosted glass, so a gradient strip in the panel's color over each edge gives the same picture as fading the cards, and its opacity is the strength.
+  No offscreen: one over the row would soften every preview at fractional scale and turn off their corner copy (spec 145 Rev 9). With frosted glass there is no color to fade to, so an
+  alpha shader (`lib/edgeFade.js`) runs on the viewport, whose cards already use offscreen clips there. The choice is made when the popup opens, like the clips'.
+- **Selection:** a card selected by the keyboard, or selected when the popup opens, stops with its ring clear of the fade, except at the ends of the list, where there is none.
+  Real pointer motion brings a card only fully into the viewport, so it can sit partly in the fade: moving it further would slide the next card under the pointer and the row would run away.
+- **Scroll buttons:** a page is the number of whole cards that fit between the two fades, so no window is only ever seen faded. The first page from either
+  end is 56 px shorter where a full one would leave a card in the fade on both pages.
+
+## Rev 4: Alt+` opens Quick Switch with one app's windows (user, 2026-12-26)
+
+Alt+` and Super+` (`switch-group`, `switch-group-backward`) opened GNOME's own switcher. They now open Quick Switch with only the windows of one app.
+
+- **App:** the focused window's app. With no focused window on this desk, the app of the most recent window in the list. Apps are told apart by `Shell.WindowTracker.get_window_app()`, as the card icons are.
+- **Everything else is Alt+Tab's:** the desk switch and its choice, desk names, order, first selection, 150 ms delay, quick tap, motion, keys. Changing the choice applies the app rule again to the new list.
+- **Keys in the popup:** the `switch-group` keys move through the cards shown, like Tab, and Tab does the same here. Whichever key opened the popup decides its windows until it closes.
+- **One window:** its card shows alone, as with Alt+Tab.
+- With the taskbar off, on the lock screen and after disable, GNOME's own switcher handles the keys again.
+
 ## B. Search engines
 
 `drawer-search-engine` gains Bing, Brave Search, Ecosia and Startpage; the lists show Bing, Brave Search, DuckDuckGo, Ecosia, Google, Startpage. DuckDuckGo stays the default.
@@ -52,8 +91,14 @@ sets its own. No cookies, no cache, as before. Left out: Kagi (needs an account)
 
 ## Checks
 - `tools/web-suggestions-test.js`, `tools/settings-index-test.js`, `tools/dynamic-color-test.js`, `tools/quick-switch-windows-test.js`.
-- Probe `quickSwitch` at every lane: all desks, current desk, desk names, keyboard, outside change, empty desk, one desk.
+- Probe `quickSwitch` at every lane: all desks, current desk, desk names, keyboard, outside change, empty desk, one desk;
+  Rev 2 with 18 cards: key slide, wrap, wheel, touchpad, button page, hover during a scroll, reduced motion.
+  Rev 3: fade strength at both ends and mid-row, the selected card clear of the fade, paging, no effect when all cards fit.
+  Rev 4: Alt+` with two windows of one app beside another app, both directions, both desk choices, no focused window.
 
 ## Known limits
+- While the panel grows from one or two cards to more than fit (150 ms), the selected card's ring can pass through the left fade.
+- If frosted glass turns on while the popup is open (Alt still held), the row's edge is cut off instead of faded until it opens again.
+- Dragging the row with a finger on a touchscreen doesn't scroll it; the scroll buttons do.
 - With Andromeda's desks off and GNOME's dynamic workspaces on, GNOME's spare empty workspace counts as a desk, so the switch shows.
 - If an administrator locks the GNOME key, the switch shows the choice but can't change it.

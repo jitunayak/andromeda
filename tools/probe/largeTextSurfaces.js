@@ -504,7 +504,7 @@ export async function largeTextSurfaces(ext, check, api) {
             await withAlt('quick switch', async () => {
                 try {
                     quickSwitch._handler(global.display, global.display.focus_window, null, {
-                        is_reversed: () => false, get_mask: () => Clutter.ModifierType.MOD1_MASK,
+                        get_name: () => 'switch-applications', is_reversed: () => false, get_mask: () => Clutter.ModifierType.MOD1_MASK,
                     });
                     if (await until('quick switch shown', () => quickSwitch._panel?.mapped && !quickSwitch._timeline))
                         await inspect('quick switch', quickSwitch._panel);

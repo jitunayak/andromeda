@@ -739,7 +739,7 @@ async function frostedGlass(ext, check) {
             ['quick-switch', () => {
                 quickSwitch._modifierReleased = () => false;
                 quickSwitch._handler(global.display, null, null,
-                    {is_reversed: () => false, get_mask: () => Clutter.ModifierType.MOD1_MASK});
+                    {get_name: () => 'switch-applications', is_reversed: () => false, get_mask: () => Clutter.ModifierType.MOD1_MASK});
                 return {host: quickSwitch._panel, settled: () => quickSwitch._panel?.visible && !quickSwitch._timeline};
             }, () => {
                 quickSwitch.close(false);

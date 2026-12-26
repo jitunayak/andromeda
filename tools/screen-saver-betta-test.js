@@ -47,7 +47,7 @@ function checkSwim(seed) {
     const fish = new Betta(seed, 40);
     const previous = [];
     const point = [0, 0, 0];
-    let hid = false, returned = false;
+    let hid = false, returned = false, tailOutside = false;
     for (let frame = 0; frame <= 10 * 60 * 30; frame++) {
         if (frame)
             fish.advance(1 / 30);
@@ -60,16 +60,19 @@ function checkSwim(seed) {
         const spine = fish.spine();
         if (!(fish.size > .4 - 1e-9 && fish.size < .7701))
             throw new Error(`Seed ${seed}, frame ${frame} size ${fish.size}`);
-        // The tail fin reaches a little past the last node.
-        fish.place(spine, spine.length / 4 - 1, point);
-        const reach = 200 * .8 * fish.size, drop = 262 * .8 * fish.size;
-        if (!(point[0] >= 14 && point[0] <= 1266 && point[1] >= reach && point[1] <= 800 - drop))
-            throw new Error(`Seed ${seed}, frame ${frame}: the tail fin leaves the screen at ${point[0]}, ${point[1]}`);
+        const {gap, cross, age} = fish.goal;
+        if (gap && !cross && age > 60)
+            throw new Error(`Seed ${seed}, frame ${frame}: waited ${age} s at gap ${gap}`);
+        const margin = 77 * fish.size * .95;
         for (let i = 0; i < spine.length / 4; i++) {
             fish.place(spine, i, point);
             const x = point[0], y = point[1], z = point[2];
-            if (!(x >= 0 && x <= 1280 && y >= 0 && y <= 800))
-                throw new Error(`Seed ${seed}, frame ${frame}, node ${i} outside the screen at ${x}, ${y}`);
+            if (i < 10) {
+                if (!(x >= 20 && x <= 1260 && y >= margin && y <= 800 - margin))
+                    throw new Error(`Seed ${seed}, frame ${frame}, body node ${i} at ${x}, ${y} needs margins of 20 and ${margin}`);
+            } else {
+                tailOutside ||= x < 0 || x > 1280 || y < 0 || y > 800;
+            }
             if (!frame) {
                 previous.push(point.slice());
                 continue;
@@ -94,10 +97,13 @@ function checkSwim(seed) {
     const before = JSON.stringify(fish);
     fish.advance(0);
     assert(JSON.stringify(fish) === before, 'a redraw at the same time leaves the fish still');
+    return tailOutside;
 }
 
+let tailOutside = false;
 for (const seed of [1, 2, 3, 4, 5, 6, 15, 25, 71])
-    checkSwim(seed);
+    tailOutside = checkSwim(seed) || tailOutside;
+assert(tailOutside, 'at least one tail node leaves the screen across all seeds');
 
 const a = new Betta(1, 40), b = new Betta(1, 40), c = new Betta(2, 40);
 let different = false;

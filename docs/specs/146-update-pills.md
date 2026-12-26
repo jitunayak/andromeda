@@ -210,6 +210,10 @@ least 10 `upgraded` packages counts, so installing one app that pulls in a depen
 31 days ago, so on a younger Fedora install every update counts as "installed". It needs no network and no password. Read it with the startup status as well as with each check, so the
 dot also comes back after sign-in on a metered connection.
 
+Each successful check saves the last full update time for an important or critical security fix, or zero otherwise.
+On sign-in the saved time brings the dot back if it is nonzero and still matches the last full update.
+The first successful check in the session takes precedence.
+
 While ready and waiting for the interval, a one-shot timer refreshes the dot when the reminder is due, even on a metered connection.
 The background download uses the same rule without `ready`.
 
@@ -273,6 +277,8 @@ The status row stays, with its actions. Changed text: failed download "The downl
   text and hidden check box, no GNOME Software calls, a dialog without a choice keeps the check box, lock hides the dot, switch off removes everything,
   disable leaves nothing. Check Restart with a stale pending bit, lock during a slow cancel, failed Reboot followed by stock Power off and a reminder
   becoming due on a metered connection without a check. Large Text at 1.6666667.
+- Probe `osUpdates`: with a weekly reminder, check for an important security fix and sign in again on a metered connection.
+  Expect the dot without a check. With a newer full update, expect the rows alone.
 - On a Fedora 45 VM (dnf5daemon 5.4.10, 2026-12-24, the daemon calls only, without the Shell): **checked.** Prepare leaves nothing scheduled, and a plain restart keeps the
   downloaded packages and `download-complete`. `poweroff`, schedule, restart: installs, then powers off by itself. `poweroff_after` stays true after a cancel, so the reset is needed.
 

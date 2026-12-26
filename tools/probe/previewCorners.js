@@ -159,7 +159,7 @@ export async function previewCornersProbe(ext, check, helpers) {
         feature._modifierReleased = () => false;
         try {
             feature._handler(global.display, null, null,
-                {is_reversed: () => false, get_mask: () => Clutter.ModifierType.MOD1_MASK});
+                {get_name: () => 'switch-applications', is_reversed: () => false, get_mask: () => Clutter.ModifierType.MOD1_MASK});
             await until('Quick Switch at rest', () => feature._panel?.mapped && !feature._timeline &&
                 feature._cards.every(card => card.preview.has_allocation()));
             if (glass) {

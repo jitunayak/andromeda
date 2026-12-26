@@ -1009,6 +1009,10 @@
       <default>'week'</default>
       <summary>Interval between Fedora update reminders</summary>
     </key>
+    <key name="os-updates-urgent-since" type="x">
+      <default>0</default>
+      <summary>Last full update when an important security fix was found, 0 if none</summary>
+    </key>
     <key name="firmware-updates-enabled" type="b">
       <default>true</default>
       <summary>Notify about critical firmware updates for connected devices</summary>

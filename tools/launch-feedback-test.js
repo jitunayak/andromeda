@@ -1,5 +1,5 @@
 // Run with gjs -m tools/launch-feedback-test.js.
-import {activationFeedback, hopFrame, launchState, launchTarget} from '../lib/launchFeedback.js';
+import {activationFeedback, hopFrame, launchNotice, launchState, launchTarget} from '../lib/launchFeedback.js';
 
 function equal(actual, expected, label) {
     if (JSON.stringify(actual) !== JSON.stringify(expected))
@@ -35,6 +35,25 @@ for (const reason of ['disable', 'lock', 'session change']) {
 }
 equal(launchState('closing', 'closed'), 'ended', 'exit finished');
 equal(launchState('ended', 'delay'), 'ended', 'a late event cannot revive the launch');
+
+const launch = {name: 'Maps', restore: false, hadWindows: false, hasWindows: false, strayWindow: false,
+    seenWindow: true, noticed: false, modal: false};
+for (const event of ['stopped', 'timeout']) {
+    equal(launchNotice({...launch, event, processGone: true}), {
+        title: "Maps didn't open", body: 'It closed before its window appeared.', retry: true,
+    }, `${event} with a gone process`);
+    equal(launchNotice({...launch, event, processGone: false}), {
+        title: 'Maps is taking longer than usual', body: "It hasn't opened a window yet. It may still be starting.", retry: false,
+    }, `${event} with a live or unknown process`);
+    for (const processGone of [true, false])
+        equal(launchNotice({...launch, event, processGone, seenWindow: false}), null, `${event} stays silent without a remembered window`);
+    for (const silent of ['restore', 'hadWindows', 'hasWindows', 'strayWindow', 'noticed', 'modal']) {
+        for (const processGone of [true, false])
+            equal(launchNotice({...launch, event, processGone, [silent]: true}), null, `${event} stays silent for ${silent}`);
+    }
+}
+for (const event of ['failed', 'mapped', 'existing-focus', 'cancel', 'closed', 'delay', 'splash'])
+    equal(launchNotice({...launch, event, processGone: true}), null, `${event} stays silent`);
 
 const slot = (name, visible = true) => ({name, _slot: {visible}});
 const app = slot('combined app');

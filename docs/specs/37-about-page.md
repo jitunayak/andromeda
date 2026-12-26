@@ -1253,3 +1253,19 @@ Dev: `"version": 74` stays, `"version-name": "nightly-12262026"`. Public: a quie
 `tools/release-stable.sh --quiet --add-items --version-name "Public Beta"`. The user asked for all of it in one release and lifted the feature freeze for these features only.
 **In:** 164 (Alt+Tab across desks, four more search engines), 126 Rev 2 (seven Rewrite styles, tagged Beta), 162 Rev 5 (no stall on the way back to the password) and Rev 6 (At a Glance beside the saver's clock).
 Dev's What's New drops its oldest entry (cap 10). Checked with unit tests, lint and targeted probes; no full sweep (user's choice).
+
+## *Rev 99* the Spiral is the logo (user, 2026-12-26)
+The user picked the original Spiral (two arms and a core) as the logo of Andromeda and Andromeda OS. It replaces the dotted galaxy
+wherever that stood for the app; the galaxy easter egg stays as it is.
+- **`icons/andromeda-logo.svg`**: 96 px tile, white mark on `#3186ff`, 22 px corners. A copy of `branding/logo/logo.svg` in the Andromeda OS repo,
+  where the master and its generator live. Fixed brand color: it doesn't follow the wallpaper.
+- **About header**: the 96 px tile replaces the static `GalaxyView` from the Page section above.
+- **`docs/branding/`**: `logo.svg`, `banner.svg` and `social-preview.{svg,png}` show the tile in place of the galaxy; same texts, layout and dark card.
+- Unchanged: the About this computer icon (`andromeda-app-about.svg`), also used by the "Update installed" notification.
+
+## *Rev 100* nightly-12262026-2, still version 74 (2026-12-26)
+Dev: `"version": 74` stays, `"version-name": "nightly-12262026-2"`. Public: a quiet update under the same name with new What's New items, as in Rev 98.
+**In:** 164 Rev 2 and Rev 3 (the Alt+Tab row slides, scrolls and fades at an edge with more windows), 164 Rev 4 (Alt+` shows one app's windows; the user asked for it, so the freeze is lifted for it only),
+146 Rev 3 (the update dot for an important security fix stays after signing in again),
+132 Rev 2 (a message when an app opens no window), 162 Rev 7 (the betta's fins may leave the screen, its body never does; no What's New item) and Rev 99 (the Spiral logo).
+Dev's What's New drops its oldest entry (cap 10). Checked with unit tests, lint and targeted probes; no full sweep (user's choice).

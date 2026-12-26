@@ -344,7 +344,7 @@ Where this section and Rev 3 disagree, this one wins; the four looks and their o
 - **Scene:** Andromeda Outline's look. Seven lit triangle outlines on the look's own colors, and a glass betta that swims freely in depth.
 - **Fish:** a 3D mesh built in code (`lib/screenSaver/bettaMesh.js`), drawn with a depth test to its own picture, then laid over the scene. No picture file.
 - **Motion** (`lib/screenSaver/betta.js`, pure and seeded): it cruises, hovers, looks around, comes to look at the viewer, and turns in tail strokes. Rules that always hold:
-  - It never leaves the screen, fin tips included.
+  - Its body never leaves the screen. Fins and tail may (Rev 7).
   - The five sharp triangles are solid glass at one depth. It gets behind them only by swimming round through the open water on the left or right, never through them.
   - Nearer is larger, from .40 to .77 of the mesh's size.
   - Its bubbles have depth, and are behind it whenever it faces away.
@@ -364,3 +364,12 @@ The first start in a session compiles the shaders and stops the Shell once for 2
 Known limits:
 - A graphics chip more than about 13 times slower than that laptop's can't reach 30 fps even at the smallest size; the rate then halves, as for the other scenes.
 - On a portrait screen the whole scene shrinks to the width, so the fish is small.
+
+## *Rev 7* The betta's fins may leave the screen (user, 2026-12-26)
+
+User: "For the fish screensaver, it's okay if the fish goes off screen, but its body should remain always in view." This replaces Rev 4's rule that the fin tips stay on screen too.
+
+- The body, nose to tail base, always stays inside the 1280x800 units that every screen shows. The tail and fins may pass the edge.
+- The fish now roams the whole scene instead of its middle, and turns at its own pace near an edge.
+- Its rules for the glass, depth, size and bubbles are unchanged.
+- The gaps beside the glass are near the top, so on its way to one the fish also drifts gently up or down to their height. Without that it circled below them for up to 40 s.

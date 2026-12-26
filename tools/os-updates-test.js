@@ -5,7 +5,7 @@ import {io} from '../lib/appColors.js';
 import {Dnf5, DNF_NAME, DNF_PATH, dnf5Activatable, dnf5NotAuthorized, waitForOfflineDownload} from '../lib/dnf5.js';
 import {CHECK_TIMING, DownloadProgress, offlineUpdateKind, osNames, osUpdateAboutView, osUpdateDue,
     applyOfflineStatus, authorizationRefused, backgroundDownload, lastFullUpdate, reminderDue, skipUpdate, skipUpdatePlan,
-    updateMenuRows, updateDialog, osUpdateState, matchesExitType, reminderDelay,
+    updateMenuRows, updateDialog, osUpdateState, matchesExitType, reminderDelay, updateUrgent,
     osUpdatesSwitchTitle, reminderTitle, REMINDER_CHOICES, OS_UPDATES_SWITCH_SUBTITLE, REMINDER_SUBTITLE} from '../lib/osUpdates.js';
 import {andromedaUpdatePhase, updateChipView} from '../lib/updateView.js';
 import {updateGIcon} from '../lib/updateIcons.js';
@@ -34,6 +34,12 @@ assert(CHECK_TIMING.foreignIdle === 60 && CHECK_TIMING.packages === 10 &&
     osUpdateDue({started: 6, attempted: null, packagesDue: 200}) === 186,
 'The earlier of database debounce and regular check is due');
 const now = 40 * 86400;
+assert(updateUrgent({urgent: true, lastUpdate: now}, 0) && !updateUrgent({urgent: false, lastUpdate: now}, now),
+    'The current check takes precedence over saved urgency');
+assert(updateUrgent({lastUpdate: now}, now) && !updateUrgent({lastUpdate: now + 1}, now),
+    'Before a check, saved urgency lasts until the next full update');
+assert(!updateUrgent({lastUpdate: 0}, 0) && !updateUrgent({}, 0),
+    'Zero never restores urgency, even with missing history');
 for (const [interval, days] of [['day', 1], ['week', 7], ['month', 30]]) {
     const lastUpdate = now - days * 86400;
     assert(reminderDelay({lastUpdate}, interval, now - 1) === 1 && reminderDelay({lastUpdate}, interval, now) === 0 &&

@@ -15,7 +15,7 @@ slot initially used a 62×36 dp pill. App icons are 40 dp at 64 dp pitch, with a
 divider and a 12×2 dp running indicator.
 
 ## A. Alt+Tab = Googlebook keyboard quick switch (recommended first)
-Replaces GNOME's app/window switcher popup (Alt+Tab, Super+Tab; Alt+` stays stock) while
+Replaces GNOME's app/window switcher popup (Alt+Tab, Super+Tab; Alt+` and Super+` since spec 164 Rev 4) while
 `taskbar-enabled`.
 - Container: horizontal row centered above the taskbar, bottom **24** above the bar's top,
   **16** from the monitor ends, padding/spacing **16**, radius **28**, fill `surfaceBright`,

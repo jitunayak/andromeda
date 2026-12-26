@@ -35,8 +35,8 @@ import {cubicBezier, setTimelineBezier} from '../lib/easing.js';
 import {IconPlate, setIconCircles, setIconShape, setThemedIcons} from '../lib/iconPlate.js';
 import {DeskIcon} from '../lib/deskIcon.js';
 import {iconShapeRadii} from '../lib/iconShapeGeometry.js';
-import {activationFeedback, DIP_DURATION, HOP_DURATION, HOP_LANDING, hopFrame, LAUNCH_WAIT, launchState, launchTarget,
-    LINE_DELAY, LINE_GROW, RING_FADE, STOP_GRACE} from '../lib/launchFeedback.js';
+import {activationFeedback, DIP_DURATION, HOP_DURATION, HOP_LANDING, hopFrame, LAUNCH_WAIT, launchNotice, launchState, launchTarget,
+    LINE_DELAY, LINE_GROW, NOTICE_DELAY, RING_FADE, STOP_GRACE} from '../lib/launchFeedback.js';
 import {LampEffect} from '../lib/lampEffect.js';
 import {lampSheet} from '../lib/lampSheet.js';
 import {LaunchRing} from '../lib/launchRing.js';
@@ -8513,6 +8513,9 @@ export class TaskbarFeature {
         this._launchTraces = new Set();
         this._launchMapWatches = new Set();
         this._launchFeedback = new Map();
+        this._launchNotices = new Map();
+        this._launchNoticeTimers = new Map();
+        this._launchNoticed = new Set();
         this._newSlotHops = new Map();
         this._restoreLaunch = null;
         this._restoreHopId = 0;
@@ -8591,6 +8594,7 @@ export class TaskbarFeature {
 
     _recordLaunch(app, windows, window, source, restore = false) {
         const id = app.get_id();
+        this._clearLaunchNotice(id);
         const closing = this._launchFeedback.get(id);
         if (closing)
             this._endLaunch(closing, 'cancel');
@@ -8598,6 +8602,7 @@ export class TaskbarFeature {
             app, restore, state: 'started', monitor: source ? source._bar.monitorIndex : null,
             temporary: !this._favorites.isFavorite(id) && !windows.length,
             anchorWindow: window, mappedWindow: null,
+            lastSequence: global.display.list_all_windows().reduce((max, w) => Math.max(max, w.get_stable_sequence()), 0),
             existingWindows: new Set(windows), startingApp: app.state === Shell.AppState.STARTING ? app : null,
             ringSince: null, ringRate: 1, closingAt: 0, closeEvent: null, delayId: 0, stopId: 0,
             animateLine: launchAnimationsEnabled(),
@@ -8742,6 +8747,7 @@ export class TaskbarFeature {
         const window = ownWindow || (stockSwitch ? stockWindows[0] : windows[0]);
         const animate = launchAnimationsEnabled();
         let record = null;
+        let expectLaunch = false;
         if (kind === 'launch') {
             record = this._pendingLaunches.get(id);
             // The app quit and this starts it anew.
@@ -8751,6 +8757,7 @@ export class TaskbarFeature {
             }
             if (!record) {
                 record = this._recordLaunch(app, windows, window, source);
+                expectLaunch = app.state === Shell.AppState.STOPPED;
                 this.syncVisibility();
             }
         }
@@ -8772,16 +8779,24 @@ export class TaskbarFeature {
 
         // An already pending request keeps its first clock and known pid.
         const signal = this._appLaunchedSignal;
+        let launched = false;
         const hook = GObject.signal_add_emission_hook(signal, 0, (_hint, [_context, info, data]) => {
+            if (info.get_id() !== id)
+                return true;
+            launched = true;
             const pid = data?.lookup_value('pid', null)?.unpack();
-            if (!record.pid && info.get_id() === id && pid > 0)
+            if (!record.pid && pid > 0)
                 record.pid = pid;
             return true;
         });
         try {
             if (this._settings.get_boolean('debug-motion-trace') && !record.traceMap)
                 this._traceLaunch(record);
-            return activate();
+            const result = activate();
+            // Shell reports spawn errors itself. Only a successful synchronous spawn emits launched.
+            if (expectLaunch && !launched && app.get_app_info()?.get_boolean('DBusActivatable') === false)
+                this._endLaunch(record, 'failed');
+            return result;
         } catch (error) {
             this._endLaunch(record, 'failed');
             throw error;
@@ -8832,7 +8847,12 @@ export class TaskbarFeature {
     }
 
     _launchAppStateChanged(app) {
-        const record = this._pendingLaunches.get(app.get_id());
+        const id = app.get_id();
+        if (app.state === Shell.AppState.RUNNING) {
+            this._clearLaunchNotice(id);
+            this._launchNoticed.delete(id);
+        }
+        const record = this._pendingLaunches.get(id);
         if (!record)
             return;
         if (app.state === Shell.AppState.STARTING)
@@ -9021,6 +9041,14 @@ export class TaskbarFeature {
             GLib.source_remove(record.stopId);
         record.delayId = record.stopId = 0;
         record.state = state;
+        if (!record.restore && (event === 'timeout' || event === 'stopped')) {
+            const timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, NOTICE_DELAY, () => {
+                this._launchNoticeTimers.delete(record.key);
+                this._notifyLaunch(record, event);
+                return GLib.SOURCE_REMOVE;
+            });
+            this._launchNoticeTimers.set(record.key, timer);
+        }
         if (event !== 'mapped' && !record.mappedWindow)
             this._newSlotHops.delete(record.key);
         if (record.restore && event !== 'mapped' && !record.mappedWindow)
@@ -9049,6 +9077,52 @@ export class TaskbarFeature {
             this._queueNotificationDots();
         this._syncLaunchLines();
         this.queueIconGeometry();
+    }
+
+    _clearLaunchNotice(id) {
+        const timer = this._launchNoticeTimers.get(id);
+        if (timer) {
+            GLib.source_remove(timer);
+            this._launchNoticeTimers.delete(id);
+        }
+        this._launchNotices.get(id)?.destroy();
+    }
+
+    _notifyLaunch(record, event) {
+        const {app, key, restore} = record;
+        const strayWindow = global.display.list_all_windows().some(window => {
+            if (window.get_stable_sequence() <= record.lastSequence || window.is_override_redirect())
+                return false;
+            const owner = getWindowApp(window);
+            return !owner || owner.is_window_backed();
+        });
+        const name = app.get_name();
+        const notice = launchNotice({event, name, restore, hadWindows: record.existingWindows.size > 0,
+            hasWindows: app.get_windows().length > 0, strayWindow, processGone: this._launchProcessGone(record),
+            seenWindow: !!this._windowSizes.get(key), noticed: this._launchNoticed.has(key), modal: Main.modalCount > 0});
+        if (!notice)
+            return;
+
+        const source = new MessageTray.Source({title: name, icon: app.get_icon()});
+        source.connectObject('destroy', () => {
+            if (this._launchNotices.get(key) === source)
+                this._launchNotices.delete(key);
+        }, this);
+        Main.messageTray.add(source);
+        this._launchNotices.set(key, source);
+        this._launchNoticed.add(key);
+        const notification = new MessageTray.Notification({source, title: notice.title, body: notice.body,
+            isTransient: true, urgency: MessageTray.Urgency.NORMAL});
+        if (notice.retry) {
+            notification.addAction('Try again', () => {
+                // Shell destroys the notification after the action returns.
+                if (this._launchNotices.get(key) !== source)
+                    return;
+                this._launchNotices.delete(key);
+                this.activateApp(app);
+            });
+        }
+        source.addNotification(notification);
     }
 
     _releaseLaunchSlot(record, replaced = false) {
@@ -9126,6 +9200,12 @@ export class TaskbarFeature {
 
     _clearLaunchFeedback() {
         const hadLaunches = this._launchFeedback.size > 0;
+        for (const timer of this._launchNoticeTimers.values())
+            GLib.source_remove(timer);
+        this._launchNoticeTimers.clear();
+        for (const source of this._launchNotices.values())
+            source.destroy();
+        this._launchNoticed.clear();
         this._newSlotHops.clear();
         this._clearRestoreHops();
         if (this._restoreLaunch?.hook)

@@ -13,8 +13,7 @@ appear in `journalctl -f -o cat /usr/bin/gnome-shell`.
 - [`AGENTS.md`](../AGENTS.md): engineering rules, including the GNOME Shell pitfalls this project has hit
 - [`docs/specs/`](specs/README.md): one spec per feature, and the workflow for changing them
 - [VM testing](vm-testing.md) on Ubuntu, CachyOS, and Silverblue
-- [`docs/branding/`](branding): the logo and README art, built by `tools/branding/make.py` from
-  the galaxy on the About page
+- [`docs/branding/`](branding): the Spiral logo and README art built by `tools/branding/make.py`
 
 Some internal names, such as settings keys, file names and CSS classes, still use older names for
 features (`magic-pointer`, `tote`, `quick-insert`, `chromeos-`).

@@ -46,6 +46,10 @@ export async function launchUnpinnedProbe(ext, check, {featureReady, paintFrame,
         if (!ready)
             throw new Error(`launchUnpinned: ${label}`);
     };
+    const waitForSilence = async () => {
+        const end = GLib.get_monotonic_time() + 1000000;
+        await until('a second has passed since launch feedback ended', () => GLib.get_monotonic_time() >= end);
+    };
     let feature, drawer, restore, desks, addedDesk, active, mapId;
     const bar = () => feature._bars.find(candidate => candidate.monitorIndex === monitor.index);
     const button = id => bar().buttons.get(id);
@@ -131,7 +135,10 @@ export async function launchUnpinnedProbe(ext, check, {featureReady, paintFrame,
         // Warm GTK and the portal, which can take longer than any wait below.
         configure(never, 0);
         system.lookup_app(never).activate();
-        await until('warm client mapped', () => main(never), 30000);
+        // Only a window that was on screen leaves a remembered size for the launch notices.
+        await until('warm client mapped', () => main(never)?.mapped && main(never).get_frame_rect().width > 0, 30000);
+        const warmFrame = main(never).get_frame_rect();
+        log(`launchUnpinned: warm client frame ${warmFrame.width}x${warmFrame.height}`);
         await close([never]);
         await until('warm client leaves shelf', () => !bar()._orderedApps.length && !bar()._removingButtons.size);
 
@@ -287,20 +294,52 @@ export async function launchUnpinnedProbe(ext, check, {featureReady, paintFrame,
         await close([grid]);
 
         // Quits as soon as it has started.
-        GLib.file_set_contents(controls.get(never), 'stop\n');
-        const quitting = await launch(never);
-        const quitStart = GLib.get_monotonic_time();
-        await until('an app that quits ends its launch before the 15 s', () => quitting.state === 'ended' && !button(never) && idle(), 12000);
-        log(`launchUnpinned: the quit app was gone after ${Math.round((GLib.get_monotonic_time() - quitStart) / 1000)} ms`);
+        const launchAndQuit = async () => {
+            GLib.file_set_contents(controls.get(never), 'stop\n');
+            const quitting = await launch(never);
+            const quitStart = GLib.get_monotonic_time();
+            await until('an app that quits ends its launch before the 15 s', () =>
+                quitting.state === 'ended' && !button(never) && idle(), 12000);
+            log(`launchUnpinned: the quit app was gone after ${Math.round((GLib.get_monotonic_time() - quitStart) / 1000)} ms`);
+        };
+        check('launchUnpinned: the warm client left a remembered size', !!feature._windowSizes.get(never));
+        await launchAndQuit();
 
-        configure(never, -1);
+        const name = system.lookup_app(never).get_name();
+        await until('the quit app posts a notice', () => feature._launchNotices.has(never));
+        const quitSource = feature._launchNotices.get(never);
+        const quitNotice = quitSource?.notifications[0];
+        check('launchUnpinned: the quit app offers a retry', quitNotice?.title === `${name} didn't open` &&
+            quitNotice.actions.length === 1 && quitNotice.actions[0].label === 'Try again');
+        configure(never, 300);
+        quitNotice.actions[0].activate();
+        check('launchUnpinned: retry starts a new launch and clears the notice',
+            !!record(never) && !feature._launchNotices.has(never) && !quitSource.notifications.length);
+        await until('retry opens a window', () => main(never) && idle());
+        await close([never]);
+        await until('retried app leaves shelf', () => !button(never) && !GLib.file_test(`${controls.get(never)}.running`, GLib.FileTest.EXISTS));
+
+        configure(never, 17000);
         const missing = await launch(never);
         await until('windowless app shows its ring and card', () =>
             button(never)._launchRing?._record === missing && feature._launchCard?.record === missing);
         await until('ring and card exit while the windowless slot is still present', () =>
             button(never) && !button(never)._launchRing && missing.state === 'ended' && feature._launchCard?.record === missing, 16500);
         await until('windowless slot leaves after the card', () => !button(never) && !feature._launchCard);
-        GLib.file_set_contents(controls.get(never), 'stop\n');
+        await until('the slow app posts a notice', () => feature._launchNotices.has(never));
+        const slowNotice = feature._launchNotices.get(never)?.notifications[0];
+        check('launchUnpinned: the slow app has a notice without a retry',
+            slowNotice?.title === `${name} is taking longer than usual` && !slowNotice.actions.length);
+        await until('the late window clears the notice', () => main(never) && !feature._launchNotices.has(never));
+        check('launchUnpinned: the late window resets notice history', !feature._launchNoticed.has(never));
+        await close([never]);
+        await until('the late window leaves the shelf', () => !button(never));
+        await launchAndQuit();
+        await until('the first quit after a window posts a notice', () => feature._launchNotices.has(never));
+        await launchAndQuit();
+        await waitForSilence();
+        check('launchUnpinned: the next quit stays silent',
+            !feature._launchNotices.has(never) && !feature._launchNoticeTimers.has(never));
 
         const {placement} = await import(`file://${ext.path}/lib/deskLauncher.js`);
         const savedWindow = (id, desk, stack = 0) => {
@@ -434,6 +473,19 @@ export async function launchUnpinnedProbe(ext, check, {featureReady, paintFrame,
             shellErrorsSince(failureOffset, /Could not restore /).some(line => line.includes(failed)));
         await close();
 
+        feature._windowSizes._sizes.set(failed, {width: 480, height: 300, maximized: false});
+        try {
+            (await openApp(failed))._drawerActivate();
+            check('launchUnpinned: the missing executable ends the drawer launch immediately',
+                !record(failed) && !feature._launchFeedback.has(failed));
+            await until('the failed drawer launch leaves no slot or card', () => !button(failed) && idle());
+            await waitForSilence();
+            check('launchUnpinned: the failed drawer launch has no notice',
+                !feature._launchNotices.has(failed) && !feature._launchNoticeTimers.has(failed));
+        } finally {
+            feature._windowSizes._sizes.delete(failed);
+        }
+
         configure(grid, 0);
         system.lookup_app(grid).activate();
         await until('already-running fixture ready', () => main(grid) && system.lookup_app(grid).state === Shell.AppState.RUNNING);
@@ -461,6 +513,8 @@ export async function launchUnpinnedProbe(ext, check, {featureReady, paintFrame,
         const stopped = await done;
         await until('Stop releases all unstarted app slots', () => idle() && [grid, search, password].every(id => !button(id)));
         check('launchUnpinned: Stop ends the restore', stopped.placed === 0 && stopped.missing === 3);
+        await waitForSilence();
+        check('launchUnpinned: restore leaves no launch notices', !feature._launchNotices.size && !feature._launchNoticeTimers.size);
         for (const id of [grid, search, password])
             GLib.file_set_contents(controls.get(id), 'stop\n');
     } finally {

@@ -1733,8 +1733,10 @@ export class PreferencesPages {
             icon_name: 'help-about-symbolic'});
         const header = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 12,
             halign: Gtk.Align.CENTER});
-        header.append(new GalaxyView({animated: false, width_request: 96, height_request: 96,
-            halign: Gtk.Align.CENTER}));
+        header.append(new Gtk.Image({
+            gicon: new Gio.FileIcon({file: Gio.File.new_for_path(`${this.path}/icons/andromeda-logo.svg`)}),
+            pixel_size: 96, halign: Gtk.Align.CENTER,
+        }));
         const titleRow = new Gtk.Box({orientation: Gtk.Orientation.HORIZONTAL, spacing: 8,
             halign: Gtk.Align.CENTER});
         titleRow.append(new Gtk.Label({label: 'Andromeda', css_classes: ['title-1']}));

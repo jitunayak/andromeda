@@ -14,21 +14,22 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {liveAppIcon} from '../lib/appIdentity.js';
 import {settleChildStyles} from '../lib/childStyles.js';
 import {deskName} from '../lib/desksSettings.js';
-import {firstSelection, quickSwitchWindows} from '../lib/quickSwitchWindows.js';
+import {EdgeFadeEffect} from '../lib/edgeFade.js';
+import {firstSelection, quickSwitchWindows, sameAppWindows} from '../lib/quickSwitchWindows.js';
 import {isLightShell, wantsLightClass, connectShellStyle, disconnectShellStyle} from '../lib/shellStyle.js';
 import {cubicBezier} from '../lib/easing.js';
 import {registerGlassProvider, unregisterGlassProvider} from '../lib/glassRegistration.js';
-import {RoundedBoxClip} from '../lib/roundedClip.js';
+import {RevealBounds, RoundedBoxClip} from '../lib/roundedClip.js';
 import {subtractBar, taskbarEdge, taskbarTable} from '../lib/taskbarGeometry.js';
 import {ShadowPreparation} from '../lib/shadowPreparation.js';
 import {addSoftShadow, removeSoftShadow} from '../lib/softShadow.js';
-import {motionTime} from '../lib/motion.js';
+import {easeActor, motionTime, STANDARD_DECELERATE} from '../lib/motion.js';
 import {setReactiveQuiet} from '../lib/quietReactive.js';
 import {QuietFocusWidget} from '../lib/quietFocus.js';
 import {previewCorners, setCloneHost} from '../lib/windowCorners.js';
 
 const BINDINGS = ['switch-applications', 'switch-applications-backward',
-    'switch-windows', 'switch-windows-backward'];
+    'switch-windows', 'switch-windows-backward', 'switch-group', 'switch-group-backward'];
 const PREFIX = 'andromeda-quick-switch';
 const POPUP_DELAY_TIMEOUT = 150;
 const SHADOW_BLUR = 40;
@@ -36,6 +37,7 @@ const SHADOW_RADIUS = 28;
 const CARD_WIDTH = 168;
 const CARD_HEIGHT = 276;
 const SPACING = 16;
+const FADE = 56;
 const INSET = 17; // 16 padding inside the 1px stroke.
 const RING = 8; // 3px stroke with its inner edge 5px outside the card.
 const BUTTON_WIDTH = 36;
@@ -125,6 +127,7 @@ export class QuickSwitchFeature {
         this._delayId = this._modifierLater = 0;
         this._timeline = this._widthTimeline = null;
         this._switch = null;
+        this._fade = this._fadeStrips = this._fadeStrengths = null;
         this._switcherSettings = new Gio.Settings({schema_id: 'org.gnome.shell.app-switcher'});
         this._wmSettings = new Gio.Settings({schema_id: 'org.gnome.desktop.wm.preferences'});
         this._switcherSettings.connectObject('changed::current-workspace-only', () => {
@@ -173,6 +176,7 @@ export class QuickSwitchFeature {
         this._focused = focused?.located_on_workspace(global.workspace_manager.get_active_workspace()) ? focused : null;
         this._windows = [];
         this._switchFocused = false;
+        this._sameApp = ['switch-group', 'switch-group-backward'].includes(binding.get_name());
         this._updateWindows(backward);
         this._modifierMask = primaryModifier(binding.get_mask());
         this._root = container(new QuietFocusWidget({reactive: true, can_focus: true, accessible_name: 'Recent windows'}));
@@ -199,6 +203,11 @@ export class QuickSwitchFeature {
             }, this);
         this._root.add_action(this._keyController);
         this._root.connectObject('captured-event', (_actor, event) => {
+            if (event.type() === Clutter.EventType.SCROLL) {
+                if (this.isOpen)
+                    this._scroll(event);
+                return Clutter.EVENT_STOP;
+            }
             if (!this.isOpen)
                 return Clutter.EVENT_PROPAGATE;
             const actor = global.stage.get_event_actor(event);
@@ -210,7 +219,7 @@ export class QuickSwitchFeature {
                 this._mouseActive = true;
                 const index = actor ? this._cards.findIndex(card => card.button.contains(actor)) : -1;
                 if (index >= 0)
-                    this._select(index, true);
+                    this._select(index, true, this._row.get_transition('translation-x') ? null : {duration: 200});
             } else if (event.type() === Clutter.EventType.BUTTON_PRESS && (!actor || !this._panel.contains(actor))) {
                 this.close();
                 return Clutter.EVENT_STOP;
@@ -275,6 +284,10 @@ export class QuickSwitchFeature {
         this._currentOnly = this._switcherSettings.get_boolean('current-workspace-only');
         this._windows = quickSwitchWindows(global.display.get_tab_list(Meta.TabList.NORMAL_ALL_MRU, null),
             this._focused, this._workspace, this._currentOnly);
+        if (this._sameApp) {
+            const tracker = Shell.WindowTracker.get_default();
+            this._windows = sameAppWindows(this._windows, this._focused, window => tracker.get_window_app(window));
+        }
         for (const window of this._windows)
             window.connectObject('unmanaged', () => this.close(false), this);
         this._selectedIndex = firstSelection(this._windows, this._focused, backward);
@@ -308,8 +321,21 @@ export class QuickSwitchFeature {
             this._syncSwitch();
         }
         this._content.add_child(this._viewport);
+        if (this._glass.update) {
+            this._fade = new EdgeFadeEffect(FADE * this._scale);
+            this._viewport.add_effect(new RevealBounds());
+            this._viewport.add_effect(this._fade);
+        } else {
+            this._fadeStrips = ['left', 'right'].map(side => {
+                const strip = new St.Widget({style_class: `${PREFIX}-fade ${PREFIX}-fade-${side}`,
+                    reactive: false, opacity: 0});
+                this._content.add_child(strip);
+                return strip;
+            });
+        }
         this._row = container(new St.Widget());
         this._viewport.add_child(this._row);
+        this._row.connectObject('notify::translation-x', () => this._syncFade(), this);
         // Keep the same child pseudo-classes on every card slot.
         this._rowEnd = styleStop();
         this._row.add_child(styleStop());
@@ -439,6 +465,10 @@ export class QuickSwitchFeature {
 
     _place(animate = false) {
         this._stopWidthAnimation();
+        if (this._row) {
+            this._row.remove_transition('translation-x');
+            this._row.translation_x = 0;
+        }
         const monitor = Main.layoutManager.primaryMonitor;
         const area = Main.layoutManager.getWorkAreaForMonitor(Main.layoutManager.primaryIndex);
         const scale = this._scale;
@@ -497,14 +527,28 @@ export class QuickSwitchFeature {
         this._content.height = height;
         const target = Math.round(width * scale);
         const viewportWidth = (Math.min(this._viewWidth, this._totalWidth) + 2 * RING) * scale;
+        const y = (INSET - RING) * scale + extra;
+        const rowHeight = (CARD_HEIGHT + 2 * RING) * scale;
+        this._viewport.y = y;
+        this._viewport.height = rowHeight;
+        if (this._fadeStrips) {
+            for (const strip of this._fadeStrips)
+                strip.set_size(FADE * scale, rowHeight);
+        }
         const resize = size => {
             this._panel.x = Math.round(center - size / 2);
             this._panel.width = this._content.width = this._panelWidth = size;
             // Keep the cards centered between the scroll buttons while the panel grows or shrinks.
             const shown = Math.min(viewportWidth, size - (2 * (INSET - RING) + buttons) * scale);
-            this._viewport.x = Math.round((size - shown) / 2);
-            this._viewport.width = shown;
+            const x = Math.round((size - shown) / 2);
+            this._viewport.x = x;
+            this._viewport.width = this._shownWidth = shown;
+            if (this._fadeStrips) {
+                this._fadeStrips[0].set_position(x, y);
+                this._fadeStrips[1].set_position(x + shown - FADE * scale, y);
+            }
             this._placeRow();
+            this._syncFade();
             this._forward.x = size - (INSET + BUTTON_WIDTH) * scale;
             if (this._switch) {
                 const x = Math.round((size - trackWidth) / 2);
@@ -529,9 +573,7 @@ export class QuickSwitchFeature {
         } else {
             resize(target);
         }
-        this._viewport.y = (INSET - RING) * scale + extra;
-        this._viewport.height = (CARD_HEIGHT + 2 * RING) * scale;
-        this._row.set_size((this._totalWidth + 2 * RING) * scale, (CARD_HEIGHT + 2 * RING) * scale);
+        this._row.set_size((this._totalWidth + 2 * RING) * scale, rowHeight);
         this._back.set_position(INSET * scale, (height + extra - 64 * scale) / 2);
         this._forward.y = (height + extra - 64 * scale) / 2;
         this._back.visible = this._forward.visible = overflow;
@@ -542,9 +584,36 @@ export class QuickSwitchFeature {
         // The panel can still be too narrow for the selected card.
         if (this._widthTimeline && this._selectedIndex >= 0) {
             const right = this._selectedIndex * (CARD_WIDTH + SPACING) + CARD_WIDTH + 2 * RING;
-            offset = Math.max(offset, right * this._scale - this._viewport.width);
+            offset = Math.max(offset, right * this._scale - this._shownWidth);
         }
-        this._row.x = -offset;
+        const x = -Math.round(offset);
+        this._row.x = x;
+        return x;
+    }
+
+    _drawnX() {
+        // The fixed x survives a queued relayout, even between two events in one frame.
+        return this._row.get_fixed_position()[1] + this._row.translation_x;
+    }
+
+    _syncFade() {
+        const scale = this._scale;
+        const overflow = (this._totalWidth + 2 * RING) * scale - this._shownWidth;
+        const x = this._drawnX();
+        const left = overflow > 0 ? clamp(-x / (FADE * scale)) : 0;
+        const right = overflow > 0 ? clamp((overflow + x) / (FADE * scale)) : 0;
+        this._fadeStrengths = [left, right];
+        if (this._fade) {
+            if (this._fade.enabled !== (overflow > 0))
+                this._fade.enabled = overflow > 0;
+            if (this._fade.enabled) {
+                this._fade.setGeometry(this._shownWidth, (CARD_HEIGHT + 2 * RING) * scale);
+                this._fade.setStrengths(left, right);
+            }
+        } else {
+            this._fadeStrips[0].opacity = Math.round(255 * left);
+            this._fadeStrips[1].opacity = Math.round(255 * right);
+        }
     }
 
     _stopWidthAnimation() {
@@ -568,7 +637,7 @@ export class QuickSwitchFeature {
             layers: [{x: 0, y: 10, blur: SHADOW_BLUR, alpha: isLightShell() ? 0.1 : 0.2}]});
     }
 
-    _select(index, hover = false) {
+    _select(index, hover = false, slide = null) {
         if (hover)
             this._focusSwitch(false);
         this._selectedIndex = index;
@@ -578,11 +647,16 @@ export class QuickSwitchFeature {
             if (i === index)
                 card.ring.add_style_pseudo_class(hover ? 'hover' : 'focus');
         }
+        // A card passing under the pointer must leave the scroll target alone.
+        if (hover && !slide)
+            return;
         if (index >= 0) {
             const left = index * (CARD_WIDTH + SPACING);
-            this._scrollOffset = Math.max(left + CARD_WIDTH - this._viewWidth, Math.min(left, this._scrollOffset));
+            const margin = hover ? 0 : Math.min(FADE, Math.max(0, (this._viewWidth - CARD_WIDTH) / 2));
+            this._scrollOffset = Math.max(left + CARD_WIDTH + margin - this._viewWidth,
+                Math.min(left - margin, this._scrollOffset));
         }
-        this._syncScroll();
+        this._syncScroll(slide);
     }
 
     _move(direction, wrap = false) {
@@ -592,21 +666,71 @@ export class QuickSwitchFeature {
         if (!count)
             return;
         const next = this._selectedIndex + direction;
-        this._select(wrap ? (next + count) % count : Math.max(0, Math.min(count - 1, next)));
+        this._select(wrap ? (next + count) % count : Math.max(0, Math.min(count - 1, next)),
+            false, {duration: 200, limit: CARD_WIDTH + SPACING});
     }
 
     _scrollBy(direction) {
-        this._scrollOffset += direction * Math.max(CARD_WIDTH + SPACING,
-            Math.floor(this._viewWidth / (CARD_WIDTH + SPACING)) * (CARD_WIDTH + SPACING));
-        this._syncScroll();
+        const step = CARD_WIDTH + SPACING;
+        const page = Math.max(1, Math.floor((this._viewWidth - 2 * FADE + SPACING) / step));
+        const fromEnd = direction > 0 ? this._scrollOffset === 0
+            : this._scrollOffset === this._totalWidth - this._viewWidth;
+        // If the next card is still in the far fade, leave it clear of the near fade on the next page.
+        const inset = fromEnd && page * step + CARD_WIDTH + FADE > this._viewWidth ? FADE : 0;
+        this._scrollOffset += direction * (page * step - inset);
+        this._syncScroll({duration: 300});
     }
 
-    _syncScroll() {
+    _scroll(event) {
+        if (!this._panel.visible || this._totalWidth <= this._viewWidth)
+            return;
+        const direction = event.get_scroll_direction();
+        const smooth = direction === Clutter.ScrollDirection.SMOOTH;
+        // Mutter sends each wheel movement as emulated smooth scroll, sometimes followed by a discrete notch.
+        const wheel = event.get_scroll_source() === Clutter.ScrollSource.WHEEL;
+        if (wheel ? !smooth : event.get_flags() & Clutter.EventFlags.FLAG_POINTER_EMULATED)
+            return;
+        const [dx, dy] = smooth ? event.get_scroll_delta() : [0, 0];
+        const delta = direction === Clutter.ScrollDirection.UP || direction === Clutter.ScrollDirection.LEFT ? -1
+            : direction === Clutter.ScrollDirection.DOWN || direction === Clutter.ScrollDirection.RIGHT ? 1
+                : Math.abs(dx) > Math.abs(dy) ? dx : dy;
+        if (!delta)
+            return;
+        // Cards that now come under the pointer are selected through their hover.
+        const actor = global.stage.get_event_actor(event);
+        if (actor && this._panel.contains(actor))
+            this._mouseActive = true;
+        if (smooth && !wheel) {
+            if (this._row.get_transition('translation-x'))
+                this._scrollOffset = -this._drawnX() / this._scale;
+            this._scrollOffset += delta * 10;
+            this._syncScroll();
+        } else {
+            this._scrollOffset += delta * (CARD_WIDTH + SPACING);
+            this._syncScroll({duration: 200});
+        }
+    }
+
+    _syncScroll(slide = null) {
         const max = Math.max(0, this._totalWidth - this._viewWidth);
         this._scrollOffset = Math.max(0, Math.min(max, this._scrollOffset));
         if (!this._row)
             return;
-        this._placeRow();
+        const row = this._row;
+        const drawn = this._drawnX();
+        row.remove_transition('translation-x');
+        const x = this._placeRow();
+        const settings = St.Settings.get();
+        if (slide && this._panel.visible && !this._widthTimeline &&
+            settings.enable_animations && settings.reduced_motion !== St.ReducedMotion.REDUCE) {
+            const limit = (slide.limit ?? Infinity) * this._scale;
+            row.translation_x = Math.round(Math.clamp(drawn - x, -limit, limit));
+            if (row.translation_x)
+                easeActor(row, {translation_x: 0, duration: slide.duration}, STANDARD_DECELERATE);
+        } else {
+            row.translation_x = 0;
+        }
+        this._syncFade();
         this._back.reactive = this._back.can_focus = this._scrollOffset > 0;
         this._forward.reactive = this._forward.can_focus = this._scrollOffset < max;
         this._back.opacity = this._back.reactive ? 255 : 80;
@@ -624,9 +748,11 @@ export class QuickSwitchFeature {
             this.close();
         } else if (symbol === Clutter.KEY_Tab || symbol === Clutter.KEY_ISO_Left_Tab) {
             this._move(state & Clutter.ModifierType.SHIFT_MASK || symbol === Clutter.KEY_ISO_Left_Tab ? -1 : 1, true);
-        } else if ([Meta.KeyBindingAction.SWITCH_APPLICATIONS, Meta.KeyBindingAction.SWITCH_WINDOWS].includes(action)) {
+        } else if ([Meta.KeyBindingAction.SWITCH_APPLICATIONS, Meta.KeyBindingAction.SWITCH_WINDOWS,
+            Meta.KeyBindingAction.SWITCH_GROUP].includes(action)) {
             this._move(1, true);
-        } else if ([Meta.KeyBindingAction.SWITCH_APPLICATIONS_BACKWARD, Meta.KeyBindingAction.SWITCH_WINDOWS_BACKWARD].includes(action)) {
+        } else if ([Meta.KeyBindingAction.SWITCH_APPLICATIONS_BACKWARD, Meta.KeyBindingAction.SWITCH_WINDOWS_BACKWARD,
+            Meta.KeyBindingAction.SWITCH_GROUP_BACKWARD].includes(action)) {
             this._move(-1, true);
         } else if (this._switch && symbol === Clutter.KEY_Up) {
             this._mouseActive = false;
@@ -747,11 +873,13 @@ export class QuickSwitchFeature {
         this._focused = this._workspace = null;
         this._keyController?.disconnectObject(this);
         this._root?.disconnectObject(this);
+        this._row?.disconnectObject(this);
         this._back?.disconnectObject(this);
         this._forward?.disconnectObject(this);
         this._root?.destroy();
         this._root = this._panel = this._content = this._row = this._viewport = null;
-        this._back = this._forward = this._keyController = null;
+        this._back = this._forward = this._keyController = this._fade = null;
+        this._fadeStrips = this._fadeStrengths = null;
         this._windows = [];
     }
 

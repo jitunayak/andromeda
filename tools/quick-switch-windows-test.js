@@ -1,4 +1,4 @@
-import {firstSelection, quickSwitchWindows} from '../lib/quickSwitchWindows.js';
+import {firstSelection, quickSwitchWindows, sameAppWindows} from '../lib/quickSwitchWindows.js';
 
 const active = {};
 const window = (desk, skip = false) => ({
@@ -29,4 +29,18 @@ for (const list of [[first], []]) {
         firstSelection(windows, first, true) !== list.length - 1)
         throw new Error('Quick Switch single or empty selection');
 }
+const appOf = item => item === first || item === sticky;
+const windows = [first, other, sticky, focused];
+for (const [focus, expected] of [
+    [focused, [other, focused]],
+    [window(active), [other, focused]],
+    [null, [first, sticky]],
+]) {
+    const list = sameAppWindows(windows, focus, appOf);
+    if (list.length !== expected.length || list.some((item, i) => item !== expected[i]))
+        throw new Error('Quick Switch same app or order');
+}
+const empty = [];
+if (sameAppWindows(empty, focused, appOf) !== empty)
+    throw new Error('Quick Switch empty app list');
 print('Quick Switch windows PASS');

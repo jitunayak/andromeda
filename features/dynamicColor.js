@@ -1932,6 +1932,11 @@ function extensionRoleRules(c, scheme, light, dark, dotFiles = new Map()) {
     const quickSwitch = '.andromeda-quick-switch.andromeda-quick-switch';
     css += rule(`${quickSwitch}, ${quickSwitch}.andromeda-quick-switch-light`,
         {'background-color': panel, 'color': ink.text, 'border-color': ink.divider});
+    const clearPanel = `st-transparentize(${panel}, 1)`;
+    css += rule(`${quickSwitch} .andromeda-quick-switch-fade-left`,
+        {'background-gradient-start': panel, 'background-gradient-end': clearPanel});
+    css += rule(`${quickSwitch} .andromeda-quick-switch-fade-right`,
+        {'background-gradient-start': clearPanel, 'background-gradient-end': panel});
     css += rule(`${quickSwitch} .andromeda-quick-switch-track`, {'background-color': hex(tile)});
     css += rule(`${quickSwitch} .andromeda-quick-switch-segment`, {'color': ink.text});
     css += rule(`${quickSwitch} .andromeda-quick-switch-segment:hover`,

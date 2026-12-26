@@ -35,14 +35,16 @@ assert.deepEqual(launchPlacement(tight, null, {windows: [at(50, 15)]}), at(50, 1
 
 for (const damaged of ['', '{', 'null', 'false', '[{"width":2}]', '{"x":null}'])
     assert.equal(readWindowSizes(damaged).size, 0);
+assert.deepEqual(readWindowSizes(JSON.stringify({'window:3': size(5, 5), 'a.desktop': size(150, 300)})),
+    new Map([['a.desktop', size(150, 300)]]));
 const sizes = readWindowSizes(JSON.stringify({valid: size(150, 300), bad: {}, corrupt: size(-3, 4)}));
 assert.equal(sizes.size, 1);
 for (const invalid of [null, undefined, {}, size(0, 200), size(1.2, 50), size(1, Infinity),
     size(100, -1), size(100, '1'), size(1, 2, 'yes')])
     assert.equal(rememberWindowSize(sizes, 'valid', invalid), false);
-for (const id of [null, 1, '', '  '])
+for (const id of [null, 1, '', '  ', 'window:12'])
     assert.equal(rememberWindowSize(sizes, id, size(5, 5)), false);
-assert.deepEqual(sizes.get('valid'), size(150, 300));
+assert.deepEqual(sizes, new Map([['valid', size(150, 300)]]));
 for (let i = 1; i <= 199; i++)
     rememberWindowSize(sizes, `app${i}`, size(i, 2));
 rememberWindowSize(sizes, 'valid', size(160, 310, true));

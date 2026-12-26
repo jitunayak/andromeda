@@ -1808,7 +1808,7 @@ for (const uuid of ['rounded-window-corners@fxgn', 'rounded-window-corners@ztrah
         ResponseAppearance: {DESTRUCTIVE: 'destructive'}, Toast: class {
             constructor(props) { Object.assign(this, props); }
         }};
-    const Gtk = {Box: Widget, Label: Widget, ListBoxRow: Widget, GestureClick: Widget, Button: Widget, Align: {CENTER: 0},
+    const Gtk = {Box: Widget, Image: Widget, Label: Widget, ListBoxRow: Widget, GestureClick: Widget, Button: Widget, Align: {CENTER: 0},
         Orientation: {VERTICAL: 1}, Justification: {CENTER: 0}};
     settings.bind = (key, row, property, flags) => {
         assert(flags === Gio.SettingsBindFlags.GET, 'Developer switch only reads the setting through its binding');

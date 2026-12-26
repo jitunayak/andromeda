@@ -4820,6 +4820,28 @@
 .andromeda-quick-switch.andromeda-quick-switch-light {
     background-color: #c6c6c6; color: #1F1F1F; border-color: rgba(0, 0, 0, 0.14);
 }
+.andromeda-quick-switch-fade { background-gradient-direction: horizontal; }
+.andromeda-quick-switch-fade-left {
+    background-gradient-start: #303030;
+    background-gradient-end: st-transparentize(#303030, 1);
+}
+.andromeda-quick-switch-fade-right {
+    background-gradient-start: st-transparentize(#303030, 1);
+    background-gradient-end: #303030;
+}
+.andromeda-quick-switch-light .andromeda-quick-switch-fade-left {
+    background-gradient-start: #c6c6c6;
+    background-gradient-end: st-transparentize(#c6c6c6, 1);
+}
+.andromeda-quick-switch-light .andromeda-quick-switch-fade-right {
+    background-gradient-start: st-transparentize(#c6c6c6, 1);
+    background-gradient-end: #c6c6c6;
+}
+/* Glass can turn on while the solid panel is open. Its flatten includes the strips. */
+.andromeda-quick-switch.andromeda-glass .andromeda-quick-switch-fade {
+    background-gradient-start: transparent !important;
+    background-gradient-end: transparent !important;
+}
 .andromeda-quick-switch-track {
     padding: 3px; border-radius: 999px; background-color: #202020;
 }

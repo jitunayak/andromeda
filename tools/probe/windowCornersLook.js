@@ -687,7 +687,7 @@ export async function windowCornersLookProbe(ext, check, helpers) {
         try {
             await until('Alt depressed', () => !!(global.get_pointer()[2] & Clutter.ModifierType.MOD1_MASK));
             quickSwitch._handler(global.display, global.display.focus_window, null, {
-                is_reversed: () => false, get_mask: () => Clutter.ModifierType.MOD1_MASK,
+                get_name: () => 'switch-applications', is_reversed: () => false, get_mask: () => Clutter.ModifierType.MOD1_MASK,
             });
             const shown = await poll(() => quickSwitch._panel?.mapped && !quickSwitch._timeline &&
                 quickSwitch._cards.some(card => card.window === window && hasMappedClone(card.preview, actorFor(window))),

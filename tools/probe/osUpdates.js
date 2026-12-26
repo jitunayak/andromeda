@@ -13,7 +13,7 @@ import {sessionExit} from '../../lib/sessionExit.js';
 import {quickSettingsTooltipText} from '../../lib/topBarTooltips.js';
 import {io} from '../../lib/appColors.js';
 import {DNF_NAME, DNF_PATH} from '../../lib/dnf5.js';
-import {OS_UPDATES_ENABLED, OS_UPDATES_REMINDER, OS_UPDATES_INTERFACE, OS_UPDATES_PATH,
+import {OS_UPDATES_ENABLED, OS_UPDATES_REMINDER, OS_UPDATES_URGENT_SINCE, OS_UPDATES_INTERFACE, OS_UPDATES_PATH,
     updateDialog} from '../../lib/osUpdates.js';
 
 export async function osUpdates(ext, check, {paintFrame, poll, shot, pixelAt, probeScale}) {
@@ -270,8 +270,37 @@ export async function osUpdates(ext, check, {paintFrame, poll, shot, pixelAt, pr
         settings.set_string(OS_UPDATES_REMINDER, 'day');
         check('OS updates: metered reminder waits for its interval', !dot.visible && !!os._reminderSource);
         await expect('metered reminder shows the dot without a check', () => dot.mapped && os._session.attempted === checks);
+
+        const urgentSince = now - 4 * 86400;
+        await scenario({keepStatus: true, history: [{end: urgentSince, upgraded: 10}], severity: 'important'});
+        settings.set_string(OS_UPDATES_REMINDER, 'week');
+        await expect('weekly reminder waits before the urgent check', () => !dot.visible && !os._statusCancel);
+        await activate('check');
+        await expect('urgent check saves the last full update and shows the dot', () =>
+            os._session.urgent && !os._session.checking && dot.mapped && settings.get_int64(OS_UPDATES_URGENT_SINCE) === urgentSince);
+
+        const signIn = async end => {
+            os.disable();
+            // Forget the per-directory session that survives a Shell mode change.
+            const session = os._session;
+            for (const key of Object.keys(session))
+                delete session[key];
+            Object.assign(session, {started: GLib.get_real_time() / GLib.USEC_PER_SEC, attempted: null, checkedAt: null,
+                status: {}, count: 0, security: 0, size: 0, listeners: new Set()});
+            await scenario({keepStatus: true, history: [{end, upgraded: 10}]});
+            os.enable();
+            await expect('metered sign-in restores ready rows without a check', () => updateIndicator.ready &&
+                rows().includes('Update and restart') && rows().includes('Update and power off') &&
+                session.lastUpdate === end && session.attempted === null && session.urgent === undefined);
+        };
+        await signIn(urgentSince);
+        await expect('urgent dot returns on metered sign-in', () => dot.mapped && hasDot(icon, 'power'));
+        await signIn(lastUpdate);
+        await expect('a newer full update hides both dots', () => !dot.visible && icon.icon_name === 'system-shutdown-symbolic');
+
         metered = false;
-        os._session.lastUpdate = lastUpdate;
+        settings.set_string(OS_UPDATES_REMINDER, 'day');
+        await expect('daily reminder shows the dot again', () => dot.mapped);
         await inspectChoice('Update and restart', 'reboot', 'reboot,schedule_for_next_boot,Reboot,cancel_with_options,reboot');
         await inspectChoice('Update and power off', 'poweroff', 'poweroff,schedule_for_next_boot,Reboot,cancel_with_options,reboot');
         await inspectChoice('Restart', 'skip-reboot', 'cancel_with_options');

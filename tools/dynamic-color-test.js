@@ -1427,6 +1427,14 @@ function assertWindowPopupParts(previews, quickSwitch, sheet, {panel, tile, text
     }
     for (const glass of [false, true]) {
         const parent = glass ? {...quickSwitch, classes: new Set([...quickSwitch.classes, 'andromeda-glass'])} : quickSwitch;
+        const left = computed(actor('andromeda-quick-switch-fade andromeda-quick-switch-fade-left', parent), sheet);
+        const right = computed(actor('andromeda-quick-switch-fade andromeda-quick-switch-fade-right', parent), sheet);
+        const solid = glass ? 'transparent !important' : panel;
+        const clear = glass ? solid : `st-transparentize(${panel}, 1)`;
+        assert(left['background-gradient-direction'] === 'horizontal' && right['background-gradient-direction'] === 'horizontal' &&
+            left['background-gradient-start'] === solid && left['background-gradient-end'] === clear &&
+            right['background-gradient-start'] === clear && right['background-gradient-end'] === solid,
+        'Quick Switch fades to the panel color on solid and stays clear on glass');
         const track = actor('andromeda-quick-switch-track', parent);
         const desk = computed(actor('andromeda-quick-switch-desk', parent), sheet);
         const hover = computed(actor('andromeda-quick-switch-segment test-hover', track), sheet);

@@ -161,6 +161,41 @@ from `map` once its setup has succeeded.
 - Shell drops the keyboard focus when an app with a startup notification launches. If its window opens on another desk, no window has the
   focus afterwards. That is stock behavior, with or without a restore, and stays.
 
+## Part G — A message when no window opens (Rev 2; user, 2026-12-26: "Add this", an exception to the feature freeze)
+A launch that ended without a window used to end silently. When a launch ends with `timeout` or `stopped`, one notification:
+
+| At that moment | Title | Body | Button |
+|---|---|---|---|
+| The launch's process is known and gone | `<App> didn't open` | It closed before its window appeared. | Try again |
+| The process is alive, or not known (D-Bus) | `<App> is taking longer than usual` | It hasn't opened a window yet. It may still be starting. | none |
+
+- The source carries the app's name and icon. Normal urgency, transient, no sound of its own.
+- **Silent** when: the launch is a restore after sign-in (Part F); the app had a window when it was launched (New Window in an app that
+  keeps one window); the app has any window now, on any desk, splash screens included; or a window that belongs to no known app
+  (`is_window_backed()`) opened since the launch, splash and utility windows included, since it is probably this app's.
+- `failed` stays silent here: Shell already shows its own "Failed to launch" message. `activate()` doesn't throw then, so a launch of
+  a stopped app that isn't DBusActivatable counts as failed, at once, when `launched` wasn't emitted during the call.
+- It is decided and posted 600 ms after the launch ended (`NOTICE_DELAY`), once the card has shrunk and the slot has left. Building a
+  banner in the same frame held the exit for 235 ms the first time and 40 ms after that (18 ms without it; 2026-12-26, 1.667).
+  With the delay the exit's longest frame gap is 18 to 23 ms with a notice and 18 to 19 ms without. The first notice of a session still has one
+  gap of about 293 ms while its banner opens. No launch animation runs then, so it is accepted.
+- At most one per app. It goes away when the app gets a window (its state becomes RUNNING), when the app is launched again, and with
+  every launch on lock, on leaving the user session and in `disable()`.
+- Try again launches the app like a taskbar click, with the same feedback. Andromeda never ends the app's process.
+- The decision and the texts are a pure function, `launchNotice()` in `lib/launchFeedback.js`.
+- Against false alarms from toggle scripts, tray apps and password prompts (fable-solver, 2026-12-26), also **silent** when:
+  1. the app has no remembered window size (Part D). Only an app that has closed a normal window before can get the message;
+  2. the app already got one and has had no window since. RUNNING, lock and `disable()` reset this; Try again doesn't;
+  3. `Main.modalCount > 0` as the launch ends: the app may be waiting on a password dialog.
+- `rememberWindowSize()` rejects `window:` ids (windows of no known app). Nothing reads them, and they pushed real apps out of the
+  200 entries. The stored file loses them on its next read and write.
+- **Known limits:**
+  - An app whose very first launch fails stays silent, and so does a launch that ends while a Shell menu or the overview is open.
+  - An app that had a window before but now starts hidden gets one "taking longer" until its next window, and again after a lock.
+  - A second process that hands over to a running app and exits can show a brief "didn't open" when the window takes more than 3 s.
+    It goes away when the window maps.
+  - A notice queued while the primary monitor is in fullscreen shows when fullscreen ends.
+
 ## The end of a launch
 - **A matching normal window or dialog maps, or is ready on another desk:** done.
 - **A splash window or another window that is not `isIconMotionWindow()`:** the card fades, the ring stays for the real window.
