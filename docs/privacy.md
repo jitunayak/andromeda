@@ -53,8 +53,8 @@ anything about you. It goes online or talks to other devices only for the things
 - **Glint's on-device vision** downloads its models from Hugging Face on first use, and checks each
   one against a pinned hash. After that, it runs on your computer. No model weights ship with
   Andromeda.
-- **Web suggestions** in the app drawer send what you type to the search engine you chose, DuckDuckGo
-  (the default) or Google. They're off by default.
+- **Web suggestions** in the app drawer send what you type to your chosen search engine. You can choose Bing,
+  Brave Search, DuckDuckGo (the default), Ecosia, Google or Startpage. They're off by default.
 - **Answers from Wikipedia** in the app drawer send the words, names and questions you look up to Wikipedia
   when you stop typing, also when a definition shows. If you ask for a definition, as in "define chicken" or
   "chicken meaning", the word is sent only if you go to the Wikipedia card beside it. They're off until you

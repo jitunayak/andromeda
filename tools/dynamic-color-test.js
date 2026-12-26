@@ -1407,7 +1407,7 @@ const windowPopups = (light, parent) => [
     actor(`andromeda-taskbar-previews${light ? ' andromeda-taskbar-light' : ''}`, parent),
     actor(`andromeda-quick-switch${light ? ' andromeda-quick-switch-light' : ''}`, parent),
 ];
-function assertWindowPopupParts(previews, quickSwitch, sheet, {panel, tile, text, divider, error, onError}) {
+function assertWindowPopupParts(previews, quickSwitch, sheet, {panel, tile, text, divider, error, onError, secondary, onSecondary}) {
     for (const [classes, parent] of [['andromeda-taskbar-window-preview', previews],
         ['andromeda-quick-switch-thumbnail', quickSwitch]]) {
         assert(computed(actor(classes, parent), sheet)['background-color'] === tile, `${classes} uses the popup tile`);
@@ -1424,6 +1424,19 @@ function assertWindowPopupParts(previews, quickSwitch, sheet, {panel, tile, text
         const scroll = computed(actor(`andromeda-quick-switch-scroll${state}`, quickSwitch), sheet);
         assert(scroll.color === text && scroll['background-color'] === rgba(parseInt(text.slice(1), 16), state ? 0.12 : 0.08),
             `Quick Switch scroll buttons use popup ink and its 8%/12% layers (${state.trim() || 'idle'})`);
+    }
+    for (const glass of [false, true]) {
+        const parent = glass ? {...quickSwitch, classes: new Set([...quickSwitch.classes, 'andromeda-glass'])} : quickSwitch;
+        const track = actor('andromeda-quick-switch-track', parent);
+        const desk = computed(actor('andromeda-quick-switch-desk', parent), sheet);
+        const hover = computed(actor('andromeda-quick-switch-segment test-hover', track), sheet);
+        const checked = computed(actor('andromeda-quick-switch-segment test-hover test-checked', track), sheet);
+        const focus = computed(actor('andromeda-quick-switch-track-ring test-focus', parent), sheet);
+        assert(computed(track, sheet)['background-color'] === tile && desk['background-color'] === panel &&
+            desk.color === text, 'Quick Switch uses a tile track and a solid desk badge with popup ink');
+        assert(hover.color === text && hover['background-color'] === rgba(parseInt(text.slice(1), 16), 0.08) &&
+            checked['background-color'] === secondary && checked.color === onSecondary && focus['border-color'] === secondary,
+        'Quick Switch uses popup ink on hover and secondary colors for selection and keyboard focus');
     }
     const title = computed(actor('andromeda-quick-switch-title', quickSwitch), sheet);
     assert(title.color === text && title['background-color'] === rgba(parseInt(panel.slice(1), 16), 0.9),
@@ -1534,7 +1547,8 @@ for (const light of [false, true]) {
             `${[...surface.classes]} shares the neutral ${light ? 'light' : 'dark'} panel and ink`);
     }
     assertWindowPopupParts(previews, quickSwitch, popupFallbacks,
-        {panel, tile, text: ink, divider, error: light ? '#b3261e' : '#8c1d18', onError: '#ffffff'});
+        {panel, tile, text: ink, divider, secondary: light ? '#625b71' : '#ccc2dc',
+            onSecondary: light ? '#ffffff' : '#332d41', error: light ? '#b3261e' : '#8c1d18', onError: '#ffffff'});
     const dual = actor('quick-toggle-has-menu chromeos-qs-dual', qs);
     const toggle = actor('quick-toggle', dual);
     const checkedIcon = actor('quick-toggle-icon', actor('quick-toggle test-checked', dual));
@@ -2322,8 +2336,9 @@ for (const style of ['standard', 'vivid', 'neutral']) {
                     assert(style['background-color'] === quickSettings['background-color'] && style.color === ink.text,
                         `${[...surface.classes].join(' ')} uses the Quick Settings fill and neutral ink in either scheme and stylesheet order`);
                 }
-                const popupStates = rules(css.replace(/:(hover|active|focus|rtl)\b/g, '.test-$1'));
+                const popupStates = rules(css.replace(/:(checked|hover|active|focus|rtl)\b/g, '.test-$1'));
                 assertWindowPopupParts(previews, quickSwitch, popupStates, {panel, tile, ...ink,
+                    secondary: deps.hexFromArgb(roles.secondary), onSecondary: deps.hexFromArgb(roles.onSecondary),
                     error: deps.hexFromArgb(roles.error), onError: deps.hexFromArgb(roles.onError)});
                 for (const [classes, padding] of [
                     [deskMenuClasses, '16px 14px 14px 16px'],

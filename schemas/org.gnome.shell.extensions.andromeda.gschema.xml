@@ -491,8 +491,12 @@
     </key>
     <key name="drawer-search-engine" type="s">
       <choices>
+        <choice value="bing"/>
+        <choice value="brave"/>
         <choice value="duckduckgo"/>
+        <choice value="ecosia"/>
         <choice value="google"/>
+        <choice value="startpage"/>
       </choices>
       <default>'duckduckgo'</default>
       <summary>Search engine used for app drawer web searches and suggestions</summary>
@@ -741,6 +745,10 @@
     <key name="screen-saver-weather" type="b">
       <default>true</default>
       <summary>Show the weather on the screen saver</summary>
+    </key>
+    <key name="screen-saver-glance" type="b">
+      <default>true</default>
+      <summary>Show At a Glance on the screen saver</summary>
     </key>
     <key name="screen-saver-song" type="b">
       <default>true</default>

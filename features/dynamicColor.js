@@ -1932,6 +1932,14 @@ function extensionRoleRules(c, scheme, light, dark, dotFiles = new Map()) {
     const quickSwitch = '.andromeda-quick-switch.andromeda-quick-switch';
     css += rule(`${quickSwitch}, ${quickSwitch}.andromeda-quick-switch-light`,
         {'background-color': panel, 'color': ink.text, 'border-color': ink.divider});
+    css += rule(`${quickSwitch} .andromeda-quick-switch-track`, {'background-color': hex(tile)});
+    css += rule(`${quickSwitch} .andromeda-quick-switch-segment`, {'color': ink.text});
+    css += rule(`${quickSwitch} .andromeda-quick-switch-segment:hover`,
+        {'background-color': rgba(argbOf(ink.text), 0.08)});
+    css += rule(`${quickSwitch} .andromeda-quick-switch-segment:checked`,
+        {'background-color': hex(c.secondary), 'color': hex(c.onSecondary)});
+    css += rule(`${quickSwitch} .andromeda-quick-switch-track-ring:focus`, {'border-color': hex(c.secondary)});
+    css += rule(`${quickSwitch} .andromeda-quick-switch-desk`, {'background-color': panel, 'color': ink.text});
     css += rule(`${quickSwitch} .andromeda-quick-switch-thumbnail`, {'background-color': hex(tile)});
     css += rule(`${quickSwitch} .andromeda-quick-switch-title`,
         {'color': ink.text, 'background-color': rgba(argbOf(panel), 0.9)});
@@ -2873,10 +2881,12 @@ function extensionRoleRules(c, scheme, light, dark, dotFiles = new Map()) {
     css += rule(`${snippetField}, ${snippetName}:hover, ${snippetName}:focus`,
         {'background-color': rgba(argbOf(tile), 0.72)});
     css += rule('.quick-insert-rewrite-field', {'background-color': rgba(argbOf(tile), 0.72), color: ink.text});
-    css += rule('.quick-insert-rewrite-preview', {color: ink.textVariant});
-    css += glassInkRule('.andromeda-glass .quick-insert-rewrite-preview', ink);
+    css += rule('.quick-insert-rewrite-original', {color: ink.textVariant});
+    css += glassInkRule('.andromeda-glass .quick-insert-rewrite-original', ink);
     css += rule('.high-contrast .quick-insert-rewrite-field', {'box-shadow': `inset 0 0 0 1px ${ink.textVariant}`});
-    css += rule('.high-contrast .quick-insert-row.quick-insert-rewrite-choice:focus',
+    css += rule('.high-contrast .quick-insert-rewrite-style:focus',
+        {'box-shadow': `inset 0 0 0 2px ${ink.text}`});
+    css += rule('.high-contrast .quick-insert-rewrite-style:checked:focus',
         {'box-shadow': `inset 0 0 0 2px ${hex(c.onPrimary)}`});
     css += rule(`${snippetEntry}, ${snippetEntry}:hover, ${snippetEntry}:focus`, {
         'color': ink.text, 'caret-color': ink.text,
@@ -2888,10 +2898,11 @@ function extensionRoleRules(c, scheme, light, dark, dotFiles = new Map()) {
     css += rule(`${snippetField}:focus, ${snippetName}:focus`,
         {'box-shadow': `inset 0 0 0 2px ${rgba(c.primary, 0.65)}`});
     css += rule('.quick-insert-hairline', {'background-color': ink.divider});
-    for (const selector of ['.quick-insert-end', '.quick-insert-category-tab', '.quick-insert-tab',
+    const rewriteStyle = '.quick-insert-rewrite-style';
+    for (const selector of ['.quick-insert-end', '.quick-insert-category-tab', '.quick-insert-tab', rewriteStyle,
         '.quick-insert-row', '.quick-insert-cell', '.quick-insert-open',
         '.quick-insert-row .quick-insert-snippet-edit', snippetAction]) {
-        css += rule(selector, {'background-color': 'transparent'});
+        css += rule(selector, {'background-color': selector === rewriteStyle ? rgba(argbOf(tile), 0.72) : 'transparent'});
         css += rule(`${selector}:hover`, {'background-color': rgba(c.onSurface, 0.08)});
         css += rule(`${selector}:active`, {'background-color': rgba(c.onSurface, 0.12)});
         css += rule(`${selector}:focus`, {'box-shadow': `inset 0 0 0 2px ${rgba(c.primary, 0.5)}`});
@@ -2904,7 +2915,7 @@ function extensionRoleRules(c, scheme, light, dark, dotFiles = new Map()) {
     css += rule(`${snippetEdit}:active`, {'background-color': rgba(c.onPrimary, 0.26)});
     css += rule(`${snippetSave}:focus, ${snippetEdit}:focus`,
         {'box-shadow': `inset 0 0 0 2px ${rgba(c.onPrimary, 0.85)}`});
-    for (const selector of ['.quick-insert-category-tab.selected', '.quick-insert-category-tab:checked',
+    for (const selector of ['.quick-insert-category-tab.selected', '.quick-insert-category-tab:checked', `${rewriteStyle}:checked`,
         '.quick-insert-row.selected', '.quick-insert-cell.selected']) {
         css += rule(selector, {'background-color': hex(c.primary), 'color': hex(c.onPrimary)});
         css += rule(`${selector}:hover`, {'background-color': hover(c.primary, c.onPrimary)});

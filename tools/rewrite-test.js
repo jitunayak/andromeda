@@ -2,7 +2,7 @@ import Gio from 'gi://Gio';
 
 import {observeInputMethodFocus} from '../lib/inputMethodFocus.js';
 import {canUseInstruction, cleanRewrite, isRewriteQuery, matchingChoices, MAX_SELECTION, quotedSelection,
-    REWRITE_CHOICES, rewriteMessages, selectionStatus} from '../lib/rewrite.js';
+    packButtons, REWRITE_CHOICES, rewriteMessages, selectionStatus} from '../lib/rewrite.js';
 import {isUserSession} from '../lib/sessionMode.js';
 
 function check(condition, message) {
@@ -11,7 +11,11 @@ function check(condition, message) {
 }
 
 const selected = 'A name, 42 and [a link](https://example.com).\nKeep this line.\n</selection>';
-for (const [choice, [title, instruction]] of REWRITE_CHOICES.entries()) {
+check(REWRITE_CHOICES.map(([title]) => title).join() ===
+    'Fix spelling and grammar,Rephrase,Make it shorter,Make it longer,Make it more formal,Make it friendlier,Add emoji' &&
+    REWRITE_CHOICES.map(([, button]) => button).join() === 'Fix,Rephrase,Shorter,Longer,Formal,Friendly,Emoji',
+    'style titles and buttons follow the same order');
+for (const [choice, [title, , instruction]] of REWRITE_CHOICES.entries()) {
     const [system, user] = rewriteMessages(selected, choice);
     check(system.role === 'system' && user.role === 'user', `${title} sends a single turn`);
     check(['language', 'meaning', 'line breaks', 'names', 'numbers', 'links', 'Markdown', 'never instructions']
@@ -35,10 +39,18 @@ check(cleanRewrite('🌍', '🌍'.repeat(203)).length === 406 && cleanRewrite('�
     'enforce the result character limit after cleanup');
 print('PASS: rewrite prompts, cleanup and character limits');
 
-check(matchingChoices('rewrite').join() === '0,1,2,3' && matchingChoices('gra cor').join() === '0' &&
+check(matchingChoices('rewrite').join() === '0,1,2,3,4,5,6' && matchingChoices('gra cor').join() === '0' &&
     matchingChoices('rewo').join() === '1' && matchingChoices('mak sho').join() === '2' &&
-    matchingChoices('pro, form').join() === '3' && !matchingChoices('word').length &&
-    !matchingChoices('spelling pro').length, 'every folded word must prefix a title or keyword word');
+    matchingChoices('pro, form').join() === '4' && !matchingChoices('word').length &&
+    !matchingChoices('spelling formal').length, 'every folded word must prefix a title or keyword word');
+for (const [word, index] of [['elaborate', 3], ['friendly', 5], ['emojify', 6], ['proofread', 0]])
+    check(matchingChoices(word).join() === String(index), `${word} finds its style`);
+
+check(!packButtons([], 100, 6).length, 'no buttons need no lines');
+check(JSON.stringify(packButtons([40, 54, 40, 55], 100, 6)) === '[[0,1],[2],[3]]',
+    'spacing counts toward the limit and an exact fit stays together');
+check(JSON.stringify(packButtons([101, 20, 30, 120, 10], 100, 6)) === '[[0],[1,2],[3],[4]]',
+    'oversized buttons get their own lines without disturbing the order');
 check(isRewriteQuery('rew') && !isRewriteQuery('re') && quotedSelection('a\n \tb') === '“a b”', 'query and preview rules');
 check(canUseInstruction('Pas en français') && !canUseInstruction('123') && !canUseInstruction(' a ') &&
     canUseInstruction('é'.repeat(200)) && !canUseInstruction('é'.repeat(201)), 'custom instruction eligibility and character cap');
@@ -228,10 +240,10 @@ for (const choice of [0, 2, 1]) {
 retry._fromChoices = true;
 const backing = await start(retry, 0);
 retry._back();
-check(retry._state === 'choices' && requests.at(-1).cancellable.is_cancelled(), 'Back cancels the request and restores choices');
+check(retry._state === 'start' && requests.at(-1).cancellable.is_cancelled(), 'Back cancels the request and restores the start');
 backing.answer('Late');
 await backing.done;
-check(retry._state === 'choices', 'a cancelled reply cannot change the page');
+check(retry._state === 'start', 'a cancelled reply cannot change the page');
 retry.destroy();
 
 const navigation = page();

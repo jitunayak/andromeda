@@ -148,6 +148,10 @@ async function testWindow(schemaDir) {
         settings.set_string('prefs-initial-page', 'screen-saver');
         const saver = window._contentStack.visible_child;
         const saverRow = name => find(saver, widget => widget instanceof Adw.PreferencesRow && widget.name === `screen-saver-${name}`);
+        const glance = find(saver, widget => widget instanceof Adw.SwitchRow && widget.title === 'At a Glance');
+        assert(glance.active, 'At a Glance starts on');
+        glance.active = false;
+        assert(!settings.get_boolean('screen-saver-glance'), 'At a Glance controls the saver overlay');
         const idle = saverRow('delay');
         const pluggedIn = saverRow('plugged-in-time');
         const session = new Gio.Settings({schema_id: 'org.gnome.desktop.session'});
@@ -207,7 +211,8 @@ async function testWindow(schemaDir) {
         assert(settings.get_boolean('screen-saver-download-requested'), 'Retry sets the download request');
         settings.set_string('screen-saver-download', 'ready');
         assert(!saverRow('retry').visible, 'Ready removes the download row');
-        for (const key of ['enabled', 'delay', 'plugged-in-time', 'scene', 'photo-folder', 'song', 'preview-requested', 'download', 'download-requested'])
+        for (const key of ['enabled', 'delay', 'plugged-in-time', 'scene', 'photo-folder', 'glance', 'song',
+            'preview-requested', 'download', 'download-requested'])
             settings.reset(`screen-saver-${key}`);
 
         const gtkSettings = Gtk.Settings.get_default();

@@ -34,7 +34,7 @@ import {firstSnippetLine, loadSnippets, MAX_SNIPPETS, saveSnippets, searchSnippe
     SNIPPET_NAME_LIMIT, SNIPPET_TEXT_LIMIT, updateSnippet} from '../lib/snippets.js';
 import {QuietFocusWidget} from '../lib/quietFocus.js';
 import {canUseInstruction, isRewriteQuery, matchingChoices, quotedSelection, REWRITE_CHOICES,
-    REWRITE_TITLE, SELECTION_TOO_LONG} from '../lib/rewrite.js';
+    REWRITE_TAG, REWRITE_TITLE, SELECTION_TOO_LONG} from '../lib/rewrite.js';
 import {SelectedText} from '../lib/selectedText.js';
 import {isUserSession} from '../lib/sessionMode.js';
 import {markUsed} from '../lib/tipsUsage.js';
@@ -1561,7 +1561,7 @@ export class QuickInsertFeature {
         const enabled = selection.state === 'choices';
         return this._row(REWRITE_TITLE, enabled ? quotedSelection(selection.text) : SELECTION_TOO_LONG,
             enabled ? () => this._showRewritePage(selection, {query: this._typedQuery}) : null,
-            {icon: 'edit-find-replace-symbolic', endIcon: enabled ? 'go-next-symbolic' : '',
+            {icon: 'edit-find-replace-symbolic', end: enabled ? REWRITE_TAG : '', endIcon: enabled ? 'go-next-symbolic' : '',
                 key: ['rewrite', this._typedQuery, selection.ownerChanges, selection.text]});
     }
 
@@ -1571,9 +1571,9 @@ export class QuickInsertFeature {
             if (choices.length) {
                 this._header('Selected text');
                 this._groupRows(choices.map(choice => {
-                    const [title, , icon] = REWRITE_CHOICES[choice];
+                    const [title, , , icon] = REWRITE_CHOICES[choice];
                     return this._row(title, '', () => this._showRewritePage(selection, {choice, query: this._typedQuery}),
-                        {icon, key: ['rewrite', this._typedQuery, selection.ownerChanges, selection.text, choice]});
+                        {icon, end: REWRITE_TAG, key: ['rewrite', this._typedQuery, selection.ownerChanges, selection.text, choice]});
                 }));
             }
         } else if ('rewrite'.startsWith(query)) {
@@ -1731,7 +1731,8 @@ export class QuickInsertFeature {
                 this._header('Your own instruction');
                 instruction = this._row(`Rewrite: “${typed}”`, quotedSelection(selection.text),
                     () => this._showRewritePage(selection, {choice: typed, query: this._typedQuery}),
-                    {icon: 'document-edit-symbolic', key: ['rewrite-instruction', typed, selection.ownerChanges, selection.text]});
+                    {icon: 'document-edit-symbolic', end: REWRITE_TAG,
+                        key: ['rewrite-instruction', typed, selection.ownerChanges, selection.text]});
                 this._groupRows([instruction]);
             }
         }

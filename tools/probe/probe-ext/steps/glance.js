@@ -9,7 +9,7 @@ import System from 'system';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {allocatedBounds, driver, featureReady, paintFrame, shot, wait, waitForCheck} from '../common.js';
 
-function spec121Events(source, events) {
+export function spec121Events(source, events) {
     const fixture = {
         hasCalendars: true,
         isLoading: false,

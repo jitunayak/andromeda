@@ -156,7 +156,7 @@ import {extensionSelfGuard} from './steps/extension-guard.js';
 import {setupProbe} from './steps/first-run-setup.js';
 import {frostedGlass} from './steps/frosted-glass.js';
 import {checkSessionBannerEdge} from './steps/gdm-banner-edge.js';
-import {spec121Glance, spec121Greeter, spec121Leave, spec121MoreSources, spec121Revisions, spec163Alerts} from './steps/glance.js';
+import {spec121Events, spec121Glance, spec121Greeter, spec121Leave, spec121MoreSources, spec121Revisions, spec163Alerts} from './steps/glance.js';
 import {magicPointerAssistants} from './steps/glint-assistants.js';
 import {magicPointerDiag} from './steps/glint-diagnostics.js';
 import {glintLocal} from './steps/glint-local.js';
@@ -3550,7 +3550,7 @@ async function run() {
         const requested = Number(GLib.getenv('PROBE_SCALE') || 1);
         const restoreScale = requested !== 1 ? await probeScale(check, requested, false, 1) : null;
         try {
-            await screenSaverProbe(ext, check, {featureReady, paintFrame, poll, wait, probeScale, motionPreferenceSettled,
+            await screenSaverProbe(ext, check, {featureReady, paintFrame, poll, wait, probeScale, motionPreferenceSettled, spec121Events,
                 pointer: globalThis._probePointer, keyboard: bouncerKeyboardDevice()});
         } finally {
             await restoreScale?.();

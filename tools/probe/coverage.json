@@ -531,13 +531,15 @@
       "secs": {"compactMode": 55}
     },
     "switcher": {
-      "globs": ["features/quickSwitch.js", "lib/quietFocus.js", "lib/quietReactive.js", "lib/uiGroupStop.js"],
+      "globs": ["features/quickSwitch.js", "lib/quickSwitchWindows.js", "tools/quick-switch-windows-test.js",
+        "lib/quietFocus.js", "lib/quietReactive.js", "lib/uiGroupStop.js"],
       "css": ["andromeda-quick-switch"],
       "steps": ["quickSwitch"],
       "modes": [],
       "needs": [],
-      "scaled": false,
-      "secs": {"quickSwitch": 8}
+      "scaled": true,
+      "lanes": ["s1", "s1667", "s2", "lt"],
+      "secs": {"quickSwitch": 35}
     },
     "system-tray": {
       "globs": ["features/systemTray.js", "lib/menuTray.js", "tools/probe/systemTray.js", "tools/probe/tray-watcher.js"],
@@ -1474,7 +1476,7 @@
     "screen-saver": {
       "globs": ["extension.js", "features/screenSaver.js", "lib/screenSaver/*.js", "lib/lockBlank.js",
         "tools/screen-saver-test.js", "tools/screen-saver-scenes-test.js", "tools/screen-saver-betta-test.js",
-        "tools/lock-blank-test.js",
+        "tools/lock-blank-test.js", "tools/screen-saver-glance-test.js",
         "tools/probe/screenSaver.js", "docs/specs/162-screen-saver.md"],
       "css": [],
       "steps": ["screenSaver"],

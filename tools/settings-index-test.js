@@ -5,6 +5,7 @@ import Graphene from 'gi://Graphene';
 import System from 'system';
 
 import {ADDONS} from '../lib/addons.js';
+import {SEARCH_ENGINE_CHOICES} from '../lib/webSuggestions.js';
 import {requirementsMet, SEARCH_REQUIREMENT_KEYS, SETTINGS_INDEX, settingsDestination, settingsSearchItems} from '../lib/settingsIndex.js';
 import {GRANTS, TOOLS, orderedGrants, savedGrants, unpackGrantValues} from '../lib/agentAccess.js';
 import {AGENT_NAMES, AGENTS_INTERFACE, AGENTS_PATH} from '../lib/agentSessions.js';
@@ -579,7 +580,7 @@ try {
         'buttonSide', 'moveButtons', 'createUninstallProgress', 'uninstall', 'bootAnimationStatus', 'setupAdminStatus',
         'firewallStatus', 'FIREWALL_FEATURES', 'DICTATION_LANGUAGE_CHOICES', 'dictationLanguageSubtitle',
         'RAMBLER_OBJECT_PATH', 'ANDROMEDA', 'createSpeechStatusRow', 'glintAssistant', 'carryAssistantIntoGlint',
-        'hasVoicePacks', 'removeVoices', 'voiceDirectory', 'voiceDiskSize', 'VOICE_ERRORS', 'VOICES_TITLE',
+        'hasVoicePacks', 'removeVoices', 'voiceDirectory', 'voiceDiskSize', 'VOICE_ERRORS', 'VOICES_TITLE', 'SEARCH_ENGINE_CHOICES',
         stripImports(read('prefsPages.js')).replace('export class ', 'class ') + '\nreturn PreferencesPages;')(
         Adw, gdk, gio, glib, {BindingFlags: {SYNC_CREATE: 0}}, gtk,
         {PACKAGE_VERSION: '51'}, ADDONS, loadAddon, () => 'Andromeda Nightly', () => checks, () => ({}), value => value, () => visionFile, () => '', PhoneDevices, Node,
@@ -604,7 +605,7 @@ try {
         () => ({active: false, allowed: new Set()}), {phone: 'Phone Link', share: 'Swoop Share'},
         DICTATION_LANGUAGE_CHOICES, current => dictationLanguageSubtitle(current, ['en_US.UTF-8', 'C']),
         RAMBLER_OBJECT_PATH, ShortcutCatalog.ANDROMEDA, createSpeechStatusRow, glintAssistant, carryAssistantIntoGlint,
-        () => false, removeVoices, voiceDirectory, voiceDiskSize, VOICE_ERRORS, VOICES_TITLE);
+        () => false, removeVoices, voiceDirectory, voiceDiskSize, VOICE_ERRORS, VOICES_TITLE, SEARCH_ENGINE_CHOICES);
     // Prevent administrator helper/subprocess work, while building the actual static rows.
     const build = () => {
         const pages = new Pages({path: temporary.get_path(), uuid: metadata.uuid, metadata, assistants: ASSISTANTS});
@@ -1149,7 +1150,7 @@ try {
     assert(new Set(SETTINGS_INDEX.map(entry => entry.id)).size === SETTINGS_INDEX.length, 'index IDs are unique');
     const saverEntries = SETTINGS_INDEX.filter(entry => entry.page === 'screen-saver');
     const saverChoices = ['enabled', 'delay', 'lock-screen-delay', 'lock', 'plugged-in-time', 'battery-time',
-        'scene', 'photo-folder', 'clock', 'weather', 'song'].map(name => `screen-saver-${name}`);
+        'scene', 'photo-folder', 'clock', 'weather', 'glance', 'song'].map(name => `screen-saver-${name}`);
     assert(saverEntries.filter(entry => entry.key).map(entry => entry.key).join() === saverChoices.join() &&
         saverEntries.every(entry => entry.pageTitle === 'Screen Saver' && (!entry.key || schema.has_key(entry.key))),
     'Screen Saver search includes every choice with its schema key');

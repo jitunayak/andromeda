@@ -69,7 +69,7 @@
 .andromeda-static-dark .andromeda-glass .quick-insert-tab,
 .andromeda-static-dark .andromeda-glass .quick-insert-footer,
 .andromeda-static-dark .andromeda-glass .quick-insert-badge,
-.andromeda-static-dark .andromeda-glass .quick-insert-rewrite-preview,
+.andromeda-static-dark .andromeda-glass .quick-insert-rewrite-original,
 .andromeda-static-dark .andromeda-glass .quick-insert-snippet-entry StLabel,
 .andromeda-static-dark .andromeda-glass .quick-insert-snippet-error { color: #2B2B2B; }
 .andromeda-static-dark .andromeda-glass .quick-insert-category-tab.selected,
@@ -148,7 +148,7 @@
 .andromeda-static-light .andromeda-glass .quick-insert-tab,
 .andromeda-static-light .andromeda-glass .quick-insert-footer,
 .andromeda-static-light .andromeda-glass .quick-insert-badge,
-.andromeda-static-light .andromeda-glass .quick-insert-rewrite-preview,
+.andromeda-static-light .andromeda-glass .quick-insert-rewrite-original,
 .andromeda-static-light .andromeda-glass .quick-insert-snippet-entry StLabel,
 .andromeda-static-light .andromeda-glass .quick-insert-snippet-error { color: #2B2B2B; }
 .andromeda-static-light .andromeda-glass .quick-insert-category-tab.selected,

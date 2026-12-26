@@ -52,6 +52,7 @@ import {resetAndromedaSettings} from './lib/settingsReset.js';
 import {collectSystemInfo, formatSystemInfo} from './lib/systemInfo.js';
 import {Hct} from './lib/material-color-utilities/hct/hct.js';
 import {hexFromArgb} from './lib/material-color-utilities/utils/string_utils.js';
+import {SEARCH_ENGINE_CHOICES} from './lib/webSuggestions.js';
 
 const AUTHOR = 'Kent Duke';
 const RELEASE_TAG = 'Beta';
@@ -244,7 +245,7 @@ export class PreferencesPages {
         page.add(this._group('Bar', [
             this._switch(settings, 'clock-left-weather', 'Weather in top bar'),
             this._switch(settings, 'glance-hide-details', 'Hide event details',
-                'Show only the time in the top bar and on the lock screen'),
+                'Show only the time in the top bar, on the lock screen and on the screen saver'),
             this._switch(settings, 'status-icons-hide-volume', 'Hide volume icon',
                 'The volume slider stays in Quick Settings. A headset icon shows while headphones are connected'),
             this._switch(settings, 'media-chip-enabled', 'Media chip',
@@ -386,7 +387,7 @@ export class PreferencesPages {
                 'Short hints when a shortcut could help'),
         ]));
         const searchEngine = this._choice(settings, 'drawer-search-engine', 'Web search engine',
-            'Used for web searches and suggestions in the app drawer', [['duckduckgo', 'DuckDuckGo'], ['google', 'Google']]);
+            'Used for web searches and suggestions in the app drawer', SEARCH_ENGINE_CHOICES);
         const webSuggestions = this._switch(settings, 'drawer-web-suggestions', 'Web suggestions in search',
             'Sends what you type in the app drawer to your search engine');
         webSuggestions.connect('notify::active', () => {
@@ -1155,7 +1156,7 @@ export class PreferencesPages {
         const [assistant, ...local] = this._assistantRows(settings);
         page.add(this._createMagicPointerGroup(settings, assistant));
         page.add(this._group('Local model', local,
-            'Used by Translate in search, desk names, Tidy desks and Rewrite in Drop-in, whichever assistant you choose'));
+            'Used by Translate in search, desk names, Tidy desks and Rewrite (Beta) in Drop-in, whichever assistant you choose'));
         return page;
     }
 

@@ -1,5 +1,6 @@
 import Atk from 'gi://Atk';
 import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Meta from 'gi://Meta';
@@ -12,6 +13,8 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {liveAppIcon} from '../lib/appIdentity.js';
 import {settleChildStyles} from '../lib/childStyles.js';
+import {deskName} from '../lib/desksSettings.js';
+import {firstSelection, quickSwitchWindows} from '../lib/quickSwitchWindows.js';
 import {isLightShell, wantsLightClass, connectShellStyle, disconnectShellStyle} from '../lib/shellStyle.js';
 import {cubicBezier} from '../lib/easing.js';
 import {registerGlassProvider, unregisterGlassProvider} from '../lib/glassRegistration.js';
@@ -37,6 +40,7 @@ const INSET = 17; // 16 padding inside the 1px stroke.
 const RING = 8; // 3px stroke with its inner edge 5px outside the card.
 const BUTTON_WIDTH = 36;
 const clamp = value => Math.max(0, Math.min(1, value));
+const standard = cubicBezier(0.2, 0, 0, 1);
 const accelerate = cubicBezier(0.3, 0, 0.8, 0.15);
 const decelerate = cubicBezier(0.05, 0.7, 0.1, 1);
 // Android's emphasized path joins these two cubics at (1/6, 0.4).
@@ -119,7 +123,14 @@ export class QuickSwitchFeature {
         this.isOpen = false;
         this._root = this._row = null;
         this._delayId = this._modifierLater = 0;
-        this._timeline = null;
+        this._timeline = this._widthTimeline = null;
+        this._switch = null;
+        this._switcherSettings = new Gio.Settings({schema_id: 'org.gnome.shell.app-switcher'});
+        this._wmSettings = new Gio.Settings({schema_id: 'org.gnome.desktop.wm.preferences'});
+        this._switcherSettings.connectObject('changed::current-workspace-only', () => {
+            if (this.isOpen)
+                this._updateWindows(false);
+        }, this);
         this._cards = [];
         this._shadowPreparation = new ShadowPreparation(SHADOW_BLUR, SHADOW_RADIUS);
         this._glass = registerGlassProvider(update => {
@@ -138,7 +149,10 @@ export class QuickSwitchFeature {
             if (this._panel)
                 this._place();
         }, this);
-        global.workspace_manager.connectObject('active-workspace-changed', () => this.close(false), this);
+        global.workspace_manager.connectObject('active-workspace-changed', () => {
+            if (this.isOpen)
+                this.close(false);
+        }, this);
         this._themeContext = St.ThemeContext.get_for_stage(global.stage);
         this._themeContext.connectObject('notify::scale-factor', () => this.close(false), this);
         this._settings.connectObject('changed::taskbar-always-show', () => this.close(false),
@@ -154,17 +168,13 @@ export class QuickSwitchFeature {
         }
         this.close(false);
         this._scale = this._themeContext.scale_factor;
-        // NORMAL puts minimized windows after every visible one; keep strict MRU order.
-        // NORMAL_ALL also lists skip-taskbar windows (Stash/desktop drag surfaces): drop
-        // them like stock's window switcher does.
-        const workspace = global.workspace_manager.get_active_workspace();
-        this._windows = global.display.get_tab_list(Meta.TabList.NORMAL_ALL_MRU, null)
-            .filter(window => window.located_on_workspace(workspace) && !window.is_skip_taskbar());
-        this._selectedIndex = this._windows.length ? (backward ? this._windows.length - 1
-            : Math.min(1, this._windows.length - 1)) : -1;
+        const focused = global.display.focus_window?.find_root_ancestor();
+        // A window just moved to another desk can keep the focus.
+        this._focused = focused?.located_on_workspace(global.workspace_manager.get_active_workspace()) ? focused : null;
+        this._windows = [];
+        this._switchFocused = false;
+        this._updateWindows(backward);
         this._modifierMask = primaryModifier(binding.get_mask());
-        this._mouseActive = false;
-        this._scrollOffset = 0;
         this._root = container(new QuietFocusWidget({reactive: true, can_focus: true, accessible_name: 'Recent windows'}));
         this._root.add_constraint(new Clutter.BindConstraint({source: global.stage,
             coordinate: Clutter.BindCoordinate.ALL}));
@@ -177,9 +187,6 @@ export class QuickSwitchFeature {
         Main.uiGroup.add_child(this._root);
         this._place();
         this._select(this._selectedIndex);
-        const onUnmanaged = () => this.close(false);
-        for (const window of this._windows)
-            window.connectObject('unmanaged', onUnmanaged, this);
         this._keyController = new Clutter.KeyController();
         this._keyController.connectObject('key-press', controller => this._keyPress(controller),
             'modifier-change', () => {
@@ -196,6 +203,10 @@ export class QuickSwitchFeature {
                 return Clutter.EVENT_PROPAGATE;
             const actor = global.stage.get_event_actor(event);
             if (event.type() === Clutter.EventType.MOTION && this._panel.visible) {
+                if (actor && this._switch && this._switch.contains(actor)) {
+                    this._mouseActive = false;
+                    return Clutter.EVENT_PROPAGATE;
+                }
                 this._mouseActive = true;
                 const index = actor ? this._cards.findIndex(card => card.button.contains(actor)) : -1;
                 if (index >= 0)
@@ -231,10 +242,11 @@ export class QuickSwitchFeature {
                 this._finish();
             } else {
                 this._scale = this._themeContext.scale_factor;
+                this._buildControls();
                 this._buildCards();
-                this._place();
-                settleChildStyles(this._panel);
                 this._syncStyle();
+                settleChildStyles(this._panel);
+                this._place();
                 this._select(this._selectedIndex);
                 Main.osdWindowManager.hideAll();
                 if (this._glass.update)
@@ -255,27 +267,94 @@ export class QuickSwitchFeature {
         return this._modifierMask !== 0 && !(global.get_pointer()[2] & this._modifierMask);
     }
 
-    _buildCards() {
-        const scale = this._scale;
+    _updateWindows(backward) {
+        this._clearCards();
+        this._mouseActive = false;
+        this._scrollOffset = 0;
+        this._workspace = global.workspace_manager.get_active_workspace();
+        this._currentOnly = this._switcherSettings.get_boolean('current-workspace-only');
+        this._windows = quickSwitchWindows(global.display.get_tab_list(Meta.TabList.NORMAL_ALL_MRU, null),
+            this._focused, this._workspace, this._currentOnly);
+        for (const window of this._windows)
+            window.connectObject('unmanaged', () => this.close(false), this);
+        this._selectedIndex = firstSelection(this._windows, this._focused, backward);
+        if (!this._row)
+            return;
+        this._syncSwitch();
+        this._buildCards();
+        this._place(true);
+        this._select(this._selectedIndex);
+    }
+
+    _buildControls() {
         this._viewport = container(new St.Widget({clip_to_allocation: true}));
         // The scroll buttons show and hide with overflow; stops keep the ends still.
         this._content.add_child(styleStop());
+        if (global.workspace_manager.n_workspaces > 1) {
+            this._switchRing = container(new St.Widget({style_class: `${PREFIX}-track-ring`}));
+            this._content.add_child(this._switchRing);
+            this._switch = new St.BoxLayout({style_class: `${PREFIX}-track`, reactive: true,
+                accessible_name: 'Windows to show', accessible_role: Atk.Role.PANEL});
+            this._content.add_child(this._switch);
+            this._switch.add_child(styleStop());
+            this._segments = ['All desks', 'Current desk'].map((label, index) => {
+                const button = new St.Button({label, style_class: `${PREFIX}-segment`, toggle_mode: true,
+                    accessible_role: Atk.Role.RADIO_BUTTON});
+                button.connectObject('clicked', () => this._chooseDesk(index === 1), this);
+                this._switch.add_child(button);
+                return button;
+            });
+            this._switch.add_child(styleStop());
+            this._syncSwitch();
+        }
         this._content.add_child(this._viewport);
         this._row = container(new St.Widget());
         this._viewport.add_child(this._row);
         // Keep the same child pseudo-classes on every card slot.
-        const rowEnd = styleStop();
+        this._rowEnd = styleStop();
         this._row.add_child(styleStop());
-        this._row.add_child(rowEnd);
+        this._row.add_child(this._rowEnd);
+        this._back = this._scrollButton(-1, 'go-previous-symbolic', 'Scroll left');
+        this._forward = this._scrollButton(1, 'go-next-symbolic', 'Scroll right');
+        this._content.add_child(styleStop());
+    }
+
+    _chooseDesk(currentOnly) {
+        if (this.isOpen && currentOnly !== this._currentOnly)
+            this._switcherSettings.set_boolean('current-workspace-only', currentOnly);
+        this._syncSwitch();
+    }
+
+    _syncSwitch() {
+        if (this._switch) {
+            this._segments[0].checked = !this._currentOnly;
+            this._segments[1].checked = this._currentOnly;
+        }
+    }
+
+    _focusSwitch(focused) {
+        if (focused === this._switchFocused)
+            return;
+        this._switchFocused = focused;
+        if (focused)
+            this._switchRing.add_style_pseudo_class('focus');
+        else if (this._switch)
+            this._switchRing.remove_style_pseudo_class('focus');
+    }
+
+    _buildCards() {
+        const scale = this._scale;
         const tracker = Shell.WindowTracker.get_default();
         for (const [index, window] of this._windows.entries()) {
             const slot = container(new St.Widget({x: (RING + index * (CARD_WIDTH + SPACING)) * scale,
                 y: RING * scale, width: CARD_WIDTH * scale, height: CARD_HEIGHT * scale}));
-            this._row.insert_child_below(slot, rowEnd);
+            this._row.insert_child_below(slot, this._rowEnd);
             const ring = container(new St.Widget({style_class: `${PREFIX}-ring`,
                 x: -RING * scale, y: -RING * scale,
                 width: (CARD_WIDTH + 2 * RING) * scale, height: (CARD_HEIGHT + 2 * RING) * scale}));
             slot.add_child(ring);
+            const desk = window.located_on_workspace(this._workspace) || window.is_on_all_workspaces()
+                ? null : deskName(this._wmSettings, window.get_workspace().index());
             const button = new St.Button({style_class: `${PREFIX}-card`, track_hover: true,
                 can_focus: true, width: CARD_WIDTH * scale, height: CARD_HEIGHT * scale,
                 accessible_name: window.get_title() ?? 'Window'});
@@ -295,6 +374,18 @@ export class QuickSwitchFeature {
             title.clutter_text.ellipsize = Pango.EllipsizeMode.END;
             title.clutter_text.single_line_mode = true;
             overlay.add_child(title);
+            let badge = null;
+            if (desk) {
+                badge = new St.BoxLayout({style_class: `${PREFIX}-desk`});
+                badge.add_child(new St.Icon({gicon: Gio.icon_new_for_string(`${this._extension.path}/icons/desk-symbolic.svg`),
+                    icon_size: 14, y_align: Clutter.ActorAlign.CENTER}));
+                const label = new St.Label({text: desk, y_align: Clutter.ActorAlign.CENTER});
+                label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+                label.clutter_text.single_line_mode = true;
+                badge.add_child(label);
+                overlay.add_child(badge);
+                button.accessible_name = `${title.text}, ${desk}`;
+            }
             button.connectObject('clicked', () => {
                 this._select(index, true);
                 this._finish();
@@ -308,9 +399,9 @@ export class QuickSwitchFeature {
             }, this);
             window.connectObject('notify::title', () => {
                 title.text = window.get_title() ?? 'Window';
-                button.accessible_name = title.text;
+                button.accessible_name = desk ? `${title.text}, ${desk}` : title.text;
             }, 'size-changed', () => preview.queue_relayout(), this);
-            this._cards.push({window, button, ring, preview});
+            this._cards.push({window, button, ring, preview, badge});
         }
         if (!this._windows.length) {
             const empty = container(new St.BoxLayout({style_class: `${PREFIX}-empty`,
@@ -321,11 +412,20 @@ export class QuickSwitchFeature {
                 x_align: Clutter.ActorAlign.CENTER, y_expand: true, y_align: Clutter.ActorAlign.END}));
             empty.add_child(new St.Label({text: 'No recent items', x_align: Clutter.ActorAlign.CENTER,
                 y_expand: true, y_align: Clutter.ActorAlign.START}));
-            this._row.insert_child_below(empty, rowEnd);
+            this._row.insert_child_below(empty, this._rowEnd);
         }
-        this._back = this._scrollButton(-1, 'go-previous-symbolic', 'Scroll left');
-        this._forward = this._scrollButton(1, 'go-next-symbolic', 'Scroll right');
-        this._content.add_child(styleStop());
+    }
+
+    _clearCards() {
+        for (const window of this._windows)
+            window.disconnectObject(this);
+        for (const {button} of this._cards)
+            button.disconnectObject(this);
+        this._cards = [];
+        if (this._row) {
+            for (const child of this._row.get_children().slice(1, -1))
+                child.destroy();
+        }
     }
 
     _scrollButton(direction, icon, name) {
@@ -337,7 +437,8 @@ export class QuickSwitchFeature {
         return button;
     }
 
-    _place() {
+    _place(animate = false) {
+        this._stopWidthAnimation();
         const monitor = Main.layoutManager.primaryMonitor;
         const area = Main.layoutManager.getWorkAreaForMonitor(Main.layoutManager.primaryIndex);
         const scale = this._scale;
@@ -346,32 +447,113 @@ export class QuickSwitchFeature {
         const side = bar && edge !== 'bottom';
         const available = side ? subtractBar(area, bar, edge) : area;
         this._totalWidth = Math.max(1, this._windows.length) * (CARD_WIDTH + SPACING) - SPACING;
-        const width = Math.min(this._totalWidth + 2 * INSET, (side ? available.width : monitor.width) / scale - 32);
+        let trackWidth = 0, trackHeight = 0;
+        if (this._switch) {
+            this._switch.ensure_style();
+            for (const button of this._segments) {
+                button.ensure_style();
+                button.set_size(-1, -1);
+            }
+            const segmentWidth = Math.max(116 * scale,
+                ...this._segments.map(button => Math.ceil(button.get_preferred_width(-1)[1])));
+            const segmentHeight = Math.max(34 * scale,
+                ...this._segments.map(button => Math.ceil(button.get_preferred_height(segmentWidth)[1])));
+            for (const button of this._segments)
+                button.set_size(segmentWidth, segmentHeight);
+            this._switch.queue_relayout();
+            trackWidth = Math.ceil(this._switch.get_preferred_width(-1)[1]);
+            trackHeight = Math.ceil(this._switch.get_preferred_height(trackWidth)[1]);
+            this._switchRing.set_size(trackWidth + 10 * scale, trackHeight + 10 * scale);
+        }
+        for (const {badge} of this._cards) {
+            if (!badge)
+                continue;
+            badge.ensure_style();
+            for (const child of badge.get_children())
+                child.ensure_style();
+            badge.width = -1;
+            const width = Math.min(152 * scale, Math.ceil(badge.get_preferred_width(-1)[1]));
+            badge.set_position(Math.round((CARD_WIDTH * scale - width) / 2), 12 * scale);
+            badge.width = width;
+        }
+        const width = Math.min(Math.max(this._totalWidth, trackWidth / scale) + 2 * INSET,
+            (side ? available.width : monitor.width) / scale - 32);
         const overflow = width < this._totalWidth + 2 * INSET;
         const buttons = overflow ? 2 * (BUTTON_WIDTH + SPACING) : 0;
         // Keep the scroll position up to date through key repeats before the row exists.
         this._viewWidth = width - 2 * INSET - buttons;
         if (!this._row)
             return;
-        const height = CARD_HEIGHT + 2 * INSET;
-        this._panel.set_size(width * scale, height * scale);
+        const extra = trackHeight ? trackHeight + SPACING * scale : 0;
+        const height = (CARD_HEIGHT + 2 * INSET) * scale + extra;
         // The auto-hidden shelf reserves no work area. Use its shown height.
         const barTop = side ? available.y + available.height
             : Math.min(area.y + area.height,
                 monitor.y + monitor.height - taskbarTable(this._settings, monitor).thickness * scale);
-        this._panel.set_position(Math.round(monitor.x + (monitor.width - width * scale) / 2),
-            Math.max(monitor.y + 16 * scale, barTop - (24 + height) * scale));
-        if (side) {
-            this._panel.set_position(Math.round(available.x + (available.width - width * scale) / 2),
-                Math.max(available.y + 16 * scale, barTop - (24 + height) * scale));
+        const bounds = side ? available : monitor;
+        const center = bounds.x + bounds.width / 2;
+        this._panel.y = Math.max(bounds.y + 16 * scale, barTop - 24 * scale - height);
+        this._panel.height = height;
+        this._content.height = height;
+        const target = Math.round(width * scale);
+        const viewportWidth = (Math.min(this._viewWidth, this._totalWidth) + 2 * RING) * scale;
+        const resize = size => {
+            this._panel.x = Math.round(center - size / 2);
+            this._panel.width = this._content.width = this._panelWidth = size;
+            // Keep the cards centered between the scroll buttons while the panel grows or shrinks.
+            const shown = Math.min(viewportWidth, size - (2 * (INSET - RING) + buttons) * scale);
+            this._viewport.x = Math.round((size - shown) / 2);
+            this._viewport.width = shown;
+            this._placeRow();
+            this._forward.x = size - (INSET + BUTTON_WIDTH) * scale;
+            if (this._switch) {
+                const x = Math.round((size - trackWidth) / 2);
+                this._switch.set_position(x, INSET * scale);
+                this._switchRing.set_position(x - 5 * scale, (INSET - 5) * scale);
+            }
+        };
+        const duration = animate && St.Settings.get().reduced_motion !== St.ReducedMotion.REDUCE
+            ? adjustAnimationTime(motionTime(150)) : 0;
+        if (duration && target !== this._panelWidth) {
+            const start = this._panelWidth;
+            this._widthTimeline = new Clutter.Timeline({actor: this._panel, duration});
+            this._widthTimeline.connectObject('new-frame', timeline => {
+                const progress = standard(clamp(timeline.get_elapsed_time() / duration));
+                resize(Math.round(start + (target - start) * progress));
+            }, 'completed', () => {
+                this._stopWidthAnimation();
+                resize(target);
+            }, this);
+            resize(start);
+            this._widthTimeline.start();
+        } else {
+            resize(target);
         }
-        this._content.set_size(width * scale, height * scale);
-        this._viewport.set_position((INSET + buttons / 2 - RING) * scale, (INSET - RING) * scale);
-        this._viewport.set_size((this._viewWidth + 2 * RING) * scale, (CARD_HEIGHT + 2 * RING) * scale);
+        this._viewport.y = (INSET - RING) * scale + extra;
+        this._viewport.height = (CARD_HEIGHT + 2 * RING) * scale;
         this._row.set_size((this._totalWidth + 2 * RING) * scale, (CARD_HEIGHT + 2 * RING) * scale);
-        this._back.set_position(INSET * scale, (height - 64) / 2 * scale);
-        this._forward.set_position((width - INSET - BUTTON_WIDTH) * scale, (height - 64) / 2 * scale);
+        this._back.set_position(INSET * scale, (height + extra - 64 * scale) / 2);
+        this._forward.y = (height + extra - 64 * scale) / 2;
         this._back.visible = this._forward.visible = overflow;
+    }
+
+    _placeRow() {
+        let offset = this._scrollOffset * this._scale;
+        // The panel can still be too narrow for the selected card.
+        if (this._widthTimeline && this._selectedIndex >= 0) {
+            const right = this._selectedIndex * (CARD_WIDTH + SPACING) + CARD_WIDTH + 2 * RING;
+            offset = Math.max(offset, right * this._scale - this._viewport.width);
+        }
+        this._row.x = -offset;
+    }
+
+    _stopWidthAnimation() {
+        if (!this._widthTimeline)
+            return;
+        this._widthTimeline.disconnectObject(this);
+        this._widthTimeline.stop();
+        this._widthTimeline.set_actor(null);
+        this._widthTimeline = null;
     }
 
     _syncStyle() {
@@ -387,6 +569,8 @@ export class QuickSwitchFeature {
     }
 
     _select(index, hover = false) {
+        if (hover)
+            this._focusSwitch(false);
         this._selectedIndex = index;
         for (const [i, card] of this._cards.entries()) {
             card.ring.remove_style_pseudo_class('focus');
@@ -402,6 +586,7 @@ export class QuickSwitchFeature {
     }
 
     _move(direction, wrap = false) {
+        this._focusSwitch(false);
         this._mouseActive = false;
         const count = this._windows.length;
         if (!count)
@@ -421,7 +606,7 @@ export class QuickSwitchFeature {
         this._scrollOffset = Math.max(0, Math.min(max, this._scrollOffset));
         if (!this._row)
             return;
-        this._row.x = -this._scrollOffset * this._scale;
+        this._placeRow();
         this._back.reactive = this._back.can_focus = this._scrollOffset > 0;
         this._forward.reactive = this._forward.can_focus = this._scrollOffset < max;
         this._back.opacity = this._back.reactive ? 255 : 80;
@@ -443,6 +628,14 @@ export class QuickSwitchFeature {
             this._move(1, true);
         } else if ([Meta.KeyBindingAction.SWITCH_APPLICATIONS_BACKWARD, Meta.KeyBindingAction.SWITCH_WINDOWS_BACKWARD].includes(action)) {
             this._move(-1, true);
+        } else if (this._switch && symbol === Clutter.KEY_Up) {
+            this._mouseActive = false;
+            this._focusSwitch(true);
+        } else if (this._switch && symbol === Clutter.KEY_Down) {
+            this._focusSwitch(false);
+        } else if (this._switchFocused && [Clutter.KEY_Left, Clutter.KEY_Right].includes(symbol)) {
+            const rtl = this._switch.get_text_direction() === Clutter.TextDirection.RTL;
+            this._chooseDesk((symbol === Clutter.KEY_Right) !== rtl);
         } else if ([Clutter.KEY_Left, Clutter.KEY_Up].includes(symbol)) {
             this._move(-1);
         } else if ([Clutter.KEY_Right, Clutter.KEY_Down].includes(symbol)) {
@@ -510,6 +703,7 @@ export class QuickSwitchFeature {
     close(animate = true) {
         if (!this._root)
             return;
+        this._stopWidthAnimation();
         const wasOpen = this.isOpen;
         this.isOpen = false;
         if (this._delayId)
@@ -528,6 +722,10 @@ export class QuickSwitchFeature {
             setReactiveQuiet(this._panel, false);
         for (const card of this._cards)
             card.button.reactive = false;
+        if (this._switch) {
+            for (const button of this._segments)
+                button.reactive = false;
+        }
         if (this._back)
             this._back.reactive = false;
         if (this._forward)
@@ -540,11 +738,13 @@ export class QuickSwitchFeature {
 
     _destroyPopup() {
         this._stopAnimation();
-        for (const window of this._windows)
-            window.disconnectObject(this);
-        for (const {button} of this._cards)
-            button.disconnectObject(this);
-        this._cards = [];
+        this._clearCards();
+        if (this._switch) {
+            for (const button of this._segments)
+                button.disconnectObject(this);
+        }
+        this._switch = this._switchRing = this._segments = this._rowEnd = null;
+        this._focused = this._workspace = null;
         this._keyController?.disconnectObject(this);
         this._root?.disconnectObject(this);
         this._back?.disconnectObject(this);
@@ -566,6 +766,8 @@ export class QuickSwitchFeature {
         global.display.disconnectObject(this);
         global.workspace_manager.disconnectObject(this);
         this._themeContext?.disconnectObject(this);
+        this._switcherSettings.disconnectObject(this);
+        this._switcherSettings = this._wmSettings = null;
         this._settings.disconnectObject(this);
         disconnectShellStyle(this);
         this._themeContext = null;

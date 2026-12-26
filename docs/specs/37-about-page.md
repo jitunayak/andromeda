@@ -1247,3 +1247,9 @@ The user picked a new sign-in and sign-out sound. Dev keeps its version name and
 The user approved the betta screen saver and the redrawn Outline wallpapers, and asked for both as one silent update. Dev keeps its version name and What's New; public as in Rev 93.
 **In:** 162 Rev 4 (Prism & Ember has a 3D betta among glass triangles; still the default), 93 Rev 18 (the Outline wallpapers and picker tile with the same betta).
 Checked with unit tests, lint and targeted probes; no full sweep.
+
+## *Rev 98* nightly-12262026, still version 74 (2026-12-26)
+Dev: `"version": 74` stays, `"version-name": "nightly-12262026"`. Public: a quiet update under the same name with new What's New items:
+`tools/release-stable.sh --quiet --add-items --version-name "Public Beta"`. The user asked for all of it in one release and lifted the feature freeze for these features only.
+**In:** 164 (Alt+Tab across desks, four more search engines), 126 Rev 2 (seven Rewrite styles, tagged Beta), 162 Rev 5 (no stall on the way back to the password) and Rev 6 (At a Glance beside the saver's clock).
+Dev's What's New drops its oldest entry (cap 10). Checked with unit tests, lint and targeted probes; no full sweep (user's choice).

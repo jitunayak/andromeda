@@ -19,7 +19,7 @@ import {fold, indexText, indexItem, matchIndex} from '../lib/textMatch.js';
 import {isSearchWindow, matchWindows, windowDeskLabel} from '../lib/windowSearch.js';
 import {SYSTEM_TOGGLES} from '../lib/systemSettings.js';
 import {markUsed} from '../lib/tipsUsage.js';
-import {plain, read} from './widget-test-utils.js';
+import {plain} from './widget-test-utils.js';
 import {isUserSession} from '../lib/sessionMode.js';
 
 const activateTile = new Function(`${plain('lib/qsTileWatch.js')}\nreturn activateTile;`)();
@@ -66,7 +66,7 @@ let request = requests.at(-1);
 assert(request.message.get_uri().get_host() === 'duckduckgo.com' &&
     request.message.get_uri().get_path() === '/ac/', 'default suggestions must use DuckDuckGo');
 const session = client._session;
-assert(session.timeout === 3 && session.user_agent === 'Mozilla/5.0', 'use the bounded generic session');
+assert(session.timeout === 3 && !session.user_agent, 'use the bounded generic session');
 assert(!session.has_feature(Soup.CookieJar.$gtype) && !session.has_feature(Soup.Cache.$gtype),
     'the session must have neither cookies nor cache');
 assert(request.message.get_request_headers().get_one('Cache-Control') === 'no-store', 'prevent intermediary storage');
@@ -82,19 +82,26 @@ assert(request.session === session && request.message.get_uri().get_query().ends
 reply(request, JSON.stringify(['café & tea', ['café & tea cake']]), 'ISO-8859-1');
 assert((await pending)[0] === 'café & tea cake', 'decode the declared legacy charset');
 
-for (const [engine, host, path] of [
+for (const [engine, host, path, agent = 'Mozilla/5.0'] of [
+    ['bing', 'www.bing.com', '/osjson.aspx', 'Mozilla/5.0 Firefox/140.0'],
+    ['brave', 'search.brave.com', '/api/suggest'],
+    ['duckduckgo', 'duckduckgo.com', '/ac/'],
+    ['ecosia', 'ac.ecosia.org', '/autocomplete'],
     ['google', 'suggestqueries.google.com', '/complete/search'],
+    ['startpage', 'www.startpage.com', '/osuggestions'],
     ['unknown', 'duckduckgo.com', '/ac/'],
     ['constructor', 'duckduckgo.com', '/ac/'],
 ]) {
     pending = client.search('café & tea', new Gio.Cancellable(), engine);
     request = requests.at(-1);
     const uri = request.message.get_uri();
-    assert(uri.get_host() === host && uri.get_path() === path &&
-        uri.get_query().endsWith('q=caf%C3%A9%20%26%20tea'),
+    const param = engine === 'bing' ? 'query' : 'q';
+    assert(request.session === session && request.message.get_request_headers().get_one('User-Agent') === agent &&
+        uri.get_host() === host && uri.get_path() === path &&
+        uri.get_query().endsWith(`${param}=caf%C3%A9%20%26%20tea`),
     'select the suggestion engine, fall back for unknown keys and encode the query');
     reply(request, JSON.stringify(['café & tea', ['café & tea cake']]));
-    assert((await pending)[0] === 'café & tea cake', 'parse suggestions from either engine');
+    assert((await pending)[0] === 'café & tea cake', 'parse suggestions from each engine');
 }
 
 pending = client.search('ca', new Gio.Cancellable());
@@ -433,7 +440,11 @@ const settings = new Settings([['drawer-search-windows', true], ['drawer-web-sug
 const drawer = new AppDrawerFeature({path: root.get_path(), metadata: {}}, settings);
 assert(tileSubscriptions === 0, 'construction does not subscribe to system tiles');
 for (const [engine, url] of [
+    ['bing', 'https://www.bing.com/search?q='],
+    ['brave', 'https://search.brave.com/search?q='],
     ['duckduckgo', 'https://duckduckgo.com/?q='],
+    ['ecosia', 'https://www.ecosia.org/search?q='],
+    ['startpage', 'https://www.startpage.com/do/search?q='],
     ['google', 'https://www.google.com/search?q='],
     ['unknown', 'https://duckduckgo.com/?q='],
 ]) {
@@ -494,11 +505,16 @@ prompt._drawerButtons[1].grab_key_focus();
 drawer._renderResults();
 assert(drawer._resultRows.get('web-prompt') === prompt && stage.key_focus === prompt._drawerButtons[1],
     'provider refreshes must retain the prompt and its focused button');
-settings.set_string('drawer-search-engine', 'google');
-drawer._renderResults();
-assert(prompt.destroyed && drawer._resultRows.get('web-prompt').children[0].children[1].text ===
-    'What you type is sent to Google' && drawer._resultRows.get('web').accessible_name === 'Search on Google',
+for (const [engine, name] of [
+    ['bing', 'Bing'], ['brave', 'Brave Search'], ['ecosia', 'Ecosia'], ['google', 'Google'], ['startpage', 'Startpage'],
+]) {
+    settings.set_string('drawer-search-engine', engine);
+    drawer._renderResults();
+    assert(prompt.destroyed && drawer._resultRows.get('web-prompt').children[0].children[1].text ===
+        `What you type is sent to ${name}` && drawer._resultRows.get('web').accessible_name === `Search on ${name}`,
     'engine changes must redraw the prompt and web action');
+    prompt = drawer._resultRows.get('web-prompt');
+}
 settings.set_string('drawer-search-engine', 'duckduckgo');
 drawer._renderResults();
 prompt = drawer._resultRows.get('web-prompt');
@@ -1435,7 +1451,7 @@ const engineObserver = new Actor();
 settings.connectObject('changed::drawer-search-engine', () => drawer._queryChanged(), engineObserver);
 engineRow._drawerChoice(true);
 const engineMenu = engineRow._menu;
-engineMenu.items[1].emit('activate');
+engineMenu.items[4].emit('activate');
 assert(settings.get_string('drawer-search-engine') === 'google' && drawer._resultsPending && !drawer._resultsRenderId &&
     drawer._resultRows.get('andromeda-settings:web-search-engine') === engineRow && !engineRow.destroyed,
     'a choice write that requeries search cannot destroy the popup source during activation');

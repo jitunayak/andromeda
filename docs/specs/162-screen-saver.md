@@ -232,7 +232,45 @@ first key and click reach neither the password nor a window; `GetActive` stays f
 activity in the intro or the grace period leaves the session unlocked; the next start gets the full grace period;
 no desktop pixel in any frame around `lock()`; a throwing scene still locks and still blanks; unplugging before and during; the time limit locked and unlocked; a blank during the unlock slide; sleep locked and unlocked; a monitor change; scale 1, 1.667 and 2 with Large Text.
 
+## *Rev 5* No stall on the way back to the password (user, 2026-12-26)
+
+User: "there is lag when transitioning from the screen saver to the lock screen password". Where this section and Rev 2 disagree, this one wins.
+
+Cause, measured at 2560x1600, 1.667, 120 Hz: the first wake of a session drew the 700 ms movement in about a dozen frames, with stalls of 100 to 360 ms inside it.
+St matches CSS again for a whole subtree whenever a pseudo-class changes above it, and it is slow until those styles are cached (once per session and per theme change).
+- The saver gave `Main.uiGroup` the key focus. `:focus` there restyles every widget of the Shell: 75 to 180 ms cold, 5 ms warm, several times per exit.
+- A new password page (about 110 widgets) is restyled as a whole for `:focus`, `:first-child` and `:last-child`, partly from idle callbacks, so inside the movement.
+
+What changed:
+- **Focus:** the cover itself takes the key focus. It has no style. When it goes away without a password page, the lock screen gets the focus if locked, else `uiGroup`.
+- **Warm-up:** once the saver runs on a locked session, it builds a password page behind the opaque cover in short steps, takes it through the states above, and destroys it.
+  Its verifier's signals are disconnected, because finding a fingerprint reader resets the prompt. It is never `reset()`, so it doesn't talk to the login service or start the fingerprint reader, and it never takes the key focus. Once per theme: `St.ThemeContext::changed` asks for a new one.
+- **Start:** the movement begins after the real page's idle work and its first paint, at most 300 ms after the key press
+  (150 ms after the page is built, when building it took longer). Until then the saver stays as it is and keeps moving, and no late scene replaces it.
+  The first paint is the one on the primary monitor.
+- **One movement:** the page's 500 ms movement no longer has a 100 ms start delay; it is one 600 ms movement with a gentler start (`PROMPT_EASE`).
+  Stock can't replace a transition that still waits, so Escape in that window destroyed the prompt and left an empty password page.
+- **Typing:** the password box gets the keys 250 ms after the key press as before, not 250 ms after the movement starts. If the page isn't ready by then, right after the start.
+- Sleep, unlock, `disable()` and a rebase during the wait or the warm-up leave the dialog in its final page state, with no second password page.
+
+## *Rev 6* At a Glance beside the clock (user, 2026-12-26)
+
+The user picked layout C from the mockup ("For At a glance on the screensaver, I choose C"). The feature freeze is lifted for this only.
+
+- **What it shows:** the line the lock screen shows, from `GlanceSource.current`: `lockLine` if it has text, else `lockBelow`. Never `clockLine` or the title fields:
+  only the two lock lines are redacted by "Hide event details" and by GNOME's lock screen notification switch, and they are redacted before the session locks too. Anyone walking past can read the saver.
+- **Two lines:** with weather and a glance line, both stand in a column beside the clock, weather on top, start-aligned. Text 1.4 cqw, weather icon 1.7 cqw, glance icon 1.45 cqw centered in the weather icon's width.
+  The lower text stands on the digits' baseline and the upper text ends at the digits' top, so the text is no taller than the digits. Only the weather icon may reach a little past.
+- **One line:** with only one of them, it stands where the weather stands today, at 1.5 cqw text (glance icon 1.55 cqw). Without a glance line the overlay is the same as before, to the pixel.
+- **Text:** title and place (`Title · Place`) in one label that ends in an ellipsis at 40 cqw, then the status at 82% opacity, at most 34 cqw: only a long boarding destination gets that far. Ink, halo and the minute shift are those of the weather.
+  No pill for urgent lines; the icon and the text say it.
+- **Icon:** `syncGlanceIcon`, as on the lock screen.
+- **Setting:** `screen-saver-glance`, on by default, "At a Glance" under "Show on top" after Weather. Hidden in the Overlap scene, like the clock.
+  The subtitle of "Hide event details" (spec 121) names the screen saver too.
+- **Wake:** `freeze()` lets go of the source with the other watchers, so nothing changes or restyles the overlay during the way back to the password (Rev 5).
+
 ## Known limits
+- A display change while the password page settles (at most 300 ms) ends the exit early, so typing reaches the password box up to 200 ms sooner than usual.
 - With "Lock after 5 seconds" on, the saver uses its own 5 s timer instead of GNOME's lock-delay.
 - Turning the lock off and on again by command while the saver runs starts the 5 s again. Settings can't do it, since using it ends the saver.
 - Turning the feature off by command while the saver runs (Settings can't, since using it ends the saver) shows the lit desktop or lock screen instead of turning the screen off.

@@ -7,7 +7,7 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 
 import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
-import {AuthPromptStatus} from 'resource:///org/gnome/shell/gdm/authPrompt.js';
+import {AuthPrompt, AuthPromptMode, AuthPromptStatus} from 'resource:///org/gnome/shell/gdm/authPrompt.js';
 import {PresenceStatus} from 'resource:///org/gnome/shell/misc/gnomeSession.js';
 import {TransientSignalHolder} from 'resource:///org/gnome/shell/misc/signalTracker.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -18,9 +18,9 @@ import {batteryModel} from '../lib/batteryModel.js';
 import {isHelperWindow} from '../lib/hiddenWindows.js';
 import {acquireLockBlank} from '../lib/lockBlank.js';
 import {easeActor, easeAdjustment} from '../lib/motion.js';
-import {SaverHost} from '../lib/screenSaver/host.js';
+import {monitorViews, SaverHost} from '../lib/screenSaver/host.js';
 import {SaverInhibitors} from '../lib/screenSaver/inhibitors.js';
-import {INTRO_EASE, introTiming} from '../lib/screenSaver/intro.js';
+import {INTRO_EASE, PROMPT_EASE, introTiming} from '../lib/screenSaver/intro.js';
 import {ScreenSaverPolicy, startsAlone} from '../lib/screenSaver/policy.js';
 import {needsPictures, SceneDownload} from '../lib/screenSaver/sceneFiles.js';
 import {animationsEnabled} from '../lib/titlePan.js';
@@ -82,6 +82,9 @@ export class ScreenSaverFeature {
         this._cover = null;
         this._coverSignals = null;
         this._exitDialog = null;
+        this._settling = null;
+        this._warmPrompt = null;
+        this._warmed = false;
         this._failedPrompt = null;
         this._remainder = null;
         this._input = null;
@@ -147,6 +150,12 @@ export class ScreenSaverFeature {
                 'notify::visible', () => this._queueRaise(), this);
         }
         Main.sessionMode.connectObject('updated', () => this._syncMode(), this);
+        St.ThemeContext.get_for_stage(global.stage).connectObject('changed', () => {
+            this._warmed = false;
+            this._endWarmUp();
+            if (this._policy.phase === 'running' && this._policy.locked)
+                this._warmUpPrompt();
+        }, this);
         Main.layoutManager.connectObject('monitors-changed', () => this._event('monitors'), this);
         this._syncSettings();
         this._syncShield();
@@ -274,6 +283,11 @@ export class ScreenSaverFeature {
             return;
         if (this._remainder && ['shield', 'stock-wake', 'sleep', 'mode', 'monitors', 'disable'].includes(type))
             this._finishRemainder();
+        if (type === 'monitors') {
+            this._endWarmUp();
+            if (this._settling)
+                this._event('exit-finished');
+        }
         for (const action of this._policy.dispatch({type, ...detail}))
             this._action(action);
         if (this._enabled)
@@ -327,6 +341,7 @@ export class ScreenSaverFeature {
             break;
         case 'blank-desktop':
         case 'blank-locked':
+            this._endWarmUp();
             this._swallowedIdle = false;
             this._cover.remove_all_transitions();
             this._cover.opacity = 255;
@@ -340,7 +355,7 @@ export class ScreenSaverFeature {
             this._raiseCover();
             break;
         case 'stock-idle':
-            this._hideCover();
+            this._hideCover(true);
             shield._showPointer();
             this._blank.stockIdle();
             break;
@@ -350,10 +365,10 @@ export class ScreenSaverFeature {
             break;
         case 'sleep-blank':
             this._blank.fade(0);
-            this._hideCover();
+            this._hideCover(true);
             break;
         case 'stock':
-            this._hideCover();
+            this._hideCover(true);
             if (!shield.locked && !shield.active)
                 shield._showPointer();
             break;
@@ -418,6 +433,11 @@ export class ScreenSaverFeature {
                 this._event('limit');
             });
         }
+        if (p.phase === 'running' && p.locked) {
+            if (global.stage.key_focus === this._shield._dialog)
+                this._cover.grab_key_focus();
+            this._warmUpPrompt();
+        }
         this._blank.refresh();
         if (!p.pending && p.phase === 'waiting')
             this._flushIdle();
@@ -474,7 +494,6 @@ export class ScreenSaverFeature {
         this._blank.cancel();
         this._swallowedIdle = false;
         this._shield._hidePointer();
-        Main.uiGroup.grab_key_focus();
         const cover = this._cover = new Clutter.Actor({
             name: 'andromeda-screen-saver-cover', background_color: new Cogl.Color({alpha: 255}),
             reactive: true, opacity: 0, clip_to_allocation: true,
@@ -484,6 +503,8 @@ export class ScreenSaverFeature {
         this._input = new SaverInput(() => this._event('user-active'));
         cover.add_constraint(new Clutter.BindConstraint({source: global.stage, coordinate: Clutter.BindCoordinate.SIZE}));
         Main.uiGroup.add_child(cover);
+        // The cover has no style. Focusing uiGroup restyles the whole Shell, which can take over 100 ms.
+        cover.grab_key_focus();
         this._trackCover();
         this._rememberLock();
         const duration = animationsEnabled() ? this._test.intro : 0;
@@ -705,8 +726,124 @@ export class ScreenSaverFeature {
         attempt.layer = null;
     }
 
+    // Style a password page behind the opaque saver, so that the first real one finds its styles ready.
+    // Without a reset() it never talks to the login service.
+    _warmUpPrompt() {
+        const dialog = this._shield._dialog;
+        if (this._warmed || !dialog || dialog._authPrompt || this._timers.has('warm'))
+            return;
+        // St adds :first-child and :last-child in an idle. Cache both sets of styles.
+        let prompt;
+        const steps = [
+            () => {
+                this._cover.grab_key_focus();
+                prompt = new AuthPrompt(dialog._gdmClient, AuthPromptMode.UNLOCK_ONLY);
+                // Finding a fingerprint reader resets the prompt, and that takes key focus.
+                prompt._userVerifier.disconnectObject(prompt);
+                this._warmPrompt = {dialog, prompt};
+                prompt.connect('destroy', () => {
+                    this._warmPrompt = null;
+                    this._cancelTimer('warm');
+                });
+                dialog._promptBox.add_child(prompt);
+                dialog._promptBox.opacity = 1;
+                dialog._promptBox.show();
+                prompt.setUser(dialog._user);
+                prompt.add_style_pseudo_class('focus');
+                prompt.remove_style_pseudo_class('focus');
+            },
+            () => prompt.add_style_pseudo_class('focus'),
+            () => {
+                prompt.remove_style_pseudo_class('focus');
+                prompt._entryArea.show();
+                prompt._entry.reactive = true;
+                prompt._nextButton.reactive = true;
+            },
+            () => prompt._entry.add_style_pseudo_class('focus'),
+            () => {
+                this._endWarmUp();
+                this._warmed = true;
+            },
+        ];
+        const next = () => {
+            if (isDisposed(dialog) || dialog._authPrompt) {
+                this._endWarmUp();
+                return;
+            }
+            try {
+                steps.shift()();
+            } catch (error) {
+                console.warn(`Andromeda screen saver warm-up: ${error}`);
+                this._endWarmUp();
+                this._warmed = true;
+                return;
+            }
+            if (steps.length)
+                this._timer('warm', 150, next);
+        };
+        this._timer('warm', this._test.warmDelay ?? 300, next);
+    }
+
+    _endWarmUp() {
+        this._cancelTimer('warm');
+        if (!this._warmPrompt)
+            return;
+        const {dialog, prompt} = this._warmPrompt;
+        this._warmPrompt = null;
+        if (!isDisposed(prompt))
+            prompt.destroy();
+        if (!isDisposed(dialog))
+            dialog._setTransitionProgress(dialog._adjustment.value);
+    }
+
+    // The new page's own idle work and first paint come before the movement, not inside it.
+    _afterPromptSettles(pressed, callback) {
+        const settling = this._settling = {idle: 0, paint: 0};
+        const finish = () => {
+            this._cancelSettling();
+            try {
+                callback();
+            } catch (error) {
+                console.warn(`Andromeda screen saver exit: ${error}`);
+                this._event('exit-finished');
+            }
+        };
+        const idle = done => {
+            settling.idle = GLib.idle_add_once(GLib.PRIORITY_DEFAULT_IDLE + 10, () => {
+                settling.idle = 0;
+                done();
+            });
+        };
+        idle(() => {
+            // Each monitor paints on its own; the page is on the primary one.
+            const views = monitorViews(Main.layoutManager.primaryMonitor);
+            settling.paint = global.stage.connect('after-paint', (_stage, view) => {
+                if (views.length && !views.includes(view))
+                    return;
+                global.stage.disconnect(settling.paint);
+                settling.paint = 0;
+                idle(finish);
+            });
+            global.stage.queue_redraw();
+        });
+        // A page that was slow to build still gets time for its first paint.
+        this._timer('settle', Math.max(150, 300 - (now() - pressed)), finish);
+    }
+
+    _cancelSettling() {
+        const settling = this._settling;
+        this._settling = null;
+        this._cancelTimer('settle');
+        if (settling?.idle)
+            GLib.source_remove(settling.idle);
+        if (settling?.paint)
+            global.stage.disconnect(settling.paint);
+    }
+
     _fadeOut() {
         const cover = this._cover;
+        const pressed = now();
+        this._endWarmUp();
         cover.remove_all_transitions();
         // Coming back during the start fades out what is on screen, wallpaper included.
         if (this._lockIntro) {
@@ -718,10 +855,10 @@ export class ScreenSaverFeature {
         this._failedPrompt = prompt?.verificationStatus === AuthPromptStatus.VERIFICATION_FAILED ? prompt : null;
         const dialog = this._shield.locked ? activatePrompt(this._shield) : null;
         if (dialog)
-            Main.uiGroup.grab_key_focus();
+            cover.grab_key_focus();
         try {
             if (dialog && animationsEnabled() && dialog._activePage === dialog._promptBox) {
-                this._fadeToPrompt(dialog);
+                this._fadeToPrompt(dialog, pressed);
                 return;
             }
             this._attempt?.host?.cancelIntro?.();
@@ -735,14 +872,20 @@ export class ScreenSaverFeature {
         }
     }
 
-    _fadeToPrompt(dialog) {
-        const cover = this._cover;
+    _fadeToPrompt(dialog, pressed) {
         const lock = this._extension._features.get('lock-screen')?._locks.get(dialog);
         lock?.cancelPromptPaint();
         const adjustment = dialog._adjustment;
         adjustment.remove_transition('value');
         const exit = this._exitDialog = {dialog, transition: null, holdStack: !lock};
-        dialog.connectObject('destroy', () => this._finishRemainder(), this._coverSignals);
+        dialog.connectObject('destroy', () => {
+            this._exitDialog = null;
+            this._finishRemainder();
+            if (this._settling) {
+                this._cancelSettling();
+                this._timer('exit', 1, () => this._event('exit-finished'));
+            }
+        }, this._coverSignals);
         // Stock interpolates the stack's preferred height on every tick. Hold the
         // prompt allocation steady, as the custom lock layout already does.
         if (!lock) {
@@ -756,21 +899,37 @@ export class ScreenSaverFeature {
         }
         // Keep the prompt page visible while the clock is still fully visible.
         adjustment.value = 1 / 255;
-        easeAdjustment(adjustment, 1, {delay: 100, duration: 500, onStopped: finished => {
-            // Both a new page animation and swipe begin stop this transition
-            // before they take their first sample of the stack.
-            if (this._exitDialog === exit)
-                this._finishDialog(finished);
-        }}, INTRO_EASE);
-        exit.transition = adjustment.get_transition('value');
+        // The scene keeps moving during the wait, but a late one doesn't replace it.
         this._cancelTimer('scene');
-        if (this._attempt) {
+        if (this._attempt)
             this._attempt.loaded = this._attempt.failed = null;
+        this._afterPromptSettles(pressed, () => this._startPromptFade(exit, pressed));
+    }
+
+    _startPromptFade(exit, pressed) {
+        const cover = this._cover;
+        const {dialog} = exit;
+        const adjustment = dialog._adjustment;
+        if (dialog._activePage === dialog._promptBox) {
+            // No delay: stopping a transition that still waits emits nothing and leaves it in
+            // the adjustment, so going back to the clock would destroy the prompt at once.
+            easeAdjustment(adjustment, 1, {duration: 600, onStopped: finished => {
+                // Both a new page animation and swipe begin stop this transition
+                // before they take their first sample of the stack.
+                if (this._exitDialog === exit)
+                    this._finishDialog(finished);
+            }}, PROMPT_EASE);
+            exit.transition = adjustment.get_transition('value');
+        } else {
+            this._finishDialog(false);
+        }
+        if (this._attempt) {
             this._attempt.layer.remove_all_transitions();
             this._attempt.host.fadeOut();
         }
         this._raiseCover();
-        this._timer('exit', this._test.exit ?? 250, () => this._event('exit-finished'));
+        const remaining = (this._test.exit ?? 250) - (now() - pressed);
+        this._timer('exit', Math.max(1, remaining), () => this._event('exit-finished'));
         easeActor(cover, {opacity: 0, duration: 700, onStopped: () => {
             if (this._remainder === cover)
                 this._finishRemainder();
@@ -787,6 +946,7 @@ export class ScreenSaverFeature {
     }
 
     _finishDialog(finalize = true) {
+        this._cancelSettling();
         const exit = this._exitDialog;
         this._exitDialog = null;
         if (!exit || isDisposed(exit.dialog))
@@ -805,17 +965,20 @@ export class ScreenSaverFeature {
         }
     }
 
-    _hideCover() {
+    _hideCover(restoreFocus = false) {
         const cover = this._cover;
         if (!cover)
             return;
         this._detachCover();
         this._input.finish(true);
+        if (restoreFocus)
+            restoreCoverFocus(cover, this._shield);
         cover.destroy();
     }
 
     _detachCover(cover = this._cover) {
         this._cancelTimer('exit');
+        this._endWarmUp();
         this._finishDialog();
         this._failedPrompt = null;
         this._cover = null;
@@ -877,6 +1040,7 @@ export class ScreenSaverFeature {
             lightbox.disconnectObject(this);
         Main.sessionMode.disconnectObject(this);
         Main.layoutManager.disconnectObject(this);
+        St.ThemeContext.get_for_stage(global.stage).disconnectObject(this);
         this._releasePower();
         this._weather?.disconnectObject(this);
         this._download.destroy();
@@ -969,6 +1133,8 @@ class ScreenSaverBridge {
         this.detach();
         if (destination === 'sleep')
             this.blank.fade(0);
+        if (destination !== 'prompt' && (!this.shield.locked || this.shield.active))
+            restoreCoverFocus(this.cover, this.shield);
         this.cover.destroy();
         bridgeInput?.finish(false);
         bridgeInput = this.input;
@@ -1046,6 +1212,15 @@ function placeBelowLightboxes(cover, lightboxes) {
     if (children[index - 1] !== cover)
         group.set_child_below_sibling(cover, children[index]);
     return true;
+}
+
+function restoreCoverFocus(cover, shield) {
+    if (global.stage.key_focus !== cover)
+        return;
+    if (shield.locked)
+        shield._dialog?.grab_key_focus();
+    else
+        Main.uiGroup.grab_key_focus();
 }
 
 function activatePrompt(shield) {

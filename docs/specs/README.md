@@ -386,3 +386,5 @@ Spec 123 (2026-12-09) adds compact mode for small screens: a 28 dp top bar and a
 [Spec 137](137-osd-motion.md) (2026-12-15) makes every on-screen display's icon move, also on a single press, and lets the bottom pill rise and open. Checks: `gjs -m tools/osd-icon-motion-test.js`, `gjs -m tools/osd-motion-test.js`, probe step `osdMotion`.
 
 [Spec 162](162-screen-saver.md) (2026-12-23) adds a screen saver, on by default: 13 moving scenes with a small clock, the weather and the song, from idle or the lock screen. The scene pictures are a separate download. Key `screen-saver-enabled`. Check: `gjs -m tools/screen-saver-test.js`, probe step `screenSaver`.
+
+[Spec 164](164-alt-tab-desks-and-search-engines.md) (2026-12-26) lets Alt+Tab show windows from all desks or the current desk with ChromeOS's switch, kept in GNOME's own App Switching setting, and adds Bing, Brave Search, Ecosia and Startpage to the app drawer's web search. Checks: `gjs -m tools/quick-switch-windows-test.js`, `gjs -m tools/web-suggestions-test.js`.

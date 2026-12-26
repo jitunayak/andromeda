@@ -8,6 +8,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {
     bouncerKeyboardDevice,
     checkQuietFocus,
+    desksSwitchSettled,
     disableFeatures,
     featureReady,
     log,
@@ -22,6 +23,17 @@ import {
 
 async function quickSwitch(ext, check) {
     const settings = ext.stateObj._settings;
+    const manager = global.workspace_manager;
+    const wm = new Gio.Settings({schema_id: 'org.gnome.desktop.wm.preferences'});
+    const mutter = new Gio.Settings({schema_id: 'org.gnome.mutter'});
+    const switcher = new Gio.Settings({schema_id: 'org.gnome.shell.app-switcher'});
+    const iface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+    const scope = 'current-workspace-only';
+    const saved = {active: manager.get_active_workspace_index(), count: manager.n_workspaces,
+        settings: [[wm, 'num-workspaces'], [mutter, 'dynamic-workspaces'], [switcher, scope], [iface, 'color-scheme']]
+            .map(([store, name]) => [store, name, store.get_user_value(name)])};
+    const {deskName} = await import(`file://${ext.path}/lib/desksSettings.js`);
+    const {isLightShell} = await import(`file://${ext.path}/lib/shellStyle.js`);
     let restoreFeatures;
     const savedAlwaysShow = settings.get_user_value('taskbar-always-show');
     const descriptor = Object.getOwnPropertyDescriptor(Main.wm, 'setCustomKeybindingHandler');
@@ -41,6 +53,20 @@ async function quickSwitch(ext, check) {
         check(`quick-switch: ${name}`, passed);
         if (!passed)
             throw new Error(`quick-switch: timed out: ${name}`);
+    };
+    const setCount = async count => {
+        wm.set_int('num-workspaces', count);
+        await until(`${count} desks available`, () => manager.n_workspaces === count);
+    };
+    const activate = async index => {
+        manager.get_workspace_by_index(index).activate(global.get_current_time());
+        await until(`desk ${index} active`, () => manager.get_active_workspace_index() === index);
+        check('quick-switch: desk motion settled', await desksSwitchSettled());
+    };
+    const release = async () => {
+        key(Clutter.KEY_Alt_L, false);
+        await until('popup closed and Alt released', () => !feature._root && Main.modalCount === 0 &&
+            !(global.get_pointer()[2] & Clutter.ModifierType.MOD1_MASK));
     };
     const windowFor = child => global.display.list_all_windows().find(window =>
         window.get_pid() === Number(child.get_identifier()));
@@ -164,6 +190,10 @@ async function quickSwitch(ext, check) {
             bindings.every(name => installed.get(name)?.handler === feature._handler &&
                 installed.get(name).modes === Shell.ActionMode.NORMAL));
         check('quick-switch: group bindings remain stock', !installed.has('switch-group') && !installed.has('switch-group-backward'));
+        switcher.set_boolean(scope, true);
+        mutter.set_boolean('dynamic-workspaces', false);
+        await setCount(2);
+        await activate(0);
         for (let i = 0; i < 2; i++) {
             const launcher = new Gio.SubprocessLauncher({flags: Gio.SubprocessFlags.NONE});
             const display = global.context.get_wayland_compositor()?.get_wayland_display() ?? GLib.getenv('WAYLAND_DISPLAY');
@@ -179,6 +209,135 @@ async function quickSwitch(ext, check) {
             windowFor(child).activate(global.get_current_time());
             await until(`fixture ${i} focused`, () => global.display.focus_window === windowFor(child));
         }
+        const [first, second] = children.map(windowFor);
+        first.change_workspace(manager.get_workspace_by_index(1));
+        await until('one fixture per desk', () => first.get_workspace().index() === 1 &&
+            second.get_workspace().index() === 0 && global.display.focus_window === second);
+        switcher.set_boolean(scope, false);
+        const shots = mode === 'quick-switch' || mode === 'shots';
+        for (const light of shots ? [false, true] : [isLightShell()]) {
+            if (shots) {
+                iface.set_string('color-scheme', light ? 'prefer-light' : 'prefer-dark');
+                await until('scheme applied', () => isLightShell() === light);
+                await ext.stateObj._features.get('dynamic-color')?.whenIdle();
+                await paintFrame();
+            }
+            await open();
+            const {_panel: panel, _switch: track, _segments: segments, _cards: cards} = feature;
+            check('quick-switch: equal segments and radio selection', segments[0].width === segments[1].width &&
+                segments[0].height === segments[1].height && segments[0].width >= 116 * scale &&
+                segments[0].height >= 34 * scale && !segments[1].checked);
+            const [x, y] = track.get_transformed_position();
+            const [px, py] = panel.get_transformed_position();
+            const monitor = Main.layoutManager.primaryMonitor;
+            const allWidth = panel.width;
+            check('quick-switch: all desks and other desk name', cards.length === 2 &&
+                cards[0].window === second && !cards[0].badge && cards[1].window === first &&
+                cards[1].badge?.get_last_child().text === deskName(wm, 1) && segments[0].checked &&
+                cards[1].button.accessible_name === `${first.get_title()}, ${deskName(wm, 1)}`);
+            check('quick-switch: centered track, 16px gap and 24px above shelf',
+                Math.abs(x + track.width / 2 - px - allWidth / 2) <= 1 &&
+                cards[0].button.get_transformed_position()[1] - y - track.height === 16 * scale &&
+                Math.abs(py + panel.height + 24 * scale - (monitor.y + monitor.height - 56 * scale)) <= 1);
+            const suffix = light ? '-light' : '-dark';
+            if (shots)
+                await shot(`quick-switch-all-desks${suffix}`, panel, 120);
+            tap(Clutter.KEY_Up);
+            await until('Up focuses the track with the card ring intact', () => feature._switchFocused &&
+                feature._switchRing.has_style_pseudo_class('focus') && cards[1].ring.has_style_pseudo_class('focus'));
+            tap(Clutter.KEY_Right);
+            await until('Right selects this desk and narrows the panel', () => switcher.get_boolean(scope) &&
+                feature._cards.length === 1 && !feature._widthTimeline && panel.width < allWidth);
+            await paintFrame();
+            check('quick-switch: segment actors survive and current window is selected',
+                feature._segments.every((segment, i) => segment === segments[i]) && segments[1].checked &&
+                feature._cards[0].window === second && feature._selectedIndex === 0);
+            if (shots)
+                await shot(`quick-switch-current-desk${suffix}`, panel, 120);
+            tap(Clutter.KEY_Right);
+            tap(Clutter.KEY_Down);
+            await until('Down returns to cards without wrapping', () => !feature._switchFocused && switcher.get_boolean(scope));
+            tap(Clutter.KEY_Down);
+            tap(Clutter.KEY_Up);
+            await until('Up returns to the track', () => feature._switchFocused);
+            await release();
+            check('quick-switch: Alt release opens the current desk selection', global.display.focus_window === second);
+            switcher.set_boolean(scope, false);
+        }
+        switcher.set_boolean(scope, true);
+        await open();
+        feature._segments[0].emit('clicked', 1);
+        await until('segment click selects all desks', () => !switcher.get_boolean(scope) && feature._cards.length === 2);
+        switcher.set_boolean(scope, true);
+        await until('external change selects this desk', () => feature._cards.length === 1);
+        await until('narrow panel settled', () => !feature._widthTimeline);
+        switcher.set_boolean(scope, false);
+        const watchGrowth = async name => {
+            const frames = [];
+            await poll(() => {
+                const {_viewport: view, _panel: panel, _row: row, _back: back, _forward: forward} = feature;
+                const left = row.x + feature._cards[feature._selectedIndex].button.get_parent().x;
+                frames.push({x: view.x, width: view.width, total: panel.width, card: Math.min(view.width, left + 168 * scale) - left,
+                    clear: !back.visible || (back.x + back.width <= view.x && forward.x >= view.x + view.width)});
+                return !feature._widthTimeline;
+            }, 2000, 5);
+            check(`quick-switch: ${name}`, frames.length > 2 && frames.every(({x, width, total, card, clear}) =>
+                x >= 0 && Math.abs(2 * x + width - total) <= 1 && card >= 40 * scale && clear), frames);
+        };
+        await watchGrowth('cards stay centered inside the panel while it grows');
+        switcher.set_boolean(scope, true);
+        await until('narrow panel settled again', () => feature._cards.length === 1 && !feature._widthTimeline);
+        // More cards than fit: repeat the other desk's window in the list.
+        const getTabList = global.display.get_tab_list;
+        global.display.get_tab_list = (...args) => {
+            const list = getTabList.apply(global.display, args);
+            return [...list, ...Array(16).fill(first)];
+        };
+        try {
+            switcher.set_boolean(scope, false);
+            check('quick-switch: many windows bring the scroll buttons', feature._cards.length === 18 && feature._forward.visible);
+            await watchGrowth('scroll buttons stay clear of the cards while the panel grows');
+        } finally {
+            delete global.display.get_tab_list;
+        }
+        switcher.set_boolean(scope, true);
+        await until('narrow panel settled once more', () => feature._cards.length === 1 && !feature._widthTimeline);
+        switcher.set_boolean(scope, false);
+        await until('external change rebuilds and selects the other desk', () => feature._cards.length === 2 &&
+            feature._selectedIndex === 1 && !feature._widthTimeline);
+        tap(Clutter.KEY_Up);
+        tap(Clutter.KEY_Tab);
+        await until('Tab returns to cards and advances', () => !feature._switchFocused && feature._selectedIndex === 0);
+        tap(Clutter.KEY_Up);
+        key(Clutter.KEY_Shift_L, true);
+        tap(Clutter.KEY_Tab);
+        key(Clutter.KEY_Shift_L, false);
+        await until('Shift+Tab returns to cards and reverses', () => !feature._switchFocused && feature._selectedIndex === 1);
+        await release();
+        await until('other desk window activated', () => manager.get_active_workspace_index() === 1 &&
+            global.display.focus_window === first);
+        check('quick-switch: popup gone after desk switch', await desksSwitchSettled() && !feature._root);
+        first.change_workspace(manager.get_workspace_by_index(0));
+        await until('empty desk', () => !global.display.get_tab_list(Meta.TabList.NORMAL_ALL_MRU, null)
+            .some(window => window.located_on_workspace(manager.get_active_workspace()) && !window.is_skip_taskbar()));
+        switcher.set_boolean(scope, true);
+        await open();
+        check('quick-switch: empty desk keeps the track and empty message', feature._switch &&
+            !feature._cards.length && feature._selectedIndex === -1 &&
+            feature._row.get_child_at_index(1).get_last_child().text === 'No recent items');
+        switcher.set_boolean(scope, false);
+        await until('empty desk selects the first global window', () => feature._cards.length === 2 &&
+            feature._selectedIndex === 0 && !feature._widthTimeline);
+        check('quick-switch: both windows on the other desk have names', feature._cards.every(card =>
+            card.badge?.get_last_child().text === deskName(wm, 0)));
+        tap(Clutter.KEY_Escape);
+        await until('empty desk popup canceled', () => !feature._root);
+        await release();
+        await activate(0);
+        await setCount(1);
+        switcher.set_boolean(scope, true);
+        second.activate(global.get_current_time());
+        await until('second fixture focused again', () => global.display.focus_window === second);
         const expected = global.display.get_tab_list(Meta.TabList.NORMAL, global.workspace_manager.get_active_workspace());
         check('quick-switch: fixture windows lead MRU list', expected[0] === windowFor(children[1]) &&
             expected[1] === windowFor(children[0]));
@@ -187,6 +346,8 @@ async function quickSwitch(ext, check) {
             await until(`shelf rebuilt (always show ${always})`, () => !ext.stateObj._features.get('taskbar')._rebuildLater);
             await paintFrame();
             await open();
+            check('quick-switch: one desk keeps the original height and has no track',
+                !feature._switch && feature._panel.height === (276 + 34) * scale);
             if (mode === 'quick-switch' || mode === 'shots')
                 await shot(`quick-switch-${always ? 'shown' : 'autohide'}`, feature._panel, 120);
             const monitor = Main.layoutManager.primaryMonitor;
@@ -307,8 +468,12 @@ async function quickSwitch(ext, check) {
         } finally {
             try {
                 restore('taskbar-always-show', savedAlwaysShow);
+                await setCount(saved.count);
+                await activate(saved.active);
                 await featureReady(ext);
             } finally {
+                for (const [store, name, value] of saved.settings)
+                    value ? store.set_value(name, value) : store.reset(name);
                 if (descriptor)
                     Object.defineProperty(Main.wm, 'setCustomKeybindingHandler', descriptor);
                 else

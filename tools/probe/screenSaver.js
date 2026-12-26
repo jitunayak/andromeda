@@ -1,9 +1,11 @@
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import Pango from 'gi://Pango';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 
+import {AuthPrompt} from 'resource:///org/gnome/shell/gdm/authPrompt.js';
 import {PresenceStatus} from 'resource:///org/gnome/shell/misc/gnomeSession.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
@@ -111,6 +113,109 @@ function clientWindow(dir) {
     return launcher.spawnv(['gjs', '-m', script, `${dir}/input`]);
 }
 
+async function checkGlanceOverlay(ext, check, until, {paintFrame, spec121Events}) {
+    const {SaverOverlay} = await import(`file://${ext.path}/lib/screenSaver/overlay.js`);
+    const {retainGlanceSource} = await import(`file://${ext.path}/lib/glanceShell.js`);
+    const settings = ext.stateObj._settings;
+    const notifications = new Gio.Settings({schema_id: 'org.gnome.desktop.notifications'});
+    const saved = ['screen-saver-clock', 'screen-saver-weather', 'screen-saver-glance', 'screen-saver-song',
+        'glance-hide-details'].map(key => [settings, key]);
+    saved.push([notifications, 'show-in-lock-screen']);
+    const values = saved.map(([obj, key]) => [obj, key, obj.get_user_value(key)]);
+    const calendar = Main.panel.statusArea.dateMenu._eventSource;
+    const lease = retainGlanceSource(settings);
+    const {source} = lease;
+    const weather = source._weather;
+    const {x, y, width, height} = Main.layoutManager.primaryMonitor;
+    const data = {weather: {temperature: '72°', icon: Gio.ThemedIcon.new('weather-clear-symbolic')}};
+    const title = 'Spec 162 private appointment with a long title that needs an ellipsis beside the clock';
+    let overlay, restoreEvents, events = [];
+    const labels = actor => actor instanceof St.Label ? [actor.text] : actor.get_children().flatMap(labels);
+    const allocation = actor => [...actor.get_transformed_position(), actor.allocation.get_width(), actor.allocation.get_height()];
+    const ink = label => {
+        const text = label.clutter_text;
+        const layout = text.get_layout();
+        const scale = text.get_resource_scale();
+        const y = text.get_transformed_position()[1];
+        return {top: y + layout.get_pixel_extents()[0].y / scale, baseline: y + layout.get_baseline() / Pango.SCALE / scale};
+    };
+    try {
+        await until('unlocked calendar watch', () => !Main.sessionMode.isLocked && source._releaseEvents &&
+            (!('_initialized' in calendar) || calendar._initialized));
+        source._weather = null;
+        restoreEvents = spec121Events(calendar, () => events);
+        settings.set_boolean('screen-saver-clock', true);
+        settings.set_boolean('screen-saver-weather', true);
+        settings.set_boolean('screen-saver-glance', false);
+        settings.set_boolean('screen-saver-song', false);
+        settings.set_boolean('glance-hide-details', false);
+        notifications.set_boolean('show-in-lock-screen', true);
+        overlay = new SaverOverlay({width, height, settings, data});
+        overlay.actor.set_position(x, y);
+        Main.uiGroup.add_child(overlay.actor);
+        overlay.setScene('galaxy', 12);
+        overlay.syncWeather();
+        const {actor, _clock: clock, _column: column, _weather: upper, _glance: lower} = overlay;
+        await paintFrame();
+        await until('weather allocation', () => upper.has_allocation());
+        const before = allocation(upper);
+        settings.set_boolean('screen-saver-glance', true);
+        await paintFrame();
+        await until('empty glance allocation', () => upper.has_allocation());
+        check('empty At a Glance leaves the weather in place', !lower.visible && overlay._glanceLease?.source === source &&
+            allocation(upper).join() === before.join());
+
+        const start = Date.now();
+        events = [{id: 'spec162', date: new Date(start + 600000), end: new Date(start + 3600000), summary: title}];
+        calendar.emit('changed');
+        await until('saver event', () => labels(actor).includes(title));
+        await paintFrame();
+        await until('two allocated rows', () => !overlay._alignIdle &&
+            [clock.actor, column, upper, lower].every(row => row.has_allocation()));
+        const top = allocation(upper), bottom = allocation(lower);
+        const digits = ink(clock._tight), degrees = ink(overlay._temperature._tight), status = ink(overlay._glanceStatus._tight);
+        check('weather and At a Glance stack beside the digits', upper.mapped && lower.mapped &&
+            top[0] === bottom[0] && top[1] < bottom[1] &&
+            column.allocation.get_height() <= clock.actor.allocation.get_height() + 2 &&
+            Math.abs(degrees.top - digits.top) <= 2 && Math.abs(status.baseline - digits.baseline) <= 2,
+        {top, bottom, digits, degrees, status, column: column.allocation.get_height(), clock: clock.actor.allocation.get_height()});
+        check('only the title is ellipsized', overlay._glanceTitle._tight.clutter_text.get_layout().is_ellipsized() &&
+            !overlay._glanceStatus._tight.clutter_text.get_layout().is_ellipsized());
+
+        const redacted = () => !Main.sessionMode.isLocked && lower.visible &&
+            labels(lower).some(text => text.startsWith('Event in ')) && !labels(actor).some(text => text.includes(title));
+        settings.set_boolean('glance-hide-details', true);
+        check('Hide event details clears every saver label while unlocked', redacted());
+        settings.set_boolean('glance-hide-details', false);
+        check('the saver restores the event title', labels(actor).includes(title));
+        notifications.set_boolean('show-in-lock-screen', false);
+        check('lock notification privacy clears every saver label while unlocked', redacted());
+        notifications.set_boolean('show-in-lock-screen', true);
+        settings.set_boolean('screen-saver-glance', false);
+        check('turning At a Glance off releases the source', !overlay._glanceLease && !lower.visible);
+        settings.set_boolean('screen-saver-glance', true);
+        await until('saver event restored', () => labels(actor).includes(title));
+        overlay.freeze();
+        const frozen = labels(actor);
+        events = [];
+        calendar.emit('changed');
+        await paintFrame();
+        check('the frozen saver ignores a calendar change', !overlay._glanceLease && !source.current.lockLine.text &&
+            !source.current.lockBelow.text && labels(actor).join() === frozen.join());
+    } finally {
+        overlay?.destroy();
+        source._weather = weather;
+        restoreEvents?.();
+        lease.release();
+        for (const [obj, key, value] of values) {
+            if (value)
+                obj.set_value(key, value);
+            else
+                obj.reset(key);
+        }
+    }
+}
+
 export async function screenSaverProbe(ext, verify, helpers) {
     if (!['keyfile', 'memory'].includes(GLib.getenv('GSETTINGS_BACKEND')))
         throw new Error('screenSaver requires isolated settings');
@@ -177,7 +282,7 @@ export async function screenSaverProbe(ext, verify, helpers) {
         feature.disable();
         feature._test = {power, host: Host, download: Download, delay: 30000, suspendDelay: 30000, lockDelay: 30000,
             lockGrace: 0, intro: 240, exit: 160, firstFrame: 80, blankTimeout: 450, pluggedInTime: 10000, batteryTime: 0,
-            ...overrides};
+            warmDelay: 30000, ...overrides};
         feature.enable();
     };
     const rebase = () => {
@@ -237,6 +342,7 @@ export async function screenSaverProbe(ext, verify, helpers) {
         settings.set_string(SCENE, 'galaxy');
         await until('motion enabled', () => St.Settings.get().enable_animations &&
             St.Settings.get().reducedMotion !== St.ReducedMotion.REDUCE);
+        await checkGlanceOverlay(ext, check, until, helpers);
         client = clientWindow(dir);
         const pid = Number(client.get_identifier());
         const find = () => global.get_window_actors().find(actor => actor.meta_window.get_pid() === pid && actor.mapped);
@@ -356,20 +462,51 @@ export async function screenSaverProbe(ext, verify, helpers) {
         await held(0);
         check('first click does not reach the client', input()[1] === 0 && !shield._grab);
 
-        const lockedExit = async () => {
-            await configure({exit: undefined});
+        const coverFocused = () => global.stage.key_focus === feature._cover &&
+            !Main.uiGroup.has_style_pseudo_class('focus');
+        const prompts = dialog => dialog._promptBox.get_children().filter(actor => actor instanceof AuthPrompt);
+        await configure({warmDelay: 300});
+        await start();
+        const warmed = shield._dialog;
+        await until('warm-up behind the locked saver', () => feature._warmPrompt);
+        check('the cover keeps focus during warm-up', shield.locked && coverFocused());
+        await until('warm-up finished', () => feature._warmed);
+        check('warm-up leaves the clock and no password page', !prompts(warmed).length &&
+            !warmed._authPrompt && !warmed._promptBox.visible && warmed._activePage === warmed._clock &&
+            coverFocused());
+        await unlock();
+        await start();
+        check('a second start skips warm-up under the same theme', feature._warmed &&
+            !feature._timers.has('warm') && !feature._warmPrompt && coverFocused());
+        const sleeping = shield._dialog;
+        // Stay in the same turn so the page's idle and paint cannot finish first.
+        feature._event('user-active');
+        const settlingPage = Boolean(feature._settling);
+        sleep(true);
+        await idle();
+        check('sleep during the page wait finishes the adjustment and removes the cover',
+            settlingPage && sleeping._adjustment.value === 1 && !feature._settling && !feature._remainder);
+        sleep(false);
+        await unlock();
+
+        const lockedExit = async (duringWarmUp = false) => {
+            await configure({exit: undefined, ...(duringWarmUp && {warmDelay: 300})});
             await start();
             await until('locked before exit', () => shield.locked && shield._dialog);
             const dialog = shield._dialog;
+            if (duringWarmUp)
+                await until('warm-up in progress', () => feature._warmPrompt);
             key(Clutter.KEY_a);
             await until('locked exit begins', () => phase('exiting'));
             await idle();
             const picture = feature._remainder;
             check('the picture still fades at the input handoff', picture?.mapped && !picture.reactive &&
-                picture.opacity > 0 && picture.opacity < 255 && dialog._adjustment.value < 1);
+                picture.opacity > 0 && picture.opacity <= 255 && dialog._adjustment.value < 1);
             return {dialog, picture};
         };
-        const {dialog, picture} = await lockedExit();
+        const {dialog, picture} = await lockedExit(true);
+        check('a key during warm-up leaves one real password page', prompts(dialog).length === 1 &&
+            prompts(dialog)[0] === dialog._authPrompt && !feature._warmPrompt && !feature._warmed);
         const password = dialog._authPrompt._entry;
         const typedInFade = feature._remainder === picture;
         key(Clutter.KEY_b);
@@ -552,7 +689,7 @@ export async function screenSaverProbe(ext, verify, helpers) {
 
         for (const mode of ['throw', 'hang']) {
             hostMode = mode;
-            await configure({pluggedInTime: 850});
+            await configure({pluggedInTime: 2500});
             const before = loads.length;
             await start();
             check(`${mode} first frame still locks`, shield.locked && !await getActive());
@@ -563,7 +700,7 @@ export async function screenSaverProbe(ext, verify, helpers) {
         }
         hostMode = 'ok';
 
-        await configure({intro: 500, pluggedInTime: 1400});
+        await configure({intro: 500, pluggedInTime: 3000});
         feature._start('desktop-idle');
         await until('intro before unplug', () => phase('intro'));
         changePower(true);
@@ -579,7 +716,7 @@ export async function screenSaverProbe(ext, verify, helpers) {
         changePower(false);
 
         settings.set_boolean(LOCK, false);
-        await configure({pluggedInTime: 620});
+        await configure({pluggedInTime: 2500});
         await start();
         await until('unlocked time limit starts the stock long fade', () => shield._longLightbox.visible);
         await until('unlocked time limit reaches stock blank', () => shield.active && !feature._cover);

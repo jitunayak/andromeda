@@ -1,6 +1,6 @@
 # Spec 126: Rewrite selected text with your local model
 
-Status: built 2026-12-10 (user-approved plan, 2026-12-09). **Rev 1 (2026-12-14) moves it into Quick Insert and removes the card, the shortcut and the settings row**; where they differ, Rev 1 wins.
+Status: built 2026-12-10 (user-approved plan, 2026-12-09). **Rev 1 (2026-12-14) moves it into Quick Insert and removes the card, the shortcut and the settings row**; where they differ, Rev 1 wins. **Rev 2 (2026-12-26) puts seven styles on one page and tags the feature Beta**; where they differ, Rev 2 wins.
 
 Select text in any app, press **Super+Shift+W**, and your own local model (spec 13 Rev AW) fixes or rewrites it. Like ChromeOS's "Help me write", but nothing leaves the computer. It works only with the local model, never with the
 website assistants.
@@ -107,3 +107,49 @@ Scale 1, 1.667 and 2, Large Text (rows and buttons grow, nothing clips), right-t
 - `tools/rewrite-test.js`: matching, the letter-or-number rule, both prompts, both limits; and, with the classes loaded from source as today, freshness at 60 s, a late read, replace guards including Shell's own focus before and during delivery, cancel and teardown.
 - Probe `rewriteText` drives Quick Insert with the real GTK client: no row without a selection; the row first with a fresh selection; choices; each state; Replace changes the client and leaves the clipboard as it was **with the search entry having had focus**; own instruction from a typed query; "heart" still selects an emoji; a divider line isn't offered; Escape steps back; cancel closes the connection; a closed client becomes Copy only; a terminal is Copy only (host test).
 - `quickInsert` and `quickInsertSnippets` steps stay green.
+
+## *Rev 2* Seven styles on one page, tagged Beta (user decision 2026-12-26)
+The user compared Rewrite with the Googlebook's writing tools (Proofread, Rephrase, Professional, Friendly, Emojify, Elaborate, Shorten, with switching while one loads), picked option A of three mockups and asked for Beta tags.
+This lifts the feature freeze for this revision only. Mockup: https://claude.ai/artifact/Ga4Rq38fiTF8mVM1bLLXLd, row A (the Beta tag isn't drawn there).
+
+### Styles
+In order. The full title names the page, the typed-search row and the accessible name; the short one is the button.
+
+| Title | Button | Prompt | Icon | Extra keywords |
+|---|---|---|---|---|
+| Fix spelling and grammar | Fix | as before | as before | correct, typo, proofread, rewrite |
+| Rephrase | Rephrase | as before | as before | reword, rewrite |
+| Make it shorter | Shorter | as before | as before | shorten, short, rewrite |
+| Make it longer | Longer | Make the text longer and more detailed, without adding new facts. | `format-justify-left-symbolic` | elaborate, expand, rewrite |
+| Make it more formal | Formal | as before | as before | formal, professional, rewrite |
+| Make it friendlier | Friendly | Make the text friendlier and more casual. | `emoji-body-symbolic` | friendly, casual, rewrite |
+| Add emoji | Emoji | Add a few fitting emoji to the text. Keep its words the same. | `face-smile-symbolic` | emojify, rewrite |
+
+System text, limits and cleanup stay as they are.
+
+### One page
+The choices list goes away. "Rewrite selected text" opens the page in its start state; a style found by typing, or your own instruction, opens it already working. Top to bottom, padding 6 and spacing 8 as before:
+- **Header:** Back, heading, then the Beta tag 8 px after the heading's text (the heading ellipsizes first, the tag never does). Heading: "Rewrite selected text" at the start, then the style's title, or the instruction in curly quotes.
+- **Style buttons:** the seven, 36 px minimum height, padding 0 13, radius 18, 10.5pt weight 500, 6 px apart both ways, on the tile fill at 72%. They wrap to as many lines as their real widths need (two at the default text size, more with Large Text), start-aligned, mirrored in right-to-left. The chosen one has the primary fill like a selected category tab and is exposed as checked. None is chosen at the start or for your own instruction.
+- **Field:** the result field, always there and at least three text lines high, so the sheet doesn't jump between states. Start: the original text in secondary ink, three lines high, scrolling if longer. Working: spinner and "Rewriting…", centered vertically. Result: as before, up to ten lines. Offline and failed: their message.
+- **Buttons:** none at the start; the rest as before (Cancel; Try again, Copy, Replace; Try again).
+
+### Behavior
+- A style can be pressed in any state. While one is working, pressing another cancels it and starts the new one; pressing the same one does nothing. On a result, pressing the chosen style asks again, like Try again. After your own instruction, pressing a style rewrites the **original** text, never the last result; so does every switch.
+- The header and the style buttons stay the same actors while the page is open; only what is below them is rebuilt.
+- Focus: the first style at the start (the last chosen one when coming back to it), then as before (Cancel, then Replace or Copy, Try again after a failure).
+- Tab, Shift+Tab, Up and Down go through all of the page's buttons and wrap, as before. Left and Right do too, mirrored in right-to-left.
+- Back, Escape and Cancel: from working, result, offline and failed to the start if the page was opened from there, otherwise to the list with its query; from the start to the list.
+
+### Beta tag
+Text "Beta", in the existing `.quick-insert-badge` look, wherever Rewrite is offered: the "Rewrite selected text" row (before its arrow), the styles under Selected text, the "Rewrite: “…”" row, and the page's header. Rows say it in their accessible name. The row for a selection that is too long has no tag: Rewrite isn't on offer there, and the tag would cut off the hint. In Settings, the local model's description says "Rewrite (Beta) in Drop-in".
+
+### Holds at
+As Rev 1. With Large Text the style buttons grow and wrap; nothing clips and the sheet stays in the work area.
+
+### Checks
+- `tools/rewrite-test.js`: the new order, matching ("elaborate", "friendly", "emojify", "proofread"; "rewrite" finds all seven), and the wrapping function, which is pure and in `lib/`.
+- Probe `rewriteText`: start state (seven styles, none checked, original shown, no model request), a choice, switching while one is working (the first connection closes, one result arrives), switching on a result, the page's header and style actors survive, field height doesn't shrink below three lines, Left and Right, the Beta tag on the row and the header, and everything Rev 1 checked that still applies.
+
+### Not included
+An Undo button (the app's own Undo covers it), rewriting a text box with nothing selected, and any online assistant.
