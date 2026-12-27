@@ -72,11 +72,12 @@ export async function magicLampProbe(ext, check, {featureReady, taskbarInputRead
         stream.close(null);
         return GdkPixbuf.Pixbuf.new_from_stream(Gio.MemoryInputStream.new_from_bytes(stream.steal_as_bytes()), null);
     };
-    // Samples a capture at stage coordinates.
-    const sampler = pixbuf => {
+    // Samples a capture at stage coordinates. A capture of one monitor is narrower than the stage when an
+    // earlier step left a second monitor connected.
+    const sampler = (pixbuf, logicalWidth = global.stage.width) => {
         const pixels = pixbuf.get_pixels();
         const {rowstride, n_channels: channels, width, height} = pixbuf;
-        const scale = width / global.stage.width;
+        const scale = width / logicalWidth;
         return (x, y) => {
             const column = Math.round(x * scale), row = Math.round(y * scale);
             if (column < 0 || row < 0 || column >= width || row >= height)
@@ -175,12 +176,14 @@ export async function magicLampProbe(ext, check, {featureReady, taskbarInputRead
     };
     const sameInside = (a, b, frame) => {
         const x = a.get_pixels(), y = b.get_pixels();
-        const scale = a.width / global.stage.width;
+        const scale = a.width / layout.primaryMonitor.width;
         let different = 0;
         for (let row = Math.ceil(frame.y * scale); row < Math.floor((frame.y + frame.height) * scale) && row < a.height; row++) {
             for (let column = Math.ceil(frame.x * scale); column < Math.floor((frame.x + frame.width) * scale); column++) {
                 const at = row * a.rowstride + column * a.n_channels;
-                if (x[at] !== y[at] || x[at + 1] !== y[at + 1] || x[at + 2] !== y[at + 2])
+                // GTK can redraw the fixture's close button X with slightly different antialiasing at scale 2.
+                if (Math.abs(x[at] - y[at]) > 8 || Math.abs(x[at + 1] - y[at + 1]) > 8 ||
+                    Math.abs(x[at + 2] - y[at + 2]) > 8)
                     different++;
             }
         }
@@ -234,7 +237,7 @@ export async function magicLampProbe(ext, check, {featureReady, taskbarInputRead
         for (const progress of [0.3, 0.5, 0.75]) {
             await pauseAt(paused, progress);
             const capture = await monitorPixels();
-            const result = matchSides(sampler(capture), geometry, progress);
+            const result = matchSides(sampler(capture, layout.primaryMonitor.width), geometry, progress);
             if (progress === 0.5 || result.misses.length)
                 save(capture, `${name.replaceAll(' ', '-')}-${progress * 100}`);
             check(`${step}: ${name}: the sheet is where it should be at ${progress}`, result.rows >= 4 && few(result),

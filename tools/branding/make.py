@@ -4,7 +4,6 @@
 Run from the repository root: python3 -I tools/branding/make.py
 Text is converted to outlines (Adwaita Sans), so the SVGs look the same without the font.
 """
-from shutil import copyfile
 from xml.etree import ElementTree
 from pathlib import Path
 
@@ -24,13 +23,10 @@ TAGLINE = '#a3aecb'
 FAINT = '#6f7a99'
 
 
-def tile(mark, cx, cy, size, corner):
+def spiral(mark, cx, cy, size):
     x = cx - size // 2
     y = cy - size // 2
-    inset = size * 0.11
-    scale = size * 0.78 / 512
-    return (f'<rect x="{x}" y="{y}" width="{size}" height="{size}" rx="{corner}" fill="#3186ff"/>'
-            f'<path fill="#ffffff" transform="translate({x + inset:g} {y + inset:g}) scale({scale})" '
+    return (f'<path fill="#ffffff" transform="translate({x} {y}) scale({size / 512})" '
             f'd="{mark}"/>')
 
 
@@ -75,19 +71,18 @@ def card(width, height, corner):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
 
-    copyfile(ROOT / 'icons' / 'andromeda-logo.svg', OUT / 'logo.svg')
     mark = ElementTree.parse(ROOT / 'tools' / 'branding' / 'mark.svg').find('{*}path').attrib['d']
 
     tagline = 'An Android-style desktop for GNOME'
     detail = 'with colors taken from your wallpaper'
 
-    banner = (card(1280, 400, 28) + tile(mark, 250, 200, 240, 55) +
+    banner = (card(1280, 400, 28) + spiral(mark, 250, 200, 300) +
               text_path('Andromeda', 'Semi-Bold', 104, 470, 205, TITLE, -0.01) +
               text_path(tagline, 'Regular', 34, 474, 265, TAGLINE) +
               text_path(detail, 'Regular', 34, 474, 310, TAGLINE))
     (OUT / 'banner.svg').write_text(svg(1280, 400, banner, f'Andromeda: {tagline}, {detail}'))
 
-    social = (card(1280, 640, 0) + tile(mark, 320, 320, 300, 69) +
+    social = (card(1280, 640, 0) + spiral(mark, 320, 320, 380) +
               text_path('Andromeda', 'Semi-Bold', 112, 560, 300, TITLE, -0.01) +
               text_path(tagline, 'Regular', 36, 564, 368, TAGLINE) +
               text_path(detail, 'Regular', 36, 564, 416, TAGLINE) +

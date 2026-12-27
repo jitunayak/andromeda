@@ -2117,8 +2117,14 @@ function armAttentionRepeat(button) {
     const frame = attentionGlowFrame(fill, HOP_SEQUENCE);
     const timeline = new Clutter.Timeline({actor: button, duration: ATTENTION_REPEAT_PAUSE});
     button._attentionGlowTimeline = timeline;
-    timeline.connectObject('new-frame', (_timeline, elapsed) => { fill.opacity = frame(elapsed); },
-        'completed', () => { button._bar._repeatAttention(button); }, button);
+    let lastWrite = 0;
+    timeline.connectObject('new-frame', (_timeline, elapsed) => {
+        // The next hop continues the curve only from the exact final opacity.
+        if (elapsed - lastWrite >= 30 || elapsed >= ATTENTION_REPEAT_PAUSE) {
+            lastWrite = elapsed;
+            fill.opacity = frame(elapsed);
+        }
+    }, 'completed', () => { button._bar._repeatAttention(button); }, button);
     timeline.start();
 }
 

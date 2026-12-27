@@ -601,7 +601,7 @@
     },
     "settings-app": {
       "globs": ["settings/*.js", "settings/addons/*.js", "prefs.js", "prefsPages.js", "lib/addons.js",
-        "icons/andromeda-logo.svg",
+        "icons/andromeda-logo-symbolic.svg",
         "lib/prefsWindow.js", "lib/prefsSurfacePicker.js", "data/previews/settings-*.jpg", "features/settingsApp.js", "lib/textMatch.js", "lib/settingsIndex.js", "lib/settingsDesktopEntry.js", "tools/settings-app-test.js",
         "lib/settingsStartup.js", "tools/settings-startup-test.js", "tools/probe/probe-ext/steps/settings-app.js",
         "tools/text-match-test.js", "tools/settings-desktop-entry-test.js"],
@@ -1466,13 +1466,13 @@
       "secs": {"lockClockFaces": 8}
     },
     "lock-auth": {
-      "globs": ["extension.js", "features/lockScreen.js", "features/passwordShapes.js", "lib/bouncerFingerprint.js", "lib/unlockAnimation.js", "tools/probe/unlockAnimation.js", "tools/probe/probe-ext/lottiePixels.js"],
+      "globs": ["extension.js", "features/lockScreen.js", "features/passwordShapes.js", "lib/bouncerFingerprint.js", "lib/unlockAnimation.js", "tools/probe/unlockAnimation.js", "tools/probe/probe-ext/lottiePixels.js", "tools/fake-gdm.py", "tools/probe/runprobe.sh"],
       "css": ["andromeda-lock-fingerprint", "andromeda-password", "andromeda-fingerprint"],
-      "steps": ["lockFingerprint", "unlockAnimation"],
+      "steps": ["lockPassword", "lockFingerprint", "unlockAnimation"],
       "modes": [],
       "needs": [],
       "scaled": false,
-      "secs": {"lockFingerprint": 15, "unlockAnimation": 13}
+      "secs": {"lockPassword": 6, "lockFingerprint": 15, "unlockAnimation": 13}
     },
     "screen-saver": {
       "globs": ["extension.js", "features/screenSaver.js", "lib/screenSaver/*.js", "lib/lockBlank.js",
@@ -1484,7 +1484,7 @@
       "modes": [],
       "needs": [],
       "scaled": true,
-      "secs": {"screenSaver": 23}
+      "secs": {"screenSaver": 55}
     },
     "lock-idle": {
       "globs": ["lib/lockBlank.js", "tools/lock-blank-test.js"],
@@ -1505,7 +1505,7 @@
       "secs": {"lockTiming": 35, "wallLocked": 15}
     },
     "login": {
-      "globs": ["features/loginScreen.js", "features/dynamicColor.js", "lib/unifiedMenus.js", "lib/loginGrid.js", "lib/bouncer.js", "lib/lockCurtain.js", "lib/greeterCover.js", "lib/greeterImage.js", "lib/greeterExport.js", "lib/greeterScene.js", "lib/greeterScheme.js", "lib/greeterTheme.js", "lib/wallpaper.js", "lib/wallpaperBlur.js", "lib/widgets/imageData.js", "lib/widgets/imageDecode.js", "tools/login-grid-test.js", "tools/probe/greeter-assets-test.js", "tools/probe/probe-ext/greeterScenesProbe.js", "tools/probe/probe-ext/wallpaperDecodeGap.js"],
+      "globs": ["features/loginScreen.js", "features/dynamicColor.js", "lib/unifiedMenus.js", "lib/loginGrid.js", "lib/bouncer.js", "lib/lockCurtain.js", "lib/greeterCover.js", "lib/greeterImage.js", "lib/greeterExport.js", "lib/greeterScene.js", "lib/greeterScheme.js", "lib/greeterTheme.js", "lib/wallpaper.js", "lib/wallpaperBlur.js", "lib/widgets/imageData.js", "lib/widgets/imageDecode.js", "tools/login-grid-test.js", "tools/probe/greeter-assets-test.js", "tools/probe/probe-ext/greeterScenesProbe.js", "tools/probe/probe-ext/wallpaperDecodeGap.js", "tools/fake-gdm.py", "tools/probe/runprobe.sh"],
       "css": ["andromeda-gdm", "andromeda-login", "andromeda-greeter", "andromeda-bouncer-sheet-field", "chromeos-status-bar-light"],
       "steps": ["greeterCoverProbe", "greeterLoginBlurProbe", "loginBouncerSheet", "loginFooterRev23", "loginGridRev34", "greeterUserScenes", "greeterQueuedDestroy"],
       "modes": ["gdm"],
@@ -1720,6 +1720,15 @@
       "needs": [],
       "scaled": false,
       "secs": {"interactionPerf": 195}
+    },
+    "perf-round-9-manual": {
+      "globs": [],
+      "css": [],
+      "steps": ["perfRound9"],
+      "modes": [],
+      "needs": [],
+      "scaled": false,
+      "secs": {"perfRound9": 0}
     },
     "perf-round-7-small": {
       "globs": ["lib/shadowPreparation.js", "lib/windowMenuAnchor.js", "features/taskbarPreviews.js"],

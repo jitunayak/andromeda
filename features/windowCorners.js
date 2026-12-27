@@ -18,6 +18,7 @@ const DELAY = 300;
 const UNSETTLED_READS = 5;
 const TYPES = new Map([[Meta.WindowType.NORMAL, 'normal'], [Meta.WindowType.DIALOG, 'dialog'],
     [Meta.WindowType.MODAL_DIALOG, 'modal-dialog'], [Meta.WindowType.UTILITY, 'utility']]);
+const pictureInPicture = window => isPictureInPictureWindow(window, () => global.display.list_all_windows());
 
 function sameRect(a, b) {
     return a && ['x', 'y', 'width', 'height'].every(key => a[key] === b[key]);
@@ -129,7 +130,7 @@ export class WindowCornersFeature {
         const state = {actor, window, ready, closing: false, candidate: false, covered: false,
             effect: null, frame: null, buffer: null, radius: 0, forceGeometry: false,
             looks: new Map(), look: null, opaque: false, requested: 0, revision: 0, unsettled: 0,
-            focus: window.appears_focused};
+            focus: window.appears_focused, helper: false, pip: false};
         this._windows.set(window, state);
         actor.connectObject('first-frame', () => {
             state.ready = true;
@@ -154,7 +155,10 @@ export class WindowCornersFeature {
         }, 'position-changed', sync, 'workspace-changed', sync,
         'notify::fullscreen', sync, 'notify::maximized-horizontally', sync,
         'notify::maximized-vertically', sync, 'notify::minimized', sync,
-        'notify::window-type', sync, 'notify::wm-class', sync, 'notify::title', sync, 'notify::appears-focused', () => {
+        'notify::window-type', sync, 'notify::wm-class', sync, 'notify::title', () => {
+            if (isHelperWindow(window) !== state.helper || pictureInPicture(window) !== state.pip)
+                sync();
+        }, 'notify::appears-focused', () => {
             state.focus = window.appears_focused;
             state.revision++;
             state.unsettled = 0;
@@ -191,12 +195,11 @@ export class WindowCornersFeature {
         }
     }
 
-    _candidate(window, frame) {
+    _candidate(window, frame, helper = isHelperWindow(window)) {
         const type = TYPES.get(window.get_window_type());
         if (!type || frame.width < 100 || frame.height < 100)
             return false;
-        return cornerCandidate({type, frame, fullscreen: window.is_fullscreen(), maximized: window.get_maximize_flags(),
-            helper: isHelperWindow(window)});
+        return cornerCandidate({type, frame, fullscreen: window.is_fullscreen(), maximized: window.get_maximize_flags(), helper});
     }
 
     _sync() {
@@ -206,7 +209,10 @@ export class WindowCornersFeature {
                 continue;
             const {window} = state;
             const frame = window.get_frame_rect();
-            const candidate = this._candidate(window, frame);
+            // Wayland can deliver the wm-class after the title.
+            state.helper = isHelperWindow(window);
+            state.pip = pictureInPicture(window);
+            const candidate = this._candidate(window, frame, state.helper);
             const radiusChanged = candidate && state.radius !== this._radius;
             if (candidate !== state.candidate || radiusChanged) {
                 state.candidate = candidate;
@@ -290,9 +296,7 @@ export class WindowCornersFeature {
                 state.effect.enabled = enabled;
             }
             state.effect.setCovered(round && state.covered);
-            const {window} = state;
-            state.effect.setShadow(round && state.look.every(corner => corner?.bare) &&
-                isPictureInPictureWindow(window, () => global.display.list_all_windows()));
+            state.effect.setShadow(round && state.pip && state.look.every(corner => corner?.bare));
         }
     }
 

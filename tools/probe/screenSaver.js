@@ -1,4 +1,5 @@
 import Clutter from 'gi://Clutter';
+import GdkPixbuf from 'gi://GdkPixbuf';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Pango from 'gi://Pango';
@@ -216,6 +217,56 @@ async function checkGlanceOverlay(ext, check, until, {paintFrame, spec121Events}
     }
 }
 
+async function checkPhotoHold(ext, check, dir, wait) {
+    const {SaverHost} = await import(`file://${ext.path}/lib/screenSaver/host.js`);
+    const {photoZoom} = await import(`file://${ext.path}/lib/screenSaver/photoMotion.js`);
+    const settings = ext.stateObj._settings;
+    const image = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, false, 8, 160, 90);
+    for (const [index, color] of [0xde4525ff, 0x286acaff].entries()) {
+        image.fill(color);
+        image.savev(`${dir}/photo${index}.png`, 'png', [], []);
+    }
+    settings.set_string('screen-saver-photo-folder', Gio.File.new_for_path(dir).get_uri());
+    const host = new SaverHost({cover: Main.uiGroup, monitor: Main.layoutManager.primaryMonitor,
+        settings, extension: ext.stateObj, power: {onBattery: false}});
+    try {
+        if (await host.load('photos', ['photos']) !== 'photos')
+            throw new Error('Could not load the two saver photos');
+        const {scene} = host._current;
+        const first = scene._current;
+        const file = first.files[0];
+        const picture = first.panels[0].picture;
+        const finalZoom = photoZoom(9);
+        const tick = host._tick.bind(host);
+        let still = 0, changed = 0, ticks = 0, minute = 0, boundaries = 0;
+        const start = now();
+        host._tick = () => {
+            const result = tick();
+            const elapsed = (now() - start) / 1e6;
+            if (!still && host._seconds >= 9 && Math.abs(picture.scale_x - finalZoom) < 1e-6) {
+                still = elapsed;
+                minute = Math.floor(Date.now() / 60000);
+            }
+            // Count both the last zoom frame and the first frame of the crossfade.
+            if (still && !changed)
+                ticks++;
+            if (!changed && scene._current !== first) {
+                changed = elapsed;
+                boundaries = Math.floor(Date.now() / 60000) - minute;
+            }
+            return result;
+        };
+        host.start();
+        await wait(31500);
+        check('Photos sleeps after the zoom until the minute or the next photo',
+            Math.abs(still - 9) <= 0.5 && ticks <= 2 + boundaries, {still, ticks, boundaries});
+        check('Photos changes picture at the 30 second deadline', Math.abs(changed - 30) <= 0.5 &&
+            !file.equal(scene._current.files[0]) && scene._current.actor.opacity === 255, {changed});
+    } finally {
+        host.destroy();
+    }
+}
+
 export async function screenSaverProbe(ext, verify, helpers) {
     if (!['keyfile', 'memory'].includes(GLib.getenv('GSETTINGS_BACKEND')))
         throw new Error('screenSaver requires isolated settings');
@@ -234,7 +285,7 @@ export async function screenSaverProbe(ext, verify, helpers) {
     const a11y = new Gio.Settings({schema_id: 'org.gnome.desktop.a11y.interface'});
     const stockLock = shield._settings;
     const saved = [[settings, KEY], [settings, LOCK], [settings, CUSTOM_LOCK], [settings, PREVIEW], [settings, SCENE],
-        [stockLock, 'lock-enabled'],
+        [settings, 'screen-saver-photo-folder'], [stockLock, 'lock-enabled'],
         [desktop, 'enable-animations'], [desktop, 'text-scaling-factor'], [a11y, 'reduced-motion']]
         .map(([obj, key]) => [obj, key, obj.get_user_value(key)]);
     const dir = GLib.dir_make_tmp('andromeda-probe-saver-XXXXXX');
@@ -772,6 +823,7 @@ export async function screenSaverProbe(ext, verify, helpers) {
         heldReplies.shift()();
         await held(0);
         check('a late cookie is released after disable', !cookies.size);
+        await checkPhotoHold(ext, check, dir, wait);
     } finally {
         if (frameId)
             global.stage.disconnect(frameId);
@@ -805,7 +857,7 @@ export async function screenSaverProbe(ext, verify, helpers) {
                 else
                     obj.reset(keyName);
             }
-            for (const file of ['window.js', 'input', 'WindowCornersReadback-1.0.typelib'])
+            for (const file of ['window.js', 'input', 'WindowCornersReadback-1.0.typelib', 'photo0.png', 'photo1.png'])
                 GLib.unlink(`${dir}/${file}`);
             GLib.rmdir(dir);
         }

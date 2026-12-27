@@ -1,6 +1,6 @@
 import {ClotheslineMotion, PHOTO_FADE, PHOTO_HOLD, PRINTS, SPRING_STEP, SceneFade, choosePhotoLayer, clamp,
     clockDigits, clockMinute, driftAngle, driftCanRecycle, driftX, driftY, isDay, overlapFontSize, photoHoldDone,
-    photoOrder, photoPadding, photoZoom, sag}
+    photoOrder, photoPadding, photoStillSeconds, photoZoom, sag}
     from '../lib/screenSaver/photoMotion.js';
 
 function assert(condition, message) {
@@ -33,6 +33,12 @@ near(PHOTO_FADE, 0.5, 'half-second crossfade');
 near(photoZoom(0), 1.015, 'initial photo scale');
 near(photoZoom(6), 1.066, 'photo zoom stays linear');
 near(photoZoom(60), photoZoom(9), 'photo zoom stops after nine seconds');
+near(photoStillSeconds(8.999, false), 0, 'keep ticking through the final zoom frame');
+near(photoStillSeconds(9, true), 0, 'a fade keeps ticking even at full zoom');
+near(photoStillSeconds(9, false), 21, 'the still lasts until the hold ends');
+near(photoStillSeconds(18.75, false), 11.25, 'a minute wake keeps the original deadline');
+near(photoStillSeconds(30, false), 0, 'wake at the hold deadline');
+near(photoStillSeconds(31, false), 0, 'poll for a late next layer');
 
 function readPass(order, bad = null) {
     const attempted = [];

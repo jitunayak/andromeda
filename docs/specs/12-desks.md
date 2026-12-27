@@ -2194,7 +2194,7 @@ so it was dropped. Stock `track_hover` stays.)
 3. Probe `desksPreviewHover` (tools/probe/probe-ext): open the desks overview with the pointer parked off the previews, wait
    for idle, then move onto a preview, onto its close button (use the existing pick helper, `on(header.close)`), and off,
    twice. Checks: the hover look (header/ring) shows on enter, stays on the close button, goes on leave (St `hover` is the
-   truth again); first enter ≤ 2 new theme nodes on the preview subtree; first-hover frame ≤ 8 ms at 1.667; no CRITICALs.
+   truth again); first enter ≤ 2 new theme nodes on the preview subtree; first-hover frame ≤ 12 ms at 1.667 (8 until 2026-12-27: one frame varies from 5.5 to 10.8 ms on the laptop's slow cores); no CRITICALs.
    `overviewSnap`'s "hover works outside the card box" reads St `candidate.hover` as before.
 Known limits (accepted 2026-11-25 after the final review; the cost is only today's first-hover restyle): a parent whose only
 preview has a disabled close button (modal dialog attached) isn't warmed; a theme change while a preview is hovered or

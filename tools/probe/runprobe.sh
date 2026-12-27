@@ -30,6 +30,7 @@
 # PROBE_STEPS=pixelShift PROBE_SCALE=1|2 checks OLED pixel shift with a synthetic detection result.
 # PROBE_BAR_SIZE=auto|normal|compact seeds bar-size (default normal; spec 123).
 # PROBE_STEPS=name,name runs only those steps of the full run (step names as the log prints them).
+# PROBE_STEPS=perfRound9 runs alone in a fresh home. PERF9_ATLAS=1 prepares both banner shadows first.
 # PROBE_EXTRA_PATH=<dir> adds a folder of tools, e.g. an unpacked g-ir-compiler for the pixel checks.
 # PROBE_STEPS=windowCorners runs the short gates. Use PROBE_CORNERS_LONG=1 for the five-minute memory gate.
 # PROBE_TASKBAR_IDLE_TRACE=1 records paint clips and actor changes around the taskbar idle sample.
@@ -146,6 +147,14 @@ PY_SCALE
 OUT=$(realpath -m "$1")
 HERE=$(dirname "$(realpath "$0")")
 EXT=$(realpath "${2:-$HERE/../..}")
+perf9=
+if [[ "${PROBE_STEPS:-}" =~ (^|,)[[:space:]]*perfRound9[[:space:]]*(,|$) ]]; then
+  if [[ "$PROBE_STEPS" == *,* || -n "${PROBE_HOME:-}" ]]; then
+    echo 'perfRound9 needs its own fresh run without PROBE_HOME' >&2
+    exit 1
+  fi
+  perf9=1
+fi
 persistent_home=
 if [ -n "${PROBE_HOME:-}" ]; then
   [[ "$PROBE_HOME" = /* ]] || { echo 'PROBE_HOME must be absolute' >&2; exit 1; }
@@ -206,7 +215,11 @@ fi
 PROBE_DATA_ENV=()
 H= RT= PID= keep_home= interrupted= native_pid=
 firmware_pid= firmware_bus_pid= dnf_pid= dnf_bus_pid=
+gdm_pid= workers_before=
 PROFILE_STATUS=0
+count_gdm_workers() {
+  ps -eo args= | awk '$1 ~ /(^|\/)gdm-session-worker$/ || $1 == "[gdm-session-wor]" { n++ } END { print n+0 }'
+}
 start_native() {
   local shell_pid reason=
   if ! command -v perf >/dev/null; then
@@ -303,9 +316,10 @@ stop_shell() {
   fi
 }
 cleanup() {
+  local status=$? workers_after
   trap '' INT TERM
   stop_shell
-  for child in "$firmware_pid" "$firmware_bus_pid" "$dnf_pid" "$dnf_bus_pid"; do
+  for child in "$gdm_pid" "$firmware_pid" "$firmware_bus_pid" "$dnf_pid" "$dnf_bus_pid"; do
     if [ -n "$child" ]; then
       kill "$child" 2>/dev/null || true
       wait "$child" 2>/dev/null || true
@@ -344,6 +358,7 @@ PY_REAP
     "$HERE/../reap-home.sh" "$H" --probe-out "$OUT" || true
   fi
   if [ -n "$RT" ]; then
+    rm -f -- "$RT/gdm-bus" "$RT/gdm-peer" "$RT/gdm-address"
     fusermount3 -u "$RT/doc" 2>/dev/null || true
   fi
   if [ -n "$persistent_home" ]; then
@@ -351,6 +366,14 @@ PY_REAP
   elif [ -z "$keep_home" ]; then
     rm -rf -- "$H" "$RT" 2>/dev/null || true
   fi
+  if [ -n "$workers_before" ]; then
+    workers_after=$(count_gdm_workers)
+    if [ "$workers_after" -gt "$workers_before" ]; then
+      echo "ERROR gdm-session-worker count grew from $workers_before to $workers_after during the probe" >&2
+      exit 1
+    fi
+  fi
+  exit "$status"
 }
 trap cleanup EXIT
 trap 'interrupted=1; exit 130' INT
@@ -383,7 +406,44 @@ RT=$(mktemp -d /tmp/probe-r.XXXX); chmod 700 "$RT"
 # Refresh the checkout link with the reusable home's lock still held.
 extensions="$H/.local/share/gnome-shell/extensions"
 mkdir -p "$extensions"
-ln -sfnT -- "$EXT" "$extensions/andromeda@kent"
+if [ -n "$perf9" ]; then
+  # shadowAtlas is private to its ES module. Expose its one paint call for
+  # wrapping in this throwaway home only, leaving the checkout untouched.
+  python3 - "$EXT" "$extensions/andromeda@kent" "${XDG_DATA_HOME:-$HOME/.local/share}" "$H/.local/share" <<'PY_PERF9'
+import json
+from pathlib import Path
+import shutil
+import sys
+
+source, target, data, isolated = map(Path, sys.argv[1:])
+for directory, exclude in [('', 'lib'), ('lib', 'softShadow.js')]:
+    (target / directory).mkdir()
+    for entry in (source / directory).iterdir():
+        if entry.name != exclude and not entry.name.startswith('.'):
+            (target / directory / entry.name).symlink_to(entry)
+shadow = Path('lib/softShadow.js')
+code = (source / shadow).read_text()
+call = 'const atlas = shadowAtlas('
+if code.count(call) != 1:
+    sys.exit('Cannot instrument the synchronous shadowAtlas call')
+(target / shadow).write_text(code.replace(call, 'const atlas = perf9.shadowAtlas.call(this, ') +
+                             '\nexport const perf9 = {shadowAtlas};\n')
+
+# Verify copies with the normal scene manifest. Never point the verifier
+# (which writes its own cache) at the user's directory.
+manifest = json.loads((source / 'data/screen-saver/scenes.json').read_text())
+folder = Path('andromeda/screen-saver') / str(manifest['version'])
+for item in manifest['files']:
+    name = item['name']
+    path = data / folder / name
+    if (name.endswith(('.jpg', '.png', 'seashore.webm')) and path.is_file() and
+            not path.is_symlink() and path.stat().st_size == item['size']):
+        (isolated / folder).mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, isolated / folder / name)
+PY_PERF9
+else
+  ln -sfnT -- "$EXT" "$extensions/andromeda@kent"
+fi
 ln -sfnT -- "$HERE/probe-ext" "$extensions/probe@kent"
 checkout_commit=$(git -C "$EXT" rev-parse --verify HEAD 2>/dev/null) || checkout_commit=unknown
 printf 'checkout: path=%s commit=%s\n' "$EXT" "$checkout_commit" >> "$OUT/log.txt"
@@ -644,7 +704,7 @@ if [ -n "$first_driver" ]; then
 fi
 glib-compile-schemas "$EXT/schemas"
 keyfile="$H/.config/glib-2.0/settings/keyfile"
-if [ -n "${PROBE_KEYS:-}" ] || [ -n "$persistent_home" ]; then
+if [ -n "${PROBE_KEYS:-}" ] || [ -n "$persistent_home" ] || [ -n "$perf9" ]; then
   keyfile="$RT/keyfile"
 fi
 cat > "$keyfile" <<KF
@@ -717,10 +777,13 @@ switch-windows-backward=['<Shift><Alt>Tab']
 current-workspace-only=true
 KF
 elif [ "${PROBE_MODE:-}" = interaction-perf ]; then
-  # Super alone belongs to the app drawer in this mode.
+  # Super alone belongs to the app drawer in this mode. Alt+Tab shows all desks by default (spec 164),
+  # but its fixture and the stock comparison stay on one.
   cat >> "$keyfile" <<'KF'
 [org/gnome/shell/keybindings]
 toggle-overview=['<Super>o']
+[org/gnome/shell/app-switcher]
+current-workspace-only=true
 KF
 fi
 DEFAULT_LIMIT=700
@@ -801,11 +864,11 @@ if [ "${#MUTTER_SETTINGS[@]}" -gt 0 ]; then
   printf '%s\n' '[org/gnome/mutter]' "${MUTTER_SETTINGS[@]}" >> "$keyfile"
 fi
 if [ "$keyfile" = "$RT/keyfile" ]; then
-  /usr/bin/python3 - "$keyfile" "${PROBE_KEYS:-}" "$H/.config/glib-2.0/settings/keyfile" <<'PY_KEYS'
+  /usr/bin/python3 - "$keyfile" "${PROBE_KEYS:-}" "$H/.config/glib-2.0/settings/keyfile" "$perf9" <<'PY_KEYS'
 import sys
 from gi.repository import GLib
 
-seed, overlay, destination = sys.argv[1:]
+seed, overlay, destination, perf9 = sys.argv[1:]
 settings = GLib.KeyFile()
 settings.load_from_file(seed, GLib.KeyFileFlags.KEEP_COMMENTS)
 if overlay:
@@ -815,6 +878,9 @@ if overlay:
         for key in fragment.get_keys(group)[0]:
             settings.set_value(group, key, fragment.get_value(group, key))
 settings.set_boolean('org/gnome/shell/extensions/andromeda', 'os-updates-enabled', False)
+if perf9:
+    # Keep the automatic downloader off even with a picture scene in PROBE_KEYS.
+    settings.set_boolean('org/gnome/shell/extensions/andromeda', 'screen-saver-enabled', False)
 settings.save_to_file(destination)
 PY_KEYS
 fi
@@ -868,6 +934,22 @@ if [ -n "${MONITOR2:-}" ]; then
 fi
 # Dictation probe text; kept in a variable because an apostrophe inside "${VAR-default}" breaks parsing.
 RAMBLER_FAKE_DEFAULT="So let's meet on Thursday."
+# Shell registers with GDM before extensions can install hooks. Route its
+# system bus through the fake from exec, including greeter and first-frame runs.
+workers_before=$(count_gdm_workers)
+fake_gdm="$HERE/../fake-gdm.py"
+/usr/bin/python3 -I -B "$fake_gdm" "$RT" --system-proxy > "$RT/gdm-address" 2> "$OUT/fake-gdm.log" &
+gdm_pid=$!
+for _ in $(seq 1 50); do
+  [ -s "$RT/gdm-address" ] && break
+  kill -0 "$gdm_pid" 2>/dev/null || break
+  sleep 0.1
+done
+if ! read -r gdm_address < "$RT/gdm-address" || [[ "$gdm_address" != "unix:path=$RT/gdm-bus" ]] ||
+   ! DBUS_SYSTEM_BUS_ADDRESS="$gdm_address" timeout 10 /usr/bin/python3 -I -B "$fake_gdm" "$RT" --check >> "$OUT/fake-gdm.log" 2>&1; then
+  echo "ERROR probe GDM proxy failed to start or verify (see $OUT/fake-gdm.log)" >&2
+  exit 1
+fi
 # GTK clients use the Shell's own text input, as in a real GNOME session. Here an installed ibus-gtk4 wins otherwise.
 env -i GTK_IM_MODULE=${PROBE_GTK_IM:-wayland} HOME="$H" TMPDIR="$H/tmp" XDG_CONFIG_HOME="$H/.config" XDG_DATA_HOME="$H/.local/share" XDG_CACHE_HOME="$H/.cache" \
   "${PROBE_DATA_ENV[@]}" "${FIRMWARE_ENV[@]}" "${DNF_ENV[@]}" \
@@ -885,10 +967,11 @@ env -i GTK_IM_MODULE=${PROBE_GTK_IM:-wayland} HOME="$H" TMPDIR="$H/tmp" XDG_CONF
   PERF_SETTLE_MS="${PERF_SETTLE_MS:-600}" PERF_PSEUDO_COUNT="${PERF_PSEUDO_COUNT:-}" PERF_LOCKED="${PERF_LOCKED:-}" \
   ${PERF_SCENARIOS:+PERF_SCENARIOS="$PERF_SCENARIOS"} PERF_LIGHT_OVERVIEW="${PERF_LIGHT_OVERVIEW:-}" PERF_STILLS="${PERF_STILLS:-}" \
   PERF_FIRST="${PERF_FIRST:-}" PERF_FIRST_DELAY_MS="${PERF_FIRST_DELAY_MS:-}" \
+  PERF9_ATLAS="${PERF9_ATLAS:-}" \
   MEM39_WALLS="${MEM39_WALLS:-}" PERF_IDLE_SECS="${PERF_IDLE_SECS:-60}" \
   PROBE_NO_ANDROMEDA="${PROBE_NO_ANDROMEDA:-}" PROBE_EXTENSION_DIR="$EXT" PROBE_NATIVE_PROFILE="${PROBE_NATIVE_PROFILE:-}" \
   PROBE_GJS_PROFILE="${PROBE_GJS_PROFILE:-}" PROBE_MUTTER_PROFILE="${PROBE_MUTTER_PROFILE:-}" PROBE_CAPTURE="$HERE/../perf/capture.py" \
-  GDM_GREETER_TEST="$GREETER_TEST" ANDROMEDA_PROBE_GREETER_DIR="$GREETER_DIR" \
+  PROBE_GDM_BUS="$gdm_address" GDM_GREETER_TEST="$GREETER_TEST" ANDROMEDA_PROBE_GREETER_DIR="$GREETER_DIR" \
   ANDROMEDA_PROBE_GREETER_LIVE_DIR="$GREETER_LIVE_DIR" \
   ANDROMEDA_PROBE_GREETER_USERS_DIR="$GREETER_USERS_DIR" \
   ANDROMEDA_PROBE_LOCK_GEOMETRY="${ANDROMEDA_PROBE_LOCK_GEOMETRY:-}" \
@@ -926,7 +1009,7 @@ env -i GTK_IM_MODULE=${PROBE_GTK_IM:-wayland} HOME="$H" TMPDIR="$H/tmp" XDG_CONF
       fi
       # Split validated assignments without expanding glob characters in their values.
       set -f
-      exec env ${PROBE_GC_PROFILE:+JS_GC_PROFILE="$PROBE_GC_PROFILE"} \
+      exec env DBUS_SYSTEM_BUS_ADDRESS="${PROBE_GDM_BUS:?Missing probe GDM proxy}" ${PROBE_GC_PROFILE:+JS_GC_PROFILE="$PROBE_GC_PROFILE"} \
         G_MESSAGES_DEBUG=Cogl COGL_DEBUG="winsys${PROBE_COGL_DEBUG:+,$PROBE_COGL_DEBUG}" $shell_env gnome-shell "$@"
     ) &
     shell_pid=$!
@@ -950,6 +1033,10 @@ PID=$!
 echo "probe runner: shell budget ${LIMIT}s"
 for _ in $(seq 1 "$POLL"); do
   sleep 1
+  if ! kill -0 "$gdm_pid" 2>/dev/null; then
+    echo "ERROR probe GDM proxy exited (see $OUT/fake-gdm.log)" >&2
+    exit 1
+  fi
   if [ "${PROBE_MODE:-}" = interaction-perf ] && [ "${PROBE_NATIVE_PROFILE:-}" = 1 ]; then
     if [ -f "$RT/native-profile-stop" ]; then
       stop_native

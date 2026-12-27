@@ -373,8 +373,20 @@ export async function compactModeProbe(ext, check, {featureReady, taskbarInputRe
         };
         try {
             setDirection(Clutter.TextDirection.LTR, Clutter.TextDirection.LTR);
-            await until('LTR title row is allocated before mirroring', titleGeometryReady);
-            const ltr = rowGeometry();
+            let ltr, sampledAt = 0;
+            await until('LTR title row settles before mirroring', () => {
+                if (!titleGeometryReady()) {
+                    ltr = null;
+                    return false;
+                }
+                const now = GLib.get_monotonic_time();
+                if (ltr && now - sampledAt < 60000)
+                    return false;
+                const previous = ltr;
+                ltr = rowGeometry();
+                sampledAt = now;
+                return JSON.stringify(ltr) === JSON.stringify(previous);
+            });
             const mirrorAxis = 2 * monitor().x + monitor().width;
             const mirrorsX = (left, right) => Math.abs(left.x + right.x + right.width - mirrorAxis) <= 1 &&
                 Math.abs(left.width - right.width) <= 1;

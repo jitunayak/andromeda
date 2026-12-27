@@ -3452,8 +3452,11 @@ export class AppDrawerFeature {
         this._dictionary.cancel();
         this._answers.cancel();
         this._calculation = null;
-        for (const {source} of this._scopes)
+        for (const {source} of this._scopes) {
             source.cancel?.();
+            if (!this.isOpen)
+                source.clearSession?.();
+        }
         this._translate?.cancel();
         this._translate = null;
         if (this._searchTimeoutId)

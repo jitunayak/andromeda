@@ -1269,3 +1269,15 @@ Dev: `"version": 74` stays, `"version-name": "nightly-12262026-2"`. Public: a qu
 146 Rev 3 (the update dot for an important security fix stays after signing in again),
 132 Rev 2 (a message when an app opens no window), 162 Rev 7 (the betta's fins may leave the screen, its body never does; no What's New item) and Rev 99 (the Spiral logo).
 Dev's What's New drops its oldest entry (cap 10). Checked with unit tests, lint and targeted probes; no full sweep (user's choice).
+
+## *Rev 101* slimmer Spiral, no background (user, 2026-12-27)
+The user chose slimmer arms and one color, black on light and white on dark. The bare Spiral replaces Rev 99's blue tile.
+The master and its generator live in `branding/logo/` in the Andromeda OS repo.
+- **About header**: the renamed `icons/andromeda-logo-symbolic.svg` takes the text color at 128 px.
+- **README art**: the banner and social preview show the white mark on the same dark cards.
+
+## *Rev 102* nightly-12272026, still version 74 (2026-12-27)
+Dev: `"version": 74` stays, `"version-name": "nightly-12272026"`. Public: a quiet update under the same name with a new What's New item, as in Rev 98.
+**In:** Rev 101 (the slimmer logo) and 23 round 9 (less background work; no What's New item, nothing to see).
+Dev's What's New drops its oldest entry (cap 10). Checked with a full sweep of the previous build, targeted probes, and the update against
+the previous build in quiet runs at 1.667, 2 and Large Text: both pass the same steps.

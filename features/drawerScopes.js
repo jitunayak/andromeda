@@ -7,9 +7,9 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {clipboardHistoryEnabled, copyClipboardEntry, getClipboardEntries, isClipboardSecret,
     unwatchClipboardEntries, watchClipboardEntries} from './clipboard.js';
-import {deskName} from '../lib/desksSettings.js';
+import {defaultDeskName, isDefaultDeskName} from '../lib/desksSettings.js';
 import {desktopStore, io} from '../lib/desktopStore.js';
-import {appCommandLine, commandQuery, shellArgv, terminalPrefix} from '../lib/drawerCommands.js';
+import {CommandCache, appCommandLine, shellArgv} from '../lib/drawerCommands.js';
 import {clipboardMatches, deskMatches, downloadMatches, downloadSubtitle, noteMatches, relativeTime,
     scopeQuery, shortcutMatches} from '../lib/drawerScopes.js';
 import {ANDROMEDA, SHORTCUT_GROUPS} from '../lib/shortcutCatalog.js';
@@ -266,6 +266,7 @@ export class CommandScope {
     }
 
     enable() {
+        this._cache = new CommandCache();
         this._lockdown = new Gio.Settings({schema_id: 'org.gnome.desktop.lockdown'});
         this._terminal = new Gio.Settings({schema_id: 'org.gnome.desktop.default-applications.terminal'});
         this._settings.connectObject('changed::drawer-commands', this._changed, this);
@@ -277,12 +278,16 @@ export class CommandScope {
         this._lockdown.disconnectObject(this);
     }
 
+    clearSession() {
+        this._cache.clear();
+    }
+
     match(query) {
         if (!Main.sessionMode.hasRunDialog || !this._settings.get_boolean('drawer-commands') ||
             this._lockdown.get_boolean('disable-command-line'))
             return [];
-        const match = commandQuery(query);
-        const terminal = match && terminalPrefix(this._terminal.get_string('exec'), this._terminal.get_string('exec-arg'));
+        const match = this._cache.query(query);
+        const terminal = match && this._cache.terminal(this._terminal.get_string('exec'), this._terminal.get_string('exec-arg'));
         if (!terminal)
             return [];
         return [{key: 'command', title: `Run ${match.command}`, subtitle: 'Opens in a terminal',
@@ -323,22 +328,24 @@ export class DesksScope {
         if (!text || !this._settings.get_boolean('drawer-search-desks'))
             return [];
         const manager = global.workspace_manager;
-        const tracker = Shell.WindowTracker.get_default();
-        const desks = Array.from({length: manager.n_workspaces}, (_, index) =>
-            ({index, name: deskName(this._wm, index), apps: [], windowCount: 0}));
+        const names = this._wm.get_strv('workspace-names');
+        const desks = Array.from({length: manager.n_workspaces}, (_, index) => {
+            const name = names[index] ?? '';
+            return {index, name: isDefaultDeskName(name) ? defaultDeskName(index) : name, windows: [], windowCount: 0};
+        });
         for (const window of global.display.get_tab_list(Meta.TabList.NORMAL_ALL_MRU, null)) {
             const workspace = window.get_workspace();
             if (!workspace || !isSearchWindow(window, Meta.WindowType.NORMAL))
                 continue;
-            const name = tracker.get_window_app(window)?.get_name();
             for (const desk of window.is_on_all_workspaces() ? desks : [desks[workspace.index()]]) {
                 desk.windowCount++;
-                if (name)
-                    desk.apps.push(name);
+                desk.windows.push(window);
             }
         }
+        const tracker = Shell.WindowTracker.get_default();
+        const apps = desk => desk.windows.map(window => tracker.get_window_app(window)?.get_name()).filter(Boolean);
         const current = manager.get_active_workspace_index();
-        return deskMatches(desks, text).map(({index, title, subtitle}) => {
+        return deskMatches(desks, text, apps).map(({index, title, subtitle}) => {
             const row = {
                 key: `desks:${index}`, title, subtitle, icon: 'andromeda-desks-symbolic',
                 activate: () => {

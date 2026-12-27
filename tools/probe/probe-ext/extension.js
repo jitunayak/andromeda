@@ -175,7 +175,7 @@ import {lockFingerprint, unlockAnimation} from './steps/lock-auth.js';
 import {lockBannerEdge} from './steps/lock-banner-edge.js';
 import {lockBlank} from './steps/lock-idle.js';
 import {lockTiming, wallLocked} from './steps/lock-timing.js';
-import {exitLocked, lockBouncerSheet, lockNotifications, lockTopBar} from './steps/lock.js';
+import {exitLocked, lockBouncerSheet, lockNotifications, lockPassword, lockTopBar} from './steps/lock.js';
 import {
     greeterCoverProbe,
     greeterLoginBlurProbe,
@@ -201,6 +201,7 @@ import {overviewPrebuild} from './steps/overview-prebuild.js';
 import {desksDrag, overviewStateRace} from './steps/overview.js';
 import {perfRound6Small} from './steps/perf-round-6-small.js';
 import {perfRound7Small} from './steps/perf-round-7-small.js';
+import {perfRound9, watchPerf9Notifications} from './steps/perf-round-9.js';
 import {peripheralBattery} from './steps/peripheral-battery.js';
 import {phoneNotifSection} from './steps/phone-notifications.js';
 import {phoneSilent} from './steps/phone-silent.js';
@@ -1438,7 +1439,8 @@ function retainVirtualDevices() {
 async function taskbarAttention(ext, check) {
     if (!['keyfile', 'memory'].includes(GLib.getenv('GSETTINGS_BACKEND')))
         throw new Error('taskbarAttention requires isolated settings');
-    const {ATTENTION_GLOW_HOLD} = await import(`file://${ext.path}/lib/attentionMotion.js`);
+    const {ATTENTION_GLOW_HOLD, HOP_SEQUENCE, attentionGlowOpacity} =
+        await import(`file://${ext.path}/lib/attentionMotion.js`);
     const holdOpacity = Math.round(255 * ATTENTION_GLOW_HOLD);
     const settings = ext.stateObj._settings;
     const desktop = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
@@ -1565,9 +1567,36 @@ async function taskbarAttention(ext, check) {
         const pausedGlow = button()._attentionGlowTimeline;
         button().popupMenu();
         const pausedByMenu = menu.isOpen && pausedGlow && !pausedGlow.is_playing() && glowHeld();
-        menu.close({animate: false});
-        check('taskbarAttention: the menu cancels a pause and closing it arms a fresh one',
-            pausedByMenu && await poll(() => repeatArmed() && button()._attentionGlowTimeline !== pausedGlow));
+        const target = button(), fill = target._attentionFill;
+        let writes = 0, lastWrite = -1, finalOpacity = -1;
+        // notify::opacity misses writes that round to the previous value.
+        Object.defineProperty(fill, 'opacity', {
+            configurable: true,
+            get() { return this.get_opacity(); },
+            set(value) {
+                if (target._attentionGlowTimeline) {
+                    writes++;
+                    lastWrite = target._attentionGlowTimeline.get_elapsed_time();
+                    finalOpacity = value;
+                }
+                this.set_opacity(value);
+            },
+        });
+        try {
+            menu.close({animate: false});
+            check('taskbarAttention: the menu cancels a pause and closing it arms a fresh one',
+                pausedByMenu && await poll(() => repeatArmed() && button()._attentionGlowTimeline !== pausedGlow));
+            const elapsed = () => (target._attentionTimeline?.get_progress() ?? 0) * HOP_SEQUENCE;
+            await poll(() => elapsed() >= 150, 6000);
+            check('taskbarAttention: the four second pause writes at most 135 times including its final frame',
+                writes > 0 && writes <= 135 && lastWrite === 4000, {writes, lastWrite});
+            const sample = elapsed();
+            check('taskbarAttention: the next hop continues the pulse without a blend',
+                finalOpacity === Math.round(255 * attentionGlowOpacity(0)) && sample >= 150 && sample < 400 &&
+                fill.opacity === Math.round(255 * attentionGlowOpacity(sample)), {finalOpacity, sample, opacity: fill.opacity});
+        } finally {
+            delete fill.opacity;
+        }
         button().emit('clicked', Clutter.BUTTON_PRIMARY);
         check('taskbarAttention: click focuses the waiting window and clears the state', await poll(() =>
             global.display.focus_window === waiting && !hasAttention(button()) &&
@@ -1796,6 +1825,12 @@ async function taskbarAttention(ext, check) {
     }
 }
 
+// Manual measurements stay outside run()'s select/sweep step list.
+async function runPerf9(step, ext, check) {
+    await step('perfRound9', () => perfRound9(ext, check, driver._perf9Notifications));
+    log('DONE');
+}
+
 async function run() {
     retainVirtualDevices();
     await wait(4000);
@@ -1916,6 +1951,8 @@ async function run() {
             log(`${name}: END`);
         }
     };
+    if (only.includes('perfRound9'))
+        return runPerf9(step, ext, check);
     if (mode === 'scheme-switch') {
         try {
             await step('schemeSwitchTiming', () => schemeSwitchTiming(ext, check));
@@ -3283,6 +3320,7 @@ async function run() {
         await lockClockFacesProbe(ext, check, {featureReady, poll, probeScale, paintFrame, allocatedBounds,
             shot, shellLogOffset, shellErrorsMatching});
     });
+    await step('lockPassword', () => lockPassword(check));
     await step('lockBouncerSheet', () => lockBouncerSheet(ext, check));
     await step('lockFingerprint', () => lockFingerprint(ext, check));
     await step('unlockAnimation', () => unlockAnimation(ext, check));
@@ -4297,7 +4335,9 @@ export default class Probe extends Extension {
             }
         }
         log('probe: starting once');
-        run().catch(e => {
+        if (only.includes('perfRound9'))
+            this._perf9Notifications = watchPerf9Notifications();
+        run().finally(() => this._perf9Notifications?.stop()).catch(e => {
             this._removeLogHandlers();
             if (!(e instanceof Cancelled))
                 log(`ERROR ${e}\n${e.stack}`);

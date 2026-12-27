@@ -647,6 +647,38 @@ export async function windowCornersLookProbe(ext, check, helpers) {
         }
     }
 
+    async function titleChanges(window) {
+        const feature = cornerFeature();
+        const entry = feature._windows.get(window);
+        const title = async text => {
+            command(`title pip ${text}`);
+            await until(text, () => window.title === text);
+        };
+        // Let the PiP feature claim the window first so a restack can't supply the missing sync.
+        await until('initial PiP shadow', () => entry.effect?.shadow);
+        await title('Terminal');
+        await until('ordinary title without a shadow', () => !entry.effect.shadow && !feature._syncLater);
+        const sync = feature._sync;
+        let syncs = 0;
+        feature._sync = () => {
+            syncs++;
+            sync.call(feature);
+        };
+        try {
+            for (let i = 0; i < 100; i++)
+                await title(`Terminal ${i}`);
+            await paintFrame();
+            checked('100 ordinary titles skip the window sync', syncs === 0, {syncs});
+            syncs = 0;
+            await title('Picture in picture');
+            await paintFrame();
+            checked('a late PiP title restores the shadow', syncs > 0 && entry.effect.enabled && !!entry.effect.shadow,
+                {syncs, shadow: !!entry.effect.shadow});
+        } finally {
+            feature._sync = sync;
+        }
+    }
+
     async function candidates() {
         command('popover show');
         const popup = () => global.get_window_actors().find(actor => actor.mapped &&
@@ -657,6 +689,7 @@ export async function windowCornersLookProbe(ext, check, helpers) {
         command('popover hide');
         await until('menu popover closed', () => !popup());
         const pip = await openFixture('pip', 'pip');
+        await titleChanges(pip);
         const own16 = await openFixture('own16', '16');
         const own8 = await openFixture('own8', '8');
         const rounded8 = await poll(() => enabled(actorFor(own8)), 3000, 20);

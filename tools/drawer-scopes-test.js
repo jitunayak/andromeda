@@ -96,6 +96,7 @@ equal(noteMatches(notes, 'INV'), [
     {id: 'text', title: 'Lunch', updated: 3},
     {id: 'list', title: 'Untitled note', updated: 2},
 ], 'notes match title, text and checklist, sorted by edit time with title fallbacks');
+equal(noteMatches(notes, '\u0301'), [], 'empty folded query matches no notes');
 
 for (const [accel, keys] of [
     ['<Super><Shift>s', ['Super', 'Shift', 'S']], ['Print', ['Print']],
@@ -152,9 +153,22 @@ equal(deskSubtitle({...desk, windowCount: 5, byApp: true}), 'Desk 2 · Files, Mu
     'first three distinct apps');
 const desks = ['Café', 'Work', 'Art', 'Play', 'Empty'].map((name, index) =>
     ({name, index, apps: index === 4 ? [] : ['Cafe'], windowCount: index === 4 ? 0 : 1}));
-equal(deskMatches(desks, 'CAFE').map(row => row.subtitle),
-    ['Desk 1 · 1 window', 'Desk 2 · Cafe', 'Desk 3 · Cafe'], 'desk order, name wins over app, three rows');
 for (const query of ['desk', 'Désks'])
     equal(deskMatches(desks, query).map(row => row.title), desks.map(item => item.name), `all desks for ${query}`);
+
+const lookups = [];
+const getApps = item => {
+    lookups.push(item.index);
+    return item.apps;
+};
+equal(deskMatches(desks, 'CAFE', getApps), [
+    {index: 0, title: 'Café', subtitle: 'Desk 1 · 1 window'},
+    {index: 1, title: 'Work', subtitle: 'Desk 2 · Cafe'},
+    {index: 2, title: 'Art', subtitle: 'Desk 3 · Cafe'},
+], 'lazy lookup preserves desk rows');
+equal(lookups, [1, 2], 'skip app lookup for the matching desk name and stop after three rows');
+lookups.length = 0;
+equal(deskMatches(desks, 'desks', getApps), deskMatches(desks, 'desks'), 'all desk rows');
+equal(lookups, [], 'skip app lookups for all desks');
 
 print(`Drawer scopes: ${checks} checks passed`);

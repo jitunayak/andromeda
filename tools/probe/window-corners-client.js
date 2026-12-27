@@ -154,6 +154,9 @@ app.connect('activate', () => {
         case 'close':
             windows.get(id).close();
             break;
+        case 'title':
+            windows.get(id).title = command.split(' ').slice(2).join(' ');
+            break;
         case 'popover':
             if (id === 'show') {
                 menu.opacity = 1;

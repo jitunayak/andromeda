@@ -1399,3 +1399,68 @@ closed panels 5,400 times.
   running session's tick syncs no unmapped panel; a panel mapped mid-session shows the current remaining time.
 - Result: enable built 218 → 21 actors in the Focus fixture, including 3 → 0 FocusPanels. Each tick with all three panels closed made 3 → 0 panel `sync()` calls.
 
+## Rev — Round 9 (2026-12-26)
+
+### 1. Window titles
+
+Every terminal title change made the corner feature rescan all windows. `_sync()` now remembers which windows are helpers or
+Picture-in-Picture, and a title queues work only when either classification changes. `windowCornersLook` checks for zero
+syncs across 100 ordinary titles and a sync that restores the shadow when the Picture-in-Picture title arrives.
+
+Result (laptop, 1.667): 100 ordinary titles cause 0 window syncs; the late Picture-in-Picture title causes one and restores the shadow.
+
+### 2. Photos saver
+
+Photos kept redrawing for 21 seconds after the zoom stopped. Once a tick applies the last zoom and fade frame, the host
+sleeps until the next minute or the hold deadline, then resumes regular ticks if the next photo is late. The photo motion test
+checks the delay. With two pictures, `screenSaver` allows two ticks plus one per minute boundary and checks the change at 30 ± 0.5 s.
+
+Result: after the zoom there are at most two ticks plus one per minute boundary until the next photo, which still arrives at 30 ± 0.5 s.
+
+### 3. Drawer commands
+
+Each results render searched PATH for the first word and the terminal. The drawer now keeps up to 64 lookup results, including
+misses, and one terminal prefix keyed by its settings until close. `drawer-commands-test.js` counts lookups across argument
+edits and checks that clearing the cache finds a newly installed command.
+
+Result: the test counts one PATH search per command word and session instead of one per keystroke. Not timed in a live shell.
+
+### 4. Attention glow
+
+The glow wrote opacity on every frame of the four-second pause. Pause writes now run at least 30 ms apart, with a final write
+at the exact endpoint so the next hop continues the curve. `taskbarAttention` checks for at most 135 writes and samples the
+next hop during the first 500 ms to catch a blend.
+
+Result: at most 135 writes per pause, where a 120 Hz screen made about 480. Opacity moves by at most 2.2% per step (about 3 of 255 levels on
+screen), and the hop still starts without a jump.
+
+### 5. Drawer search
+
+Notes and desks fold the query once per match and skip empty terms. Desks read workspace names once and skip app
+lookups when the desk name matches or the query lists all desks. We tried caching results across renders and dropped
+it because keeping the cache current required extra signals, file monitors and expiry checks.
+
+### Measured, no change (2026-12-27, laptop, quiet, 1.667)
+
+- **Whole interactions:** `interaction-perf`, two runs before and two after round 9. Every warm scenario is within run-to-run noise, so round 9
+  saves idle and special-case work and does not make the common interactions faster.
+- **First notification of a session:** one main-loop gap of 118 to 130 ms; the second one 13 to 57 ms (single samples). Shadow atlas work is only 10 ms of it. A
+  warm-up would need a throwaway banner at every login, about 100 ms, and again after each theme change. Known limit.
+- **Quick Switch scope toggle:** at most 40 ms. **Photo load in the saver:** at most 28 ms. Both under the 50 ms limit for a fix.
+- **Earth saver scene:** one gap of about 100 ms when its shader loads at saver start. Known limit; nobody is interacting then.
+- **Seashore upload:** Cogl's `set_data`, `set_region` and `new_from_data` take only a `Uint8Array` from GJS, not `GLib.Bytes`, so the copy stays.
+
+### Light/dark switch, tried and dropped (2026-12-27)
+
+One light/dark switch blocks the shell for about 640 ms on the laptop (stock 70, version 73 the same, desktop 226 at version 51). GJS profile: 63% is
+stylesheet parsing, 35% restyling the stage. GNOME's `loadTheme` copies our generated sheet onto a theme that `_substituteReload` then replaces, so
+that parse is wasted. A patch on `St.Theme.prototype.load_stylesheet` that skipped the copy saved 48 to 60 ms in the median of 12 switches
+(three pairs: 643/594, 645/597, 641/581; to dark about 100 ms, to light about 40). Fable had set 80 ms as the least that justifies patching a
+second stock prototype, so it was dropped. The 300 ms budget holds on the desktop only. **Known limit:** about 0.6 s on the laptop's cores,
+usually twice a day. The next step would be to find the time the profile doesn't cover, about 210 of the 640 ms.
+
+### Repeats of the sweep's failures (2026-12-27)
+
+Everything the full sweep on 99a618486 failed or didn't reach was repeated on a quiet laptop. What stayed was in the probes and is fixed there. One
+GLib CRITICAL, "no handler with id", was logged once in 8 runs of `glintLocal` while its window closed; three runs with a tracer on JS disconnects
+saw neither it nor a double disconnect. Known, harmless.

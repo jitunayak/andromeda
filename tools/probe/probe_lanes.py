@@ -235,7 +235,8 @@ def run_probe(lane, mode, steps, path, *, sweep=False, skip=(), expected=None):
         'PROBE_SKIP': ','.join(sorted(skip)), 'PROBE_LATE_ENABLE': '', 'PROBE_SETUP_SWEEP': '',
     }
     if sweep:
-        env.setdefault('PROBE_LIMIT', '3600')
+        # At 3600 s every main lane of the 2026-12-26 sweep stopped before its last steps.
+        env.setdefault('PROBE_LIMIT', '6000')
     # The runner empties its output directory on launch. Keep its own stdout alongside it.
     runner_log = path.with_name(path.name + '.runner.log')
     with runner_log.open('w') as log:

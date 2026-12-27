@@ -33,6 +33,25 @@ import {
     wait,
 } from '../common.js';
 
+async function lockPassword(check) {
+    const dialog = new UnlockDialog(Main.layoutManager.modalDialogGroup);
+    try {
+        dialog.add_constraint(new Clutter.BindConstraint({source: Main.uiGroup,
+            coordinate: Clutter.BindCoordinate.ALL}));
+        dialog.open();
+        dialog._showPrompt();
+        const prompt = dialog._authPrompt;
+        check('lock password: stock verifier prompts for a password', await poll(() =>
+            dialog._adjustment.value === 1 && prompt._queryingService === 'gdm-password' &&
+            prompt._entry === prompt._passwordEntry && prompt._entry.mapped && prompt._entry.reactive, 5000));
+        prompt._entry.grab_key_focus();
+        await tapBouncerKey(Clutter.KEY_x);
+        check('lock password: the entry accepts a key', prompt._entry.text === 'x');
+    } finally {
+        dialog.destroy();
+    }
+}
+
 async function lockBouncerSheet(ext, check) {
     const feature = ext.stateObj._features.get('lock-screen');
     const {width, height} = Main.layoutManager.primaryMonitor;
@@ -661,4 +680,4 @@ async function exitLocked(ext, check) {
     check('exit-locked: the shell ends while locked', Main.screenShield.locked && !!Main.screenShield._dialog?._isModal);
 }
 
-export {exitLocked, lockBouncerSheet, lockNotifications, lockTopBar};
+export {exitLocked, lockBouncerSheet, lockNotifications, lockPassword, lockTopBar};

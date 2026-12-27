@@ -564,7 +564,7 @@ async function clickPrimary(button, wait, time) {
     }
 }
 
-function watchFrames(view, frames, owner, annotate) {
+export function watchFrames(view, frames, owner, annotate) {
     let updateAt, painted;
     global.stage.connectObject('before-update', (_stage, updatedView) => {
         if (updatedView !== view)
@@ -1171,7 +1171,7 @@ function watchWarmups(extension, startupUs, log) {
     }};
 }
 
-function watchFirstStyles(roots) {
+export function watchFirstStyles(roots) {
     const owner = {};
     const watched = new Set();
     const unstyled = new Set();

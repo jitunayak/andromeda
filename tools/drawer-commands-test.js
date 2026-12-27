@@ -2,7 +2,7 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
-import {appCommandLine, commandEnter, commandQuery, shellArgv, terminalPrefix} from '../lib/drawerCommands.js';
+import {CommandCache, appCommandLine, commandEnter, commandQuery, shellArgv, terminalPrefix} from '../lib/drawerCommands.js';
 
 let checks = 0;
 function equal(actual, expected, label) {
@@ -22,6 +22,31 @@ for (const [text, expected] of [
     ['>', null], ['>  ', null], ['> ls\nrm x', null], ['claude\u001b', null],
 ])
     equal(commandQuery(text, find), expected, `query ${JSON.stringify(text)}`);
+
+const lookups = [];
+const programs = new Set(['who', 'myterm']);
+const cache = new CommandCache(name => {
+    lookups.push(name);
+    return programs.has(name) ? `/usr/bin/${name}` : null;
+});
+for (const text of ['who', 'who -a', '  who -b', 'who -a'])
+    equal(cache.query(text), {command: text.trim(), forced: false}, 'cached program keeps the current arguments');
+equal(cache.query('newtool'), null, 'unknown program');
+programs.add('newtool');
+equal(cache.query('newtool --help'), null, 'a miss lasts until the drawer closes');
+equal(cache.terminal('myterm', '-x'), ['myterm', '-x'], 'chosen terminal');
+equal(cache.terminal('myterm', '-x'), ['myterm', '-x'], 'repeat terminal');
+equal(cache.terminal('myterm', '--'), ['myterm', '--'], 'changed terminal argument');
+equal(lookups, ['who', 'newtool', 'myterm'], 'one lookup per first word or terminal');
+cache.clear();
+equal(cache.query('who').command, 'who', 'recheck a hit on reopen');
+equal(cache.query('newtool').command, 'newtool', 'find a newly installed program on reopen');
+equal(cache.terminal('myterm', '--'), ['myterm', '--'], 'recheck the terminal on reopen');
+equal(lookups, ['who', 'newtool', 'myterm', 'who', 'newtool', 'myterm'], 'fresh lookups after clear');
+for (let i = 0; i < 100; i++)
+    cache.query(`missing${i}`);
+cache.query('who');
+equal(lookups.at(-1), 'who', 'a long session evicts old entries');
 
 for (const [text, expected] of [
     ['claude', 'no-apps'], ['claude --resume', 'no-apps'], ['ls ~/x', 'no-apps'], ['code .', 'no-apps'],

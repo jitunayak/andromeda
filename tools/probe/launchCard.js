@@ -48,6 +48,9 @@ export async function launchCardProbe(ext, check, {featureReady, paintFrame, pol
     const byPid = number => global.display.list_all_windows().find(window => window.get_pid() === number);
     const pinWindows = () => system.lookup_app(pin)?.get_windows() ?? [];
     const idle = () => !feature._launchCard && !feature._launchFeedback.size && !feature._launchWindowMotion._running.size;
+    // A launch that Shell never reports as launched counts as failed, so a stand-in launch reports itself.
+    const reportLaunched = app => global.create_app_launch_context(0, -1).emit('launched', app.get_app_info(),
+        new GLib.Variant('a{sv}', {pid: GLib.Variant.new_int32(pid)}));
     const begin = (delay, kind = '') => {
         launch = {delay};
         const app = system.lookup_app(id);
@@ -57,6 +60,7 @@ export async function launchCardProbe(ext, check, {featureReady, paintFrame, pol
             // The persistent client has no launch context to report its pid.
             feature._pendingLaunches.get(id).pid = pid;
             process.get_stdin_pipe().write_all(data, null);
+            reportLaunched(app);
         });
         launch.record = feature._pendingLaunches.get(id);
     };
@@ -163,6 +167,7 @@ export async function launchCardProbe(ext, check, {featureReady, paintFrame, pol
                         '--disable-component-update', '--window-size=1000,640', 'about:blank']);
                     pid = Number(child.get_identifier());
                     feature._pendingLaunches.get(id).pid = pid;
+                    reportLaunched(system.lookup_app(id));
                 });
                 clients.push(child);
                 await still('brave');

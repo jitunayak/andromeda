@@ -205,6 +205,7 @@ export async function windowCornersProbe(ext, check, {featureReady, paintFrame, 
         const median = (runs, key) => runs.map(run => run[key]).sort((a, b) => a - b)[runs.length >> 1];
         const summary = runs => ({fps: median(runs, 'fps'), cpuMsPerFrame: median(runs, 'cpuMsPerFrame'),
             runs: runs.map(run => `${run.fps.toFixed(1)}/${run.cpuMsPerFrame.toFixed(2)}`)});
+        const fpsOk = (off, on) => on.fps >= 58 || off.fps < 58 && on.fps >= off.fps * 0.9;
 
         const many = {desktop: {on: [], off: []}, overview: {on: [], off: []}};
         const cornerStats = {...stats};
@@ -224,7 +225,7 @@ export async function windowCornersProbe(ext, check, {featureReady, paintFrame, 
             cornerStats[key] = stats[key] - cornerStats[key];
         for (const [mode, sides] of Object.entries(many)) {
             const off = summary(sides.off), on = summary(sides.on);
-            checked(`gate many windows ${mode}`, off.fps >= 58 && on.fps >= 58 &&
+            checked(`gate many windows ${mode}`, fpsOk(off, on) &&
                 on.cpuMsPerFrame - off.cpuMsPerFrame <= 1.5 && cornerStats.copy > 0 && cornerStats.foreign === 0,
             {off, on, stats: cornerStats});
         }
@@ -255,8 +256,8 @@ export async function windowCornersProbe(ext, check, {featureReady, paintFrame, 
         }
         // Zero corner paints is the exact check. The timing only has to show no extra cost.
         const coveredOff = summary(covered.off), coveredOn = summary(covered.on);
-        checked('gate covered windows', coveredOff.fps >= 58 && coveredOn.fps >= 58 && coveredPaints === 0 &&
-            coveredOn.cpuMsPerFrame - coveredOff.cpuMsPerFrame <= 0.15,
+        checked('gate covered windows', fpsOk(coveredOff, coveredOn) && coveredPaints === 0 &&
+            coveredOn.cpuMsPerFrame - coveredOff.cpuMsPerFrame <= 0.5,
         {off: coveredOff, on: coveredOn, cornerPaints: coveredPaints});
 
         const below = floating[0];

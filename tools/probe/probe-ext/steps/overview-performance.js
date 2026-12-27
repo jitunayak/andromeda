@@ -55,11 +55,14 @@ async function overviewPerf(ext, check) {
             const outer = ours && ownDepth++ === 0;
             // Only count actual computations. Stock thumbnails also read the
             // work area in their constructors, even inside _ensureThumbnails.
-            const stockCtor = key === 'layout.getWorkAreaForMonitor' && ownDepth > 0 &&
-                /^(?:[^\n]*\n){2}_init@resource:\/\/\/org\/gnome\/shell\/ui\/workspaceThumbnail\.js/.test(new Error().stack);
+            const workArea = key === 'layout.getWorkAreaForMonitor';
+            const stack = workArea && ownDepth > 0 ? new Error().stack : '';
+            const stockCtor = /^(?:[^\n]*\n){2}_init@resource:\/\/\/org\/gnome\/shell\/ui\/workspaceThumbnail\.js/.test(stack);
+            // The prebuild validity check reads each work area through a map callback.
+            const signature = /^_prebuildSignature@[^\n]*\/desksOverview\.js:/m.test(stack);
             if (geometry.has(key) || key === opacitySync)
                 observed.add(key);
-            if (coalesced.has(key) && (key !== 'layout.getWorkAreaForMonitor' || ownDepth > 0 && !stockCtor)) {
+            if (coalesced.has(key) && (!workArea || ownDepth > 0 && !stockCtor && !signature)) {
                 const monitor = key === opacitySync ? '' : args[0];
                 const slot = `${key}:${currentFrame}:${monitor}`;
                 frameCalls.set(slot, (frameCalls.get(slot) ?? 0) + 1);

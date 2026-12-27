@@ -1734,8 +1734,8 @@ export class PreferencesPages {
         const header = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 12,
             halign: Gtk.Align.CENTER});
         header.append(new Gtk.Image({
-            gicon: new Gio.FileIcon({file: Gio.File.new_for_path(`${this.path}/icons/andromeda-logo.svg`)}),
-            pixel_size: 96, halign: Gtk.Align.CENTER,
+            gicon: new Gio.FileIcon({file: Gio.File.new_for_path(`${this.path}/icons/andromeda-logo-symbolic.svg`)}),
+            pixel_size: 128, halign: Gtk.Align.CENTER,
         }));
         const titleRow = new Gtk.Box({orientation: Gtk.Orientation.HORIZONTAL, spacing: 8,
             halign: Gtk.Align.CENTER});
