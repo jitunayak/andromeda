@@ -13,6 +13,7 @@ import {formatTime} from 'resource:///org/gnome/shell/misc/dateUtils.js';
 import {wantsLightClass, connectShellStyle, disconnectShellStyle} from '../lib/shellStyle.js';
 import {deferIconScales} from '../lib/deskIcon.js';
 import {addDeviceHairline} from '../lib/hairline.js';
+import {bindCardScrollbar} from '../lib/cardScrollbar.js';
 import {quietFocus} from '../lib/quietFocus.js';
 import {configureShadeReveal} from '../lib/shadeReveal.js';
 import {addSoftShadow, removeSoftShadow} from '../lib/softShadow.js';
@@ -234,9 +235,11 @@ export class CalendarFeature {
 
     _scroll(child) {
         // vfade: a row cut by the panel's bottom edge fades out instead of ending mid-line.
-        return this._stable(new St.ScrollView({child, y_expand: true, x_expand: true,
-            style_class: 'chromeos-calendar-scroll vfade', overlay_scrollbars: true,
+        const scroll = this._stable(new St.ScrollView({child, y_expand: true, x_expand: true,
+            style_class: 'chromeos-calendar-scroll andromeda-card-scroll vfade', overlay_scrollbars: true,
             hscrollbar_policy: St.PolicyType.NEVER, vscrollbar_policy: St.PolicyType.AUTOMATIC}));
+        bindCardScrollbar(scroll);
+        return scroll;
     }
 
     _columns(styleClass) {
@@ -448,7 +451,7 @@ export class CalendarFeature {
             this._openAlertId = null;
         const expanded = !!this._openAlertId;
         this._glanceControls.sync(expanded ? {...current, action: null} : current);
-        this._glanceSecond.visible = !!secondary && !expanded;
+        this._glanceSecond.visible = !!secondary && (!expanded || !!secondary.alert);
         this._alertScroll.visible = expanded;
         if (alert)
             this._glanceCard.add_style_class_name('has-alert');

@@ -2268,6 +2268,9 @@
 
 .chromeos-calendar-glance-join, .andromeda-widget-glance-pill .andromeda-widget-glance-join { margin-right: 8px; }
 .chromeos-calendar-glance-join:rtl, .andromeda-widget-glance-pill .andromeda-widget-glance-join:rtl { margin: 0 0 0 8px; }
+.chromeos-calendar-glance .chromeos-glance-controls { spacing: 6px; }
+.chromeos-calendar-glance .chromeos-glance-controls.close-only { padding-right: 14px; }
+.chromeos-calendar-glance .chromeos-glance-controls.close-only:rtl { padding: 0 0 0 14px; }
 
 .chromeos-calendar-glance-lead { width: 28px; }
 .chromeos-calendar-glance-ring { width: 22px; height: 22px; color: -st-accent-color; }
@@ -4309,6 +4312,9 @@
 .andromeda-qs-edit-scroll { padding: 0; }
 .andromeda-qs-edit-scroll.vfade { -st-vfade-offset: 32px; }
 .chromeos-calendar-scroll.vfade { -st-vfade-offset: 32px; }
+.chromeos-calendar-glance .chromeos-calendar-scroll { min-height: 0; }
+.andromeda-runtime .chromeos-calendar-scroll.andromeda-card-scroll StScrollBar { margin: 0 2px 0 0; min-size: 12px; }
+.andromeda-runtime .chromeos-calendar-scroll.andromeda-card-scroll StScrollBar:rtl { margin: 0 0 0 2px; }
 /* At the panel's edge, in its 16px end padding (qsEdit EditScroll): the track
  * sits 4px from the panel's edge, clear of its 36px corners. */
 .andromeda-runtime .andromeda-qs-edit-scroll StScrollBar { padding: 4px 4px 4px 0; }
@@ -4984,6 +4990,9 @@
     padding: 4px 0;
     margin-right: 7px;
 }
+/* Keep the fade boundary inside the extra padding, clear of the wide thumb. */
+.andromeda-runtime .andromeda-card-scroll.vfade StScrollBar { padding-left: 4px; }
+.andromeda-runtime .andromeda-card-scroll.vfade StScrollBar:rtl { padding: 4px 4px 4px 0; }
 .andromeda-runtime .chromeos-notifications-list .andromeda-card-scroll StScrollBar:rtl { margin: 0 0 0 7px; }
 /* Panel content is inset 14px, leaving 2px clear of the full-width bar. */
 .andromeda-runtime .andromeda-panel-card-scroll StScrollBar { margin: 0 2px 0 0; }

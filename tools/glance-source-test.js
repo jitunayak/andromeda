@@ -594,7 +594,7 @@ tripSource.destroy();
 check(stopped, 'destroy releases the injected travel service');
 
 const warning = {id: 'KPHI.CF.W.0005', event: 'Coastal Flood Warning', level: 'warning',
-    what: 'Flooding.', todo: 'Stay home.', hint: 'roads may flood', seen: +now, begins: +now,
+    what: 'Flooding.', todo: 'Stay home.', hint: 'roads may flood', seen: +now, issued: +now, begins: +now,
     end: +at(120), url: 'https://forecast.weather.gov/MapClick.php?lat=39.10&lon=-74.50'};
 const alertSettings = new Signals({'glance-weather-alerts': true, 'glance-hide-details': true});
 const alertSession = Object.assign(new Signals(), {isLocked: false, isGreeter: false});
@@ -603,13 +603,13 @@ const alertWeather = Object.assign(new Signals(), {hasLocation: true, available:
         has_coords: () => true, get_coords: () => [39.1, -74.5], get_country: () => 'US',
     }),
 }});
-let alertStopped = false;
+let alertStopped = false, warnings = [warning];
 const alertSource = new GlanceSource(alertSettings, {
     now: () => now, wallClock, sessionMode: alertSession, weather: alertWeather, notifications, clockSettings,
     loadEvents: async () => () => () => {},
     alerts: {
         update(place, enabled) {
-            return enabled && place?.country === 'US' && place.lat === 39.1 ? [warning] : [];
+            return enabled && place?.country === 'US' && place.lat === 39.1 ? warnings : [];
         },
         destroy() { alertStopped = true; },
     },
@@ -621,6 +621,13 @@ check(alertSource.current.action.label === 'Details' && alertSource.current.acti
 clockSettings.settings['clock-format'] = '24h';
 clockSettings.emit('changed::clock-format');
 check(alertSource.current.alert.when === '14:00', '24-hour warning time');
+now = at(31);
+warnings = [warning, {...warning, id: 'watch', event: 'Flood Watch', level: 'notice', seen: +now, issued: +now}];
+alertSource.tick(now);
+check(alertSource.current.clockLine.mode === 'beside' && alertSource.current.clockLine.text === 'Coastal Flood Warning · until 14:00' &&
+    alertSource.current.secondaryTitle === 'Flood Watch', 'weather keeps the named warning beside it with a newer watch second');
+warnings = [warning];
+now = at(0);
 alertSession.isLocked = true;
 alertSession.emit('updated');
 check(!alertSource.current.action && alertSource.current.lockBelow.text === 'Coastal Flood Warning until 14:00',

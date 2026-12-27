@@ -48,7 +48,7 @@ The service object remembers, per id and in memory only: `seen` (when it first c
 | `alert` | a `warning`, the rest of the time until the end | beside | beside | after `weather` |
 | `alert-notice` | a `notice`, until the end | none | none | after `flight-today` |
 
-- Within a kind: the one that has begun first, then the earliest end. A later one can be the second line.
+- Within a kind: the most recently issued one first (Rev 2). Another one can be the second line.
 - Alerts are public: Hide event details changes nothing.
 - Dismiss key: `['alert', id, level]`, expiry the end; it stays hidden while the alert's end is at or before the dismissed one. So it comes back when it is extended or gets a higher level, and only then or when a new one is issued.
 - `nextGlanceEdge` covers every window edge. Between `seen` and `begins` the texts say "from", after it "until".
@@ -56,7 +56,7 @@ The service object remembers, per id and in memory only: `seen` (when it first c
 | Surface | Text |
 |---|---|
 | Top bar, replace | `${event} · until ${when}` or `${event} · from ${when}` |
-| Top bar, beside the weather | the icon and `until ${when}` or `from ${when}` |
+| Top bar, beside the weather | the same text, to the right of the temperature (Rev 2) |
 | Lock screen | `${event} until ${when}` / `from`; for danger in place of the weather, otherwise on the line below |
 | Calendar card, large widget | `${event}` / `Until ${when} · ${hint}` (without a hint, only the time) |
 | Small widget | the event without " Warning" / `Until ${when}` |
@@ -118,3 +118,14 @@ GNOME's forecast never says heavy, and the service's own "heavy rain" starts at 
 - The place in GNOME Weather is often a city or an airport. A coast or valley a few kilometers away can have a warning that isn't shown.
 - An alert that is reissued under a new number counts as new.
 - Heavy rain needs the amount, so right after sign-in the first minutes can say rain.
+- Which warning is the most recent is remembered from the first check after sign-in on. At that first check the service's `sent` time decides, and an update of an older warning has a newer `sent`.
+
+## Rev 2 (2026-12-27): two warnings at once (user, after a real High Wind Warning with a Flood Watch)
+1. **Top bar names the warning.** After its first 30 min a warning stood beside the weather as an icon and `from Mon 6 AM`, which says nothing, least of all with two up. It is now `41° ⚠ High Wind Warning · from Mon 6 AM`. A long name is cut before the time is.
+2. **Most recent first.** Order within a kind: `seen` (newest first), then `issued` (the service's `sent`, newest first, remembered with `seen` so that an update doesn't reorder them), then the earliest end. Danger still beats a warning, and a watch or advisory still never takes the top bar from a warning.
+3. **The second warning stays visible in Details.** While the card is open, the second row stays below the text when it is a warning, watch or advisory. Other second rows give way as before. The text scrolls sooner if there isn't room for both.
+4. **Close button in the calendar card.** Beside a button (Details, Join, Pass, Map) there are 6 px between the two, so its hover circle doesn't touch the button, and the button stays 8 px from the card's edge. Without a button its circle ends 14 px from the card's edge, in line with Full alert below; before, it touched the edge. It still shows on hover or focus only, and the button doesn't move. The widgets are unchanged.
+5. **Sharp scrollbar in the calendar.** The event list, Details, weather and clocks views use the card scrollbar of the clipboard and Tote (`andromeda-card-scroll`, `bindCardScrollbar`) instead of the default one, whose spread shadow smears its ends.
+   Two causes of the blur remained with those classes alone. St's fade leaves out only the scrollbar's preferred width, measured from the view's edge, so its boundary fell inside the bar and faded half of the thumb: with `vfade`, the bar gets 4 px of padding on its inner side (also in the clipboard). And the 52 px minimum thumb was longer than a short event list, so its end was cut flat: 12 px in the calendar, which fits even the shortest list with Large Text.
+
+Known limits of Rev 2: with Large Text, a long warning name is cut at 12em and leaves a slightly wider gap before the time, as in the first 30 min before.

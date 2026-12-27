@@ -30,6 +30,13 @@ check(tornado.level === 'danger' && tornado.start === start && tornado.what === 
     tornado.todo === '' && tornado.id === 'KPHI.TO.W.0002', 'effective time and description fallback');
 check(fog.level === 'notice' && fog.id === fog.event && fog.hint === 'drive slowly', 'advisory without VTEC');
 const parse = fields => parseWeatherAlerts({'@graph': [{...graph[0], ...fields}]}, start)[0];
+const sent = offset => new Date(at(offset)).toISOString();
+check(parse({sent: sent(-5)}).issued === at(-5) && parse({sent: 'bad', effective: sent(-10)}).issued === at(-10) &&
+    parse({effective: null}).issued === start, 'issue time falls back to effective and then now');
+for (const times of [[-10, -5], [-5, -10]]) {
+    const zones = graph.slice(0, 2).map((zone, i) => ({...zone, sent: sent(times[i])}));
+    check(parseWeatherAlerts({'@graph': zones}, start)[0].issued === at(-5), 'merge keeps the newest issue time');
+}
 for (const event of ['Tornado Warning', 'Flash Flood Warning', 'Extreme Wind Warning', 'Tsunami Warning'])
     check(parse({event}).level === 'danger', event);
 check(parse({event: 'Wind Warning', severity: 'Extreme', urgency: 'Immediate'}).level === 'danger' &&
@@ -70,8 +77,8 @@ const texts = state => glanceStateTexts(state, {hideDetails: true, hideLockDetai
     formatHour: date => date.toISOString().slice(11, 16)});
 check(pick(0).kind === 'alert-new' && pick(30).kind === 'alert' && pick(60).kind === 'alert-new' &&
     pick(90).kind === 'alert' && !pick(480), 'two half-hour windows and expiry');
-check(texts(pick(0)).clockStatus === '· from 13:00' && texts(pick(30)).clockTitle === '' &&
-    texts(pick(30)).clockStatus === 'from 13:00' && texts(pick(60)).lockStatus === 'until 20:00',
+check(texts(pick(0)).clockStatus === '· from 13:00' && texts(pick(30)).clockTitle === flood.event &&
+    texts(pick(30)).clockStatus === '· from 13:00' && texts(pick(60)).lockStatus === 'until 20:00',
     'public clock and lock texts');
 check(texts(pick(60)).widgetTitle === 'Coastal Flood' && texts(pick(60)).widgetStatus === 'Until 20:00' &&
     texts(pick(60)).calendarStatus === 'Until 20:00 · roads may flood' && glanceCanOpen(pick(60)), 'card texts');
@@ -81,8 +88,19 @@ check(ranked.primary.kind === 'alert-danger' && ranked.primary.urgent && ranked.
     ranked.lockSecond.kind === 'alert-new' && texts(ranked.primary).clockIcon === 'weather-tornado-symbolic',
     'danger replaces weather and keeps a second line');
 check(!glancePick(input(0, [all[0]])).clock && !glancePick(input(0, [all[0]])).lock, 'notice only on cards');
-const other = {...updated, id: 'other', begins: start, end: at(500)};
-check(glancePick(input(0, [updated, other])).primary.alert === other, 'begun warnings first');
+const wind = parse({event: 'High Wind Warning', parameters: {}, sent: sent(-5), ends: sent(420)});
+const pair = rememberAlerts([wind, flood], [], start);
+check(glancePick(input(0, pair)).primary.alert.event === flood.event, 'same first check favors the newer issue');
+const revised = parse({event: wind.event, parameters: {}, sent: sent(5), messageType: 'Update', ends: sent(420)});
+const refreshed = rememberAlerts([revised, flood], pair, at(10));
+check(refreshed[0].issued === wind.issued && glancePick(input(10, refreshed)).primary.alert.event === flood.event,
+    'a later update keeps the original order');
+const later = rememberAlerts([flood, {...wind, end: at(500)}], original, at(10));
+check(glancePick(input(10, later)).primary.alert.event === wind.event, 'newest seen wins over issue time');
+check(glancePick(input(0, [pair[1], {...pair[0], issued: flood.issued}])).primary.alert.event === wind.event,
+    'earliest end breaks a tie');
+const watch = {...all[0], event: 'Flood Watch', seen: at(15), issued: at(15)};
+check(glancePick(input(20, [watch, ...later])).clock.alert.event === wind.event, 'a newer watch leaves the warning on the clock');
 const key = glanceDismissKey(pick(0));
 const expires = glanceDismissExpiry(pick(0));
 const dismissed = (tested, expiry) => tested === key && expires >= expiry;

@@ -1804,6 +1804,10 @@ async function spec163Alerts(ext, check) {
     };
     const details = calendar._glanceControls.actionButton;
     const click = actor => actor.emit('clicked', Clutter.BUTTON_PRIMARY);
+    const pointer = global.stage.context.get_backend().get_default_seat()
+        .create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+    const savedPointer = global.get_pointer().slice(0, 2);
+    const move = (x, y) => pointer.notify_absolute_motion(GLib.get_monotonic_time(), Math.round(x), Math.round(y));
     try {
         alerts.changed = () => source._sync(new Date(time));
         Object.assign(source, {_now: () => new Date(time), _weather: client, _alerts: alerts, _rain: null});
@@ -1885,7 +1889,7 @@ async function spec163Alerts(ext, check) {
                 time += 31 * 60000;
                 source.tick(new Date(time));
                 await until('older warning beside the weather', () => weather().visible && badge.visible &&
-                    spec121BadgeText(badge) === `until ${source.current.alert.when}`);
+                    spec121BadgeText(badge) === `${name} · until ${source.current.alert.when}`);
                 menu.close(false);
                 await shot('spec163-bar-alert', clock);
                 menu.open({animate: false});
@@ -1903,10 +1907,85 @@ async function spec163Alerts(ext, check) {
             click(calendar._glanceOpen);
             check('spec163: focus returns to Details', details.has_key_focus() && !scroll.visible);
         }
+        const previousAlerts = alerts._alerts;
+        const seen = time - 31 * 60000;
+        const wind = {...previousAlerts[0], id: 'wind', event: 'High Wind Warning', level: 'warning', seen, issued: seen,
+            begins: seen + 17 * 3600000, end: seen + 24 * 3600000, hint: 'the power may go out',
+            what: 'Strong winds expected.', todo: 'Secure loose objects.'};
+        const watch = {...wind, id: 'watch', event: 'Flood Watch', hint: '', level: 'notice', begins: seen + 12 * 3600000};
+        alerts._alerts = [watch, wind];
+        alerts.changed();
+        const {close} = calendar._glanceControls;
+        const rtl = card.text_direction === Clutter.TextDirection.RTL;
+        const endInset = actor => rtl ? allocatedBounds(actor).x - allocatedBounds(card).x
+            : allocatedBounds(card).right - allocatedBounds(actor).right;
+        const second = calendar._glanceSecond;
+        await until('High Wind Warning beside weather after 31 minutes', () => weather().visible && badge.visible &&
+            spec121BadgeText(badge) === `High Wind Warning · from ${source.current.alert.when}` &&
+            calendar._glanceStatus.text.endsWith(wind.hint) && details.has_allocation() && card.has_allocation());
+        const header = allocatedBounds(calendar._glanceOpen);
+        move(header.x + header.width / 2, header.y + header.height / 2);
+        await until('hover shows Close', () => card.hover && close.opacity === 255 && close.has_allocation());
+        const gap = rtl ? allocatedBounds(close).x - allocatedBounds(details).right
+            : allocatedBounds(details).x - allocatedBounds(close).right;
+        check('spec163: 6 px between Close and Details', gap === 6 * scale, {gap});
+        const detailsInset = endInset(details);
+        check('spec163: Details ends 8 px from the card edge', detailsInset === 8 * scale, {detailsInset});
+        await shot('spec163-two-closed', panel);
+        click(details);
+        const secondFits = () => {
+            if (!second.mapped || !second.has_allocation() || !scroll.has_allocation() || !panel.has_allocation())
+                return false;
+            const row = allocatedBounds(second), bounds = allocatedBounds(panel);
+            return calendar._glanceSecondTitle.text === 'Flood Watch' && row.y >= allocatedBounds(scroll).bottom &&
+                row.x >= bounds.x && row.right <= bounds.right && row.bottom <= bounds.bottom &&
+                row.height >= second.get_preferred_height(row.width)[1];
+        };
+        await until('Flood Watch fits below Details', () => secondFits() && close.has_allocation());
+        const closeInset = endInset(close);
+        check('spec163: lone Close ends 14 px from the card edge', !details.visible && closeInset === 14 * scale, {closeInset});
+        await shot('spec163-two-open', panel);
+        Object.assign(wind, {what, todo});
+        alerts.changed();
+        const secondFitsWithScroll = () => secondFits() && scroll.vscrollbar_visible &&
+            scroll.vadjustment.upper > scroll.vadjustment.page_size;
+        await until('Flood Watch still fits with scrolling text', secondFitsWithScroll);
+        await shot('spec163-two-scroll', panel);
+        click(calendar._glanceOpen);
+        const day = new Date(calendar._calendar._selectedDate);
+        day.setHours(9, 0, 0, 0);
+        for (let i = 0; i < 8; i++)
+            events.push({id: `spec163-${i}`, summary: `Meeting ${i + 1}`,
+                date: new Date(+day + i * 3600000), end: new Date(+day + i * 3600000 + 1800000)});
+        eventSource.emit('changed');
+        const eventList = calendar._eventsScroll;
+        const bar = eventList.get_children().find(child => child instanceof St.ScrollBar &&
+            child.get_children().some(actor => actor.has_style_class_name('vhandle')));
+        const thumb = bar.get_children().find(child => child.has_style_class_name('vhandle'));
+        await until('the event list scrolls', () => eventList.mapped && eventList.vscrollbar_visible &&
+            bar.has_allocation() && thumb.has_allocation());
+        const bounds = allocatedBounds(bar), handle = allocatedBounds(thumb);
+        const padding = rtl ? bounds.right - handle.right : handle.x - bounds.x;
+        check('spec163: the event thumb fits the bar and clears its inner edge',
+            handle.height > 0 && handle.height <= bounds.height && padding >= 3 * scale &&
+                handle.width === (bar.has_style_pseudo_class('wide') ? 10 : 8) * scale, {bounds, handle, padding});
+        await shot('spec163-events-scroll', panel);
         if (GLib.getenv('GSETTINGS_BACKEND') === 'keyfile') {
             iface.set_double('text-scaling-factor', 1.5);
             await until('Large Text', () => Math.abs(theme.get_resolution() - dpi * 1.5) < 0.1);
+            click(details);
+            await until('Flood Watch fits with scrolling text at Large Text', secondFitsWithScroll);
+            await shot('spec163-two-large', panel);
+            click(calendar._glanceOpen);
+            await until('a short event list', () => eventList.mapped && thumb.has_allocation());
+            check('spec163: the thumb fits a short event list', allocatedBounds(thumb).height <= allocatedBounds(bar).height,
+                {thumb: allocatedBounds(thumb), bar: allocatedBounds(bar)});
+            await shot('spec163-events-short', panel);
         }
+        events.length = 0;
+        eventSource.emit('changed');
+        alerts._alerts = previousAlerts;
+        alerts.changed();
         click(details);
         await until('long alert scrolls', () => scroll.vadjustment.upper > scroll.vadjustment.page_size &&
             calendar._alertTodo.has_allocation() && calendar._fullAlert.has_allocation());
@@ -1925,7 +2004,6 @@ async function spec163Alerts(ext, check) {
         await paintFrame();
         const footer = calendar._fullAlert.get_parent();
         const service = footer.get_first_child();
-        const rtl = footer.text_direction === Clutter.TextDirection.RTL;
         await until('the source and the full button share the last row', () => spec121TextFits(calendar._fullAlert.child, scroll) &&
             spec121TextFits(service, scroll, true) && service.text === 'National Weather Service' &&
             (rtl ? calendar._fullAlert.allocation.x2 <= service.allocation.x1
@@ -1992,6 +2070,7 @@ async function spec163Alerts(ext, check) {
             source.current.widgetDetail.startsWith('Heavy from about '));
         await spec163Sky(ext, check);
     } finally {
+        move(...savedPointer);
         if (shield.locked)
             shield.deactivate(false);
         menu.close(false);

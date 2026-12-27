@@ -809,6 +809,8 @@ async function clipboard(ext, check) {
         for (const rtl of [false, true]) {
             const name = rtl ? 'RTL' : 'LTR';
             popup.actor.set_text_direction(rtl ? Clutter.TextDirection.RTL : Clutter.TextDirection.LTR);
+            // St keeps the old direction's :rtl styles until the next restyle.
+            bar.style_changed();
             opener();
             await paintFrame();
             await until(`${name} scrollbar at rest`, () => !bar.has_style_pseudo_class('wide'));
@@ -819,12 +821,12 @@ async function clipboard(ext, check) {
                     await until(`${name} scrollbar widens on hover`, () => bar.has_style_pseudo_class('wide'));
                     await paintFrame();
                 }
-                const bounds = allocatedBounds(bar);
+                const thumb = allocatedBounds(handle);
                 const rows = content.rows.map(view => allocatedBounds(view.actor));
-                const clear = rows.every(row => rtl ? row.x >= bounds.right + 2 * scale - 1
-                    : row.right <= bounds.x - 2 * scale + 1);
+                const clear = rows.every(row => rtl ? row.x >= thumb.right + 2 * scale - 1
+                    : row.right <= thumb.x - 2 * scale + 1);
                 check(`clipboard: ${name} ${wide ? 'wide' : 'resting'} scrollbar stays beside the rows`,
-                    clear, {bar: bounds, row: rows[0], scale});
+                    clear, {thumb, row: rows[0], scale});
             }
             if (mode === 'shots') {
                 opener();
