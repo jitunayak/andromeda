@@ -708,3 +708,10 @@ the label at the bottom of the quick settings (reserve that one for dev)".
   `--version-name` with characters other than letters, digits, spaces and `. + -`. Known limits, rare: switching from
   Release to Dev drops What's New notes for nightlies (Explore compares names, and "Public Beta N" sorts after every
   `nightly-` name; only the owner switches); a channel change made as an update starts is saved but not checked (Rev 11).
+
+## *Rev 13 (2026-12-27)* No false check error during an install (user report)
+
+The admin install step runs `dconf update`. GSettings then emits `changed` for every key, once per system database, although
+no value changed. About took these as channel changes and ran `check` during the update; the worker refused it ("An update is
+already running") and About showed the `Could not check for updates.` toast. About now checks only when the selected channel,
+or the branch while on Dev, differs from the last one it saw.

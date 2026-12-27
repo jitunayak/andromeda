@@ -19,27 +19,29 @@ equal(LOCK_DELAY_CHOICES, [[5, 'After 5 seconds'], [15, 'After 15 seconds'], [30
     [60, 'After 1 minute'], [0, 'Same as above']], 'Lock screen choices');
 equal(PLUGGED_IN_CHOICES, [[30, 'After 30 minutes'], [60, 'After 1 hour'], [120, 'After 2 hours'],
     [240, 'After 4 hours'], [0, 'Never']], 'Plugged-in choices');
-equal(BATTERY_CHOICES, [[0, 'No screen saver'], [5, 'After 5 minutes'], [15, 'After 15 minutes']], 'Battery choices');
+equal(BATTERY_CHOICES, [[0, 'No screen saver'], [10, 'After 10 seconds'], [30, 'After 30 seconds'],
+    [60, 'After 1 minute'], [300, 'After 5 minutes'], [900, 'After 15 minutes']], 'Battery choices');
 equal(choiceIndex(PLUGGED_IN_CHOICES, 0), 4, 'Zero can select a choice');
 equal(choiceIndex(PLUGGED_IN_CHOICES, 90), -1, 'A stored value outside the menu has no choice');
 equal(choiceIndex(DELAY_CHOICES, '15'), -1, 'Choice values are integers');
 equal(customTimeLabel(90), 'After 90 minutes', 'An existing custom time can be displayed');
 equal(customTimeLabel(1, true), 'After 1 second', 'Custom lock screen times are seconds');
+equal([customTimeLabel(45, true), customTimeLabel(600, true)], ['After 45 seconds', 'After 10 minutes'], 'Custom battery times');
 
 equal(screenOffSummary(15, 60, 0),
     'Plugged in, the screen saver starts after 15 minutes and the screen turns off 1 hour later. On battery, it doesn’t start, which saves power.',
     'Default summary');
-equal(screenOffSummary(60, 0, 5),
+equal(screenOffSummary(60, 0, 300),
     'Plugged in, the screen saver starts after 1 hour and keeps running until you come back. On battery, the screen saver starts after 1 hour or when GNOME would blank the screen, whichever comes first. The screen turns off 5 minutes later unless the computer suspends sooner.',
     'Never on AC with a battery time');
-equal(screenOffSummary(45, 120, 15),
-    'Plugged in, the screen saver starts after 45 minutes and the screen turns off 2 hours later. On battery, the screen saver starts after 45 minutes or when GNOME would blank the screen, whichever comes first. The screen turns off 15 minutes later unless the computer suspends sooner.',
+equal(screenOffSummary(45, 120, 10),
+    'Plugged in, the screen saver starts after 45 minutes and the screen turns off 2 hours later. On battery, the screen saver starts after 45 minutes or when GNOME would blank the screen, whichever comes first. The screen turns off 10 seconds later unless the computer suspends sooner.',
     'Summary follows both running times');
-equal(screenOffSummary(17, 1, 1),
+equal(screenOffSummary(17, 1, 60),
     'Plugged in, the screen saver starts after 17 minutes and the screen turns off 1 minute later. On battery, the screen saver starts after 17 minutes or when GNOME would blank the screen, whichever comes first. The screen turns off 1 minute later unless the computer suspends sooner.',
     'Summary describes values outside the choices');
 equal(batterySubtitle(0), 'The screen turns off as usual', 'Battery subtitle with saver bypassed');
-equal(batterySubtitle(5), 'How long the screen saver runs first', 'Battery subtitle when the saver runs');
+equal(batterySubtitle(10), 'How long the screen saver runs first', 'Battery subtitle when the saver runs');
 
 equal(SCENE_GROUPS, [
     ['Nature', [['dunes', 'Dunes'], ['tea', 'Tea Hills'], ['mountains', 'Mountains'],

@@ -738,6 +738,33 @@ export async function screenSaverProbe(ext, verify, helpers) {
             shield._dialog._authPrompt?._entry.get_text() === '');
         await unlock();
 
+        // Rev 8: the saver comes back on the lock screen after the screen was off.
+        await configure({lockDelay: 400, pluggedInTime: 700});
+        shield.lock(false);
+        await until('the time limit turns the screen off', () => shield.active && !feature._cover);
+        shield._wakeUpScreen();
+        await wait(900);
+        check('a notification lights the lock screen without starting the saver', shield.active && phase('waiting') &&
+            !shield._shortLightbox.visible);
+        click();
+        await until('the saver returns after the screen was off', () => phase('running'));
+        check('the returned saver runs on an inactive, locked shield', shield.locked && !await getActive());
+        await until('the screen turns off again', () => shield.active && !feature._cover);
+        click();
+        await until('input lights the lock screen', () => !shield.active && !shield._shortLightbox.visible);
+        sleep(true);
+        await until('sleep turns the screen off', () => shield.active && !feature._cover);
+        await wait(600);
+        check('nothing starts while going to sleep', shield.active && phase('waiting'));
+        sleep(false);
+        await until('the saver returns after a resume', () => phase('running'));
+        key(Clutter.KEY_a);
+        await idle();
+        await held(0);
+        check('the returned saver opens an empty prompt', shield._dialog._activePage === shield._dialog._promptBox &&
+            shield._dialog._authPrompt?._entry.get_text() === '');
+        await unlock();
+
         for (const mode of ['throw', 'hang']) {
             hostMode = mode;
             await configure({pluggedInTime: 2500});

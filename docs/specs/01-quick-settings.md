@@ -899,3 +899,11 @@ Known limit: pressing mute within the 100 ms after a volume key restarts the OSD
 
 Tests: `tools/media-widgets-test.js` (level helper, mixer widget) and `tools/quick-settings-test.js` (OSD release, Sound page drag). Probe: `osds`
 and `sliderIconMotion`.
+
+## Rev — The battery fill is rounded on all corners (user, 2026-12-27)
+
+The fill uses the body's 4-unit radius on all four corners. Below 8 units wide, the radius is half the fill's width.
+`paintBattery` clips the fill to the body and deliberately rounds the right edge where AOSP cuts it straight.
+This applies in the top bar, charging chip, Quick Settings and Phone Hub.
+
+Check: the `status-battery` probe step's shots.

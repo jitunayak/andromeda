@@ -235,6 +235,9 @@ exit 1
             !row('update-status').subtitle.includes('checked'),
         'A failed branch check leaves the existing error status and Check Now');
         GLib.unlink(`${root}/fail-check`);
+        for (const handler of [...settingHandlers.values()])
+            handler();
+        assert(!updates.checking, 'A dconf update that leaves the channel and branch unchanged starts no check');
 
         GLib.unlink(argv);
         updates.suspend();

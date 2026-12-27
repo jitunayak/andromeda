@@ -37,7 +37,7 @@ playing. It's on by default, with Prism & Ember. To change it, open Andromeda Se
 | On the desktop | After 15 minutes without use | 1, 5, 10, 15 or 30 minutes, 1, 2, 4 or 8 hours, or Forever |
 | After you lock the computer yourself | After 5 seconds | Up to 1 minute, or the same as on the desktop |
 | Turns the screen off, plugged in | 1 hour after it starts | 30 minutes to 4 hours, or never |
-| On battery | Runs for 5 minutes before the screen turns off | 5 or 15 minutes, or No screen saver |
+| On battery | Runs for 10 seconds before the screen turns off | 10 or 30 seconds, 1, 5 or 15 minutes, or No screen saver |
 
 It waits while a video plays or an app keeps the screen on. If **Screen Blank** is set to **Never** in GNOME
 Settings, it doesn't start by itself until you choose **Start anyway**.

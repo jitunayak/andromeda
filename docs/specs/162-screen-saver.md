@@ -269,6 +269,22 @@ The user picked layout C from the mockup ("For At a glance on the screensaver, I
   The subtitle of "Hide event details" (spec 121) names the screen saver too.
 - **Wake:** `freeze()` lets go of the source with the other watchers, so nothing changes or restyles the overlay during the way back to the password (Rev 5).
 
+## *Rev 8* It comes back after the screen was off, 10 seconds on battery (user, 2026-12-27)
+
+User: "when you come out of sleep or when you wake up the screensaver, it doesn't go back. Also as a default, if the laptop isn't plugged in, the screensaver should play for 10 seconds before the screen turns off. This should be configurable".
+Where this section and the ones above disagree, this one wins.
+
+- **Coming back:** section A's rule "once the display has been off, stock rules apply until unlock" is gone. Stock keeps the shield active from the first blank until the unlock, so the saver never became pending again.
+  While the shield is locked and active and the saver could start, LockBlank holds one user-active watch. Input, or the end of a sleep, turns the lightboxes off and calls `_setActive(false)`;
+  the saver then starts after `screen-saver-lock-screen-delay`, as after a manual lock.
+- **Notifications** light the lock screen without input. The shield stays active then, so the screen turns off again after GNOME's 15 s and the saver doesn't start.
+- When the saver couldn't start (off, "No screen saver" on battery, Screen Blank set to Never), stock behavior is unchanged.
+- **On battery:** `screen-saver-battery-seconds`, default 10: No screen saver, 10 or 30 seconds, 1, 5 or 15 minutes. It replaces `screen-saver-battery-time` (minutes);
+  a time the user chose there is carried over once, and the old key is reset.
+- **The running time** (battery and plugged in) counts from the moment the saver is fully showing, not from the start of the fade-in, and can't end it earlier. So the 5 s lock still comes before a 10 s limit.
+- "Same as above" for the lock screen follows Screen Blank on battery, like the desktop timer.
+- Known limit: unplugging while the saver has already run longer than the time on battery turns the screen off at once, as before.
+
 ## Known limits
 - A display change while the password page settles (at most 300 ms) ends the exit early, so typing reaches the password box up to 200 ms sooner than usual.
 - With "Lock after 5 seconds" on, the saver uses its own 5 s timer instead of GNOME's lock-delay.

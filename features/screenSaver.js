@@ -28,7 +28,9 @@ import {temperatureText, weatherClient, weatherInfo} from '../lib/weather.js';
 
 const KEY = 'screen-saver-';
 const ENABLED = KEY + 'enabled';
-const TIMING_KEYS = ['delay', 'lock-screen-delay', 'lock', 'plugged-in-time', 'battery-time'];
+const TIMING_KEYS = ['delay', 'lock-screen-delay', 'lock', 'plugged-in-time', 'battery-seconds'];
+const BATTERY_MINUTES = KEY + 'battery-time';
+const BATTERY_SECONDS = KEY + 'battery-seconds';
 const MINUTE = 60000;
 // The same grace period as Windows.
 const LOCK_GRACE = 5000;
@@ -106,6 +108,7 @@ export class ScreenSaverFeature {
         this._releaseBlank = release;
         blank.setSaver({
             blocksBlank: () => this._policy.showing || this._policy.phase === 'exiting',
+            waitsWhenLit: () => this._policy.waitsWhenLit && !this._modalFailed,
             lockDelay: () => this._policy.pending && !this._modalFailed ? this._policy.lockDelay : null,
             start: () => {
                 this._start('lock-idle');
@@ -157,6 +160,7 @@ export class ScreenSaverFeature {
                 this._warmUpPrompt();
         }, this);
         Main.layoutManager.connectObject('monitors-changed', () => this._event('monitors'), this);
+        this._carryBatteryTime();
         this._syncSettings();
         this._syncShield();
         this._syncMode();
@@ -169,6 +173,16 @@ export class ScreenSaverFeature {
             this._timer('download', DOWNLOAD_DELAY, () => this._download.start());
         // An old request must not start the saver when it is turned on.
         this._settings.reset(PREVIEW);
+    }
+
+    // Until version 74 the time on battery was in minutes. Keep one the user chose.
+    _carryBatteryTime() {
+        const minutes = this._settings.get_user_value(BATTERY_MINUTES);
+        if (!minutes)
+            return;
+        if (!this._settings.get_user_value(BATTERY_SECONDS))
+            this._settings.set_int(BATTERY_SECONDS, minutes.get_int32() * 60);
+        this._settings.reset(BATTERY_MINUTES);
     }
 
     // The preview in Settings runs in another process, which has no forecast.
@@ -205,7 +219,7 @@ export class ScreenSaverFeature {
             lockAllowed: this._shield._settings.get_boolean('lock-enabled') &&
                 !this._shield._lockSettings.get_boolean('disable-lock-screen'),
             pluggedInTime: this._test.pluggedInTime ?? read('plugged-in-time') * MINUTE,
-            batteryTime: this._test.batteryTime ?? read('battery-time') * MINUTE,
+            batteryTime: this._test.batteryTime ?? read('battery-seconds') * 1000,
         }});
     }
 
@@ -214,7 +228,7 @@ export class ScreenSaverFeature {
         // The runtime rebuilds its UPower proxy during a rebase. Keep the bridge
         // opaque until the new proxy has the current power source.
         if (saverBridge && typeof onBattery === 'boolean' && this._policy.allowed &&
-            this._policy.locked && !this._policy.active && !this._policy.blanked) {
+            this._policy.locked && !this._policy.active) {
             this._policy.dispatch({type: 'power', onBattery});
             this._resumeBridge();
         } else {

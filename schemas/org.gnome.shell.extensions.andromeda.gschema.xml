@@ -713,7 +713,12 @@
     <key name="screen-saver-battery-time" type="i">
       <range min="0" max="15"/>
       <default>5</default>
-      <summary>Minutes the screen saver runs before the screen turns off on battery, 0 for no screen saver</summary>
+      <summary>Replaced by screen-saver-battery-seconds, only read to carry over a chosen time</summary>
+    </key>
+    <key name="screen-saver-battery-seconds" type="i">
+      <range min="0" max="900"/>
+      <default>10</default>
+      <summary>Seconds the screen saver runs before the screen turns off on battery, 0 for no screen saver</summary>
     </key>
     <key name="screen-saver-scene" type="s">
       <choices>

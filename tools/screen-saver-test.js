@@ -76,12 +76,31 @@ function fixture(settings = {}) {
     locked();
     send('suspend-idle');
     equal(p.suspend, false, 'No suspend hold on the lock screen on battery');
+    set({idleDelay: 300, lockDelay: 0});
+    equal(p.lockDelay, 300, 'Same as above follows Screen Blank on battery');
+}
+
+{
+    const {p, send, start, modal, advance} = fixture({batteryTime: 10000, lockGrace: 5000});
+    send('power', {onBattery: true});
+    start();
+    modal();
+    equal(p.deadline, 0, 'No time limit during the fade-in');
+    advance(5400);
+    send('cover-opaque');
+    equal(p.remaining, 10000, 'The time on battery counts from the settled saver');
+    advance(5000);
+    equal(send('lock-due'), ['lock'], 'It still locks before a 10-second limit');
+    send('lock-result', {locked: true});
+    advance(5000);
+    equal(send('limit'), ['blank-locked'], 'Then the screen turns off');
 }
 
 {
     const {p, send, set, start, modal, advance} = fixture({batteryTime: 600, batterySuspendTimeout: 500});
     start();
     modal(true, 300);
+    send('cover-opaque');
     advance(50);
     send('power', {onBattery: true});
     equal(p.deadline, 700, 'Nothing ignores the suspend timeout');
@@ -187,10 +206,13 @@ for (const delay of [0, 300]) {
     equal(send('user-active'), ['exit'], 'locked activity exits');
     equal(send('exit-finished'), ['prompt'], 'locked exit shows the prompt');
     locked(true);
+    equal([p.pending, p.waitsWhenLit], [false, true], 'the saver waits for the screen to come back on');
+    equal(start('lock-idle'), [], 'no start while the screen is off');
+    send('sleep', {preparing: true});
+    equal(p.waitsWhenLit, false, 'activity while going to sleep brings nothing back');
+    send('sleep', {preparing: false});
     locked(false);
-    equal(p.pending, false, 'stock rules apply for the rest of this lock session');
-    send('shield', {locked: false, active: false});
-    equal(p.pending, true, 'unlock restores eligibility');
+    equal([p.pending, start('lock-idle')], [true, ['modal']], 'the saver returns after the screen was off');
 }
 
 {

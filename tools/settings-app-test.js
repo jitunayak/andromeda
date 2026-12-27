@@ -184,7 +184,7 @@ async function testWindow(schemaDir) {
         pluggedIn.selected = 4;
         assert(settings.get_int('screen-saver-delay') === 60 && settings.get_int('screen-saver-plugged-in-time') === 0 &&
             !!find(saver, widget => widget instanceof Gtk.Label &&
-                widget.label === 'Plugged in, the screen saver starts after 1 hour and keeps running until you come back. On battery, the screen saver starts after 1 hour or when GNOME would blank the screen, whichever comes first. The screen turns off 5 minutes later unless the computer suspends sooner.'),
+                widget.label === 'Plugged in, the screen saver starts after 1 hour and keeps running until you come back. On battery, the screen saver starts after 1 hour or when GNOME would blank the screen, whichever comes first. The screen turns off 10 seconds later unless the computer suspends sooner.'),
         'The dropdowns write integers and update the power caption');
         assert(!saverRow('photo-folder').visible, 'Prism has no folder row');
         settings.set_string('screen-saver-photo-folder', 'file:///nonexistent/andromeda-saver-test');

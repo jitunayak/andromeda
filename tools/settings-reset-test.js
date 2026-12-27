@@ -7,7 +7,7 @@ import {RESET_KEYS, resetAndromedaSettings} from '../lib/settingsReset.js';
 
 const ROOT = GLib.path_get_dirname(GLib.path_get_dirname(GLib.filename_from_uri(import.meta.url)[0]));
 const SCHEMA_ID = 'org.gnome.shell.extensions.andromeda';
-const SAVER_CHOICES = ['enabled', 'delay', 'lock-screen-delay', 'lock', 'plugged-in-time', 'battery-time', 'scene',
+const SAVER_CHOICES = ['enabled', 'delay', 'lock-screen-delay', 'lock', 'plugged-in-time', 'battery-seconds', 'scene',
     'photo-folder', 'clock', 'weather', 'glance', 'song'].map(key => `screen-saver-${key}`);
 
 // Every schema key Reset all settings leaves alone. A new key fails this test until it is put here or behind a row.
@@ -133,9 +133,9 @@ try {
     for (const key of SAVER_CHOICES)
         assert(settings.get_user_value(key) === null, `${key} is back to its default`);
     assert(settings.get_boolean('screen-saver-enabled') && settings.get_string('screen-saver-scene') === 'prism' &&
-        settings.get_int('screen-saver-delay') === 15 && settings.get_int('screen-saver-battery-time') === 5 &&
+        settings.get_int('screen-saver-delay') === 15 && settings.get_int('screen-saver-battery-seconds') === 10 &&
         settings.get_boolean('screen-saver-glance'),
-        'Reset restores Prism & Ember with At a Glance, a 15-minute wait and 5 minutes on battery');
+        'Reset restores Prism & Ember with At a Glance, a 15-minute wait and 10 seconds on battery');
     assert(settings.get_boolean('screen-saver-preview-requested') && settings.get_boolean('screen-saver-download-requested') &&
         settings.get_string('screen-saver-download') === 'downloading 45', 'Screen Saver request and download state stay');
     assert(settings.get_string('screen-saver-weather-now') === 'weather-clear-symbolic|72°', 'Screen Saver weather state stays');

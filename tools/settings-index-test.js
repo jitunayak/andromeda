@@ -1149,7 +1149,7 @@ try {
         cornerEntry.kind === 'action' && cornerEntry.key === null, 'drawer search indexes the Hot corners tab itself');
     assert(new Set(SETTINGS_INDEX.map(entry => entry.id)).size === SETTINGS_INDEX.length, 'index IDs are unique');
     const saverEntries = SETTINGS_INDEX.filter(entry => entry.page === 'screen-saver');
-    const saverChoices = ['enabled', 'delay', 'lock-screen-delay', 'lock', 'plugged-in-time', 'battery-time',
+    const saverChoices = ['enabled', 'delay', 'lock-screen-delay', 'lock', 'plugged-in-time', 'battery-seconds',
         'scene', 'photo-folder', 'clock', 'weather', 'glance', 'song'].map(name => `screen-saver-${name}`);
     assert(saverEntries.filter(entry => entry.key).map(entry => entry.key).join() === saverChoices.join() &&
         saverEntries.every(entry => entry.pageTitle === 'Screen Saver' && (!entry.key || schema.has_key(entry.key))),

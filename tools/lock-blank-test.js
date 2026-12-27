@@ -26,8 +26,16 @@ class IdleMonitor {
         return id;
     }
 
+    active = new Map();
+
+    add_user_active_watch(callback) {
+        const id = ++this._nextId;
+        this.active.set(id, callback);
+        return id;
+    }
+
     remove_watch(id) {
-        assert(this.watches.delete(id), 'only remove a live idle watch');
+        assert(this.active.delete(id) || this.watches.delete(id), 'only remove a live idle watch');
     }
 
     get_idletime() {
@@ -38,6 +46,10 @@ class IdleMonitor {
         this._lastInput = this._now;
         for (const watch of this.watches.values())
             watch.since = this._now;
+        const callbacks = [...this.active.values()];
+        this.active.clear();
+        for (const callback of callbacks)
+            callback();
     }
 
     advance(ms) {
@@ -94,6 +106,7 @@ function fixture() {
         get lockScreenShown() { return this._lockScreenState === State.SHOWN; },
         _hidePointerUntilMotion() { calls.push('hide pointer'); },
         emit(name) { calls.push(name); },
+        _setActive(active) { this._isActive = active; },
         finishFade() {
             this._isActive = true;
             this._shortLightbox.notify('active', true);
@@ -375,6 +388,36 @@ for (const [path, greeter, longVisible, fadeToBlack] of [
     shield._grab = null;
     monitor.advance(1000);
     assert(!started && !watch() && !shield._shortLightbox.visible, 'the saver does not start during the unlock slide');
+}
+
+for (const wake of ['input', 'resume']) {
+    const {blank, login, monitor, shield, short, show, watch, release} = fixture();
+    let waits = true;
+    blank.setSaver({blocksBlank: () => false, waitsWhenLit: () => waits, lockDelay: () => shield.active ? null : 5000,
+        sleep: () => {}, statusChanged: () => false, start: () => true});
+    show();
+    blank.fade(0);
+    blank.refresh();
+    blank.refresh();
+    assert(shield.active && monitor.active.size === 1, 'one watch for activity while the screen is off');
+    waits = false;
+    blank.refresh();
+    assert(!monitor.active.size, 'no watch when the saver would not start');
+    monitor.input();
+    login.emit('prepare-for-sleep', false);
+    assert(shield.active && short.visible, 'stock rules apply without a saver');
+    waits = true;
+    blank.refresh();
+    if (wake === 'input')
+        monitor.input();
+    else
+        login.emit('prepare-for-sleep', false);
+    assert(!shield.active && !short.visible && !monitor.active.size && watch()?.ms === 5000,
+        `${wake} starts the saver's wait again`);
+    blank.fade(0);
+    blank.refresh();
+    release();
+    assert(!monitor.active.size, 'disable removes the activity watch');
 }
 
 for (const finish of [true, false]) {
