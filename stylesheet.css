@@ -2134,20 +2134,31 @@
     padding: 0 12px 0 8px;
 }
 
+.chromeos-calendar-row.chromeos-calendar-glance-second-open {
+    border-radius: 0 0 16px 16px;
+    padding: 0;
+}
+
 .chromeos-calendar-glance.has-alert .chromeos-calendar-glance-open {
     padding-top: 8px;
     padding-bottom: 8px;
 }
 
 .chromeos-calendar-row.chromeos-calendar-glance-open:hover,
+.chromeos-calendar-row.chromeos-calendar-glance-second-open:hover,
 .chromeos-calendar-row.chromeos-calendar-glance-open:focus,
-.chromeos-calendar-row.chromeos-calendar-glance-open:focus:hover {
+.chromeos-calendar-row.chromeos-calendar-glance-second-open:focus,
+.chromeos-calendar-row.chromeos-calendar-glance-open:focus:hover,
+.chromeos-calendar-row.chromeos-calendar-glance-second-open:focus:hover {
     background-color: rgba(232, 222, 248, 0.08);
 }
 
 .chromeos-calendar-row.chromeos-calendar-glance-open:active,
+.chromeos-calendar-row.chromeos-calendar-glance-second-open:active,
 .chromeos-calendar-row.chromeos-calendar-glance-open:active:hover,
-.chromeos-calendar-row.chromeos-calendar-glance-open:active:focus {
+.chromeos-calendar-row.chromeos-calendar-glance-second-open:active:hover,
+.chromeos-calendar-row.chromeos-calendar-glance-open:active:focus,
+.chromeos-calendar-row.chromeos-calendar-glance-second-open:active:focus {
     background-color: rgba(232, 222, 248, 0.12);
 }
 
@@ -2157,14 +2168,20 @@
 }
 
 .chromeos-calendar-light .chromeos-calendar-row.chromeos-calendar-glance-open:hover,
+.chromeos-calendar-light .chromeos-calendar-row.chromeos-calendar-glance-second-open:hover,
 .chromeos-calendar-light .chromeos-calendar-row.chromeos-calendar-glance-open:focus,
-.chromeos-calendar-light .chromeos-calendar-row.chromeos-calendar-glance-open:focus:hover {
+.chromeos-calendar-light .chromeos-calendar-row.chromeos-calendar-glance-second-open:focus,
+.chromeos-calendar-light .chromeos-calendar-row.chromeos-calendar-glance-open:focus:hover,
+.chromeos-calendar-light .chromeos-calendar-row.chromeos-calendar-glance-second-open:focus:hover {
     background-color: rgba(29, 25, 43, 0.08);
 }
 
 .chromeos-calendar-light .chromeos-calendar-row.chromeos-calendar-glance-open:active,
+.chromeos-calendar-light .chromeos-calendar-row.chromeos-calendar-glance-second-open:active,
 .chromeos-calendar-light .chromeos-calendar-row.chromeos-calendar-glance-open:active:hover,
-.chromeos-calendar-light .chromeos-calendar-row.chromeos-calendar-glance-open:active:focus {
+.chromeos-calendar-light .chromeos-calendar-row.chromeos-calendar-glance-second-open:active:hover,
+.chromeos-calendar-light .chromeos-calendar-row.chromeos-calendar-glance-open:active:focus,
+.chromeos-calendar-light .chromeos-calendar-row.chromeos-calendar-glance-second-open:active:focus {
     background-color: rgba(29, 25, 43, 0.12);
 }
 
@@ -2180,6 +2197,7 @@
     color: #31111d;
 }
 .chromeos-calendar-glance.chromeos-glance-urgent .chromeos-calendar-row.chromeos-calendar-glance-open,
+.chromeos-calendar-glance.chromeos-glance-urgent .chromeos-calendar-row.chromeos-calendar-glance-second-open,
 .chromeos-calendar-glance.chromeos-glance-urgent .chromeos-calendar-event-title,
 .chromeos-calendar-glance.chromeos-glance-urgent .chromeos-calendar-event-time,
 .chromeos-calendar-glance.chromeos-glance-urgent StIcon,

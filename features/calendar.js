@@ -115,7 +115,7 @@ export class CalendarFeature {
         });
         this._watch(this._calendar, 'child-added', queueStyles);
         for (const actor of [this._glanceCard, this._glanceAccent, this._glanceRing, this._glanceFlight,
-            this._glanceControls.actionButton, this._glanceControls.close, this._glanceSecond])
+            this._glanceControls.actionButton, this._glanceControls.close, this._glanceSecondOpen])
             this._watch(actor, 'notify::visible', queueStyles);
 
         const messageList = menu._messageList;
@@ -323,12 +323,16 @@ export class CalendarFeature {
         text.add_child(this._glanceStatus);
         row.add_child(text);
         this._glanceOpen = this._button('chromeos-calendar-glance-open', row, () => {
+            if (this._openAlertId) {
+                this._showAlert(null);
+                return;
+            }
             const {state} = this._glance.source.current;
             if (!glanceCanOpen(state))
                 return;
             const {kind} = state;
             if (state.alert) {
-                this._showAlert(this._openAlertId ? null : state.alert.id);
+                this._showAlert(state.alert.id);
             } else if (kind === 'weather') {
                 this._openDetails('weather', this._glanceOpen);
             } else if (kind === 'focus') {
@@ -359,7 +363,7 @@ export class CalendarFeature {
             }
         }, () => {
             const focused = this._glanceControls.close.has_key_focus();
-            const bar = dismissGlance(this._glance.source, this._glanceCard, this._right);
+            const bar = dismissGlance(this._glance.source, this._glanceCard, this._right, this._shownGlance());
             if (bar) {
                 this._glanceSnackbar = bar;
                 bar.connect('destroy', () => { this._glanceSnackbar = null; });
@@ -372,7 +376,6 @@ export class CalendarFeature {
         this._buildAlert();
         this._glanceSecond = this._stable(new St.Widget({style_class: 'chromeos-calendar-glance-second',
             layout_manager: new GlanceSecondLayout()}));
-        this._glanceSecond.hide();
         this._glanceSecondIcon = this._icon('chromeos-calendar-glance-second-icon');
         this._glanceSecondTitle = this._label('chromeos-calendar-event-title');
         this._glanceSecondDetail = this._label('chromeos-calendar-event-time');
@@ -381,7 +384,15 @@ export class CalendarFeature {
         this._glanceSecondDetail.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
         for (const actor of [this._glanceSecondIcon, this._glanceSecondTitle, this._glanceSecondDetail])
             this._glanceSecond.add_child(actor);
-        this._glanceCard.add_child(this._glanceSecond);
+        this._glanceSecondOpen = this._stable(this._button('chromeos-calendar-glance-second-open', this._glanceSecond,
+            () => {
+                // The row can keep the key focus after its alert ends.
+                const alert = this._shownGlance().secondary?.alert;
+                if (alert)
+                    this._showAlert(alert.id);
+            }));
+        this._glanceSecondOpen.hide();
+        this._glanceCard.add_child(this._glanceSecondOpen);
         day.add_child(this._glanceCard);
     }
 
@@ -403,7 +414,7 @@ export class CalendarFeature {
             label: 'Full alert', can_focus: true, y_align: Clutter.ActorAlign.CENTER}));
         this._fullAlert.child.ellipsize = Pango.EllipsizeMode.NONE;
         this._fullAlert.connectObject('clicked', () => {
-            const {alert} = this._glance.source.current;
+            const {alert} = this._shownGlance();
             this._dateMenu.menu.close();
             openGlanceAction({label: 'Full alert', target: alert.url});
         }, this);
@@ -416,8 +427,10 @@ export class CalendarFeature {
     }
 
     _showAlert(id) {
-        if (id && this._glance.source.current.alert?.id !== id)
+        const {alert, secondView} = this._glance.source.current;
+        if (id && alert?.id !== id && secondView?.alert.id !== id)
             return;
+        const opener = this._openAlertId === secondView?.alert.id ? this._glanceSecondOpen : this._glanceControls.actionButton;
         this._showView('day', false);
         this._openAlertId = id;
         this._syncGlance();
@@ -425,7 +438,7 @@ export class CalendarFeature {
             this._alertScroll.vadjustment.value = 0;
             this._fullAlert.grab_key_focus();
         } else {
-            this._glanceControls.actionButton.grab_key_focus();
+            opener.grab_key_focus();
         }
     }
 
@@ -439,19 +452,30 @@ export class CalendarFeature {
         this._alertTodo.visible = !!todo;
     }
 
+    // Read it live: the source also refreshes ends and times without a change signal.
+    _shownGlance() {
+        const {current} = this._glance.source;
+        const {secondView} = current;
+        return secondView && this._openAlertId === secondView.alert.id ? secondView : current;
+    }
+
     _syncGlance() {
-        const current = this._glance.source.current;
-        const {state, urgent, calendarTitle, calendarStatus, calendarStatusLead, calendarPlace, calendarIcon,
+        const first = this._glance.source.current;
+        const current = this._shownGlance();
+        const {state, calendarTitle, calendarStatus, calendarStatusLead, calendarPlace, calendarIcon,
             calendarFullTitle, calendarFullStatus,
             secondary, secondaryTitle, secondaryDetail, secondaryIcon} = current;
         this._glanceCard.visible = !!state;
         this._glanceOpen.reactive = this._glanceOpen.can_focus = glanceCanOpen(state);
         const {alert} = current;
-        if (this._openAlertId && (this._openAlertId !== alert?.id || !current.action))
+        if (this._openAlertId && (this._openAlertId !== alert?.id || Main.sessionMode.isLocked))
             this._openAlertId = null;
         const expanded = !!this._openAlertId;
         this._glanceControls.sync(expanded ? {...current, action: null} : current);
-        this._glanceSecond.visible = !!secondary && (!expanded || !!secondary.alert);
+        this._glanceSecondOpen.visible = !!secondary && (!expanded || !!secondary.alert);
+        const canOpenSecond = !!secondary?.alert && !Main.sessionMode.isLocked;
+        this._glanceSecondOpen.reactive = this._glanceSecondOpen.can_focus = canOpenSecond;
+        this._glanceSecondOpen.accessible_role = canOpenSecond ? Atk.Role.PUSH_BUTTON : Atk.Role.PANEL;
         this._alertScroll.visible = expanded;
         if (alert)
             this._glanceCard.add_style_class_name('has-alert');
@@ -475,7 +499,7 @@ export class CalendarFeature {
                 : state.kind === 'tomorrow' ? Pango.EllipsizeMode.START : Pango.EllipsizeMode.END;
             this._glanceStatus.clutter_text.line_wrap = !oneLineStatus;
             this._glanceStatus.clutter_text.ellipsize = oneLineStatus ? Pango.EllipsizeMode.END : Pango.EllipsizeMode.NONE;
-            this._glanceStatus.opacity = urgent ? 255 : 209;
+            this._glanceStatus.opacity = first.urgent ? 255 : 209;
             for (const [actor, value] of [[this._glanceTitle, calendarTitle],
                 [this._glanceStatus, detail && place ? `${detail} · ${place}` : detail || place]]) {
                 const text = singleLineText(value);
@@ -496,7 +520,8 @@ export class CalendarFeature {
             if (focus)
                 this._glanceRing.queue_repaint();
         }
-        syncGlanceUrgency(this._glanceCard, current);
+        // A danger keeps its color while the other alert is open.
+        syncGlanceUrgency(this._glanceCard, first);
         if (secondary) {
             syncGlanceIcon(this._glanceSecondIcon, secondaryIcon || 'x-office-calendar-symbolic');
             const titleFirst = secondary.kind === 'tomorrow' || secondary.kind === 'weather';
@@ -508,8 +533,11 @@ export class CalendarFeature {
                     label.text = text;
                 label.visible = !!text;
             }
+            const name = [secondaryTitle, secondaryDetail].filter(Boolean).join(', ');
+            if (this._glanceSecondOpen.accessible_name !== name)
+                this._glanceSecondOpen.accessible_name = name;
         }
-        const id = state?.kind === 'phone-low' ? null : glanceEvent(state)?.id ?? null;
+        const id = first.state?.kind === 'phone-low' ? null : glanceEvent(first.state)?.id ?? null;
         if (this._glanceEventId !== id) {
             this._glanceEventId = id;
             this._syncEvents();

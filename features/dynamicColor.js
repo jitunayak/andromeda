@@ -2181,12 +2181,15 @@ function extensionRoleRules(c, scheme, light, dark, dotFiles = new Map()) {
         'background-color': rgba(c.onSurface, 0.12),
     });
     const glanceCard = `${calendarPanel} .chromeos-calendar-glance.chromeos-calendar-glance`;
-    const glanceOpen = `${calendarPanel} .chromeos-calendar-row.chromeos-calendar-glance-open`;
+    // The card's two rows, in one state or several.
+    const glanceRows = (parent, states) => ['glance-open', 'glance-second-open'].flatMap(name =>
+        states.map(state => `${parent} .chromeos-calendar-row.chromeos-calendar-${name}${state}`)).join(', ');
+    const rowLit = [':hover', ':focus', ':focus:hover'], rowPressed = [':active', ':active:hover', ':active:focus'];
     css += rule(glanceCard, {'background-color': hex(c.secondaryContainer), 'color': hex(c.onSecondaryContainer)});
-    css += rule(`${glanceOpen}:hover, ${glanceOpen}:focus, ${glanceOpen}:focus:hover`,
-        {'background-color': rgba(c.onSecondaryContainer, 0.08)});
-    css += rule(`${glanceOpen}:active, ${glanceOpen}:active:hover, ${glanceOpen}:active:focus`,
-        {'background-color': rgba(c.onSecondaryContainer, 0.12)});
+    css += rule(`${calendarPanel} .chromeos-calendar-row.chromeos-calendar-glance-second-open`,
+        {'color': hex(c.onSecondaryContainer)});
+    css += rule(glanceRows(calendarPanel, rowLit), {'background-color': rgba(c.onSecondaryContainer, 0.08)});
+    css += rule(glanceRows(calendarPanel, rowPressed), {'background-color': rgba(c.onSecondaryContainer, 0.12)});
     css += rule(`${calendarPanel} .chromeos-calendar-glance-ring, ${calendarPanel} .chromeos-calendar-glance-flight`,
         {'color': hex(c.primary)});
     css += rule(`${glanceCard} .chromeos-calendar-glance-second`, {'border-top-color': rgba(c.onSecondaryContainer, 0.16)});
@@ -2198,14 +2201,11 @@ function extensionRoleRules(c, scheme, light, dark, dotFiles = new Map()) {
     css += glanceUrgentRules(c, (urgent, fill, ink) => {
         const card = `${glanceCard}${urgent}`;
         let rules = rule(card, {'background-color': hex(fill), 'color': hex(ink)});
-        const open = `${card} .chromeos-calendar-row.chromeos-calendar-glance-open`;
-        rules += rule(`${open}, ${card} .chromeos-calendar-event-title, ` +
+        rules += rule(`${glanceRows(card, [''])}, ${card} .chromeos-calendar-event-title, ` +
             `${card} .chromeos-calendar-event-time, ${card} StIcon`,
             {'color': hex(ink)});
-        rules += rule(`${open}:hover, ${open}:focus, ${open}:focus:hover`,
-            {'background-color': rgba(ink, 0.08)});
-        rules += rule(`${open}:active, ${open}:active:hover, ${open}:active:focus`,
-            {'background-color': rgba(ink, 0.12)});
+        rules += rule(glanceRows(card, rowLit), {'background-color': rgba(ink, 0.08)});
+        rules += rule(glanceRows(card, rowPressed), {'background-color': rgba(ink, 0.12)});
         rules += rule(`${card} .chromeos-calendar-glance-second`, {'border-top-color': rgba(ink, 0.16)});
         const join = `${urgent} ${glanceJoin}`;
         rules += rule(join, {'background-color': hex(ink), 'color': hex(fill)});

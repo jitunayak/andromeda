@@ -129,3 +129,13 @@ GNOME's forecast never says heavy, and the service's own "heavy rain" starts at 
    Two causes of the blur remained with those classes alone. St's fade leaves out only the scrollbar's preferred width, measured from the view's edge, so its boundary fell inside the bar and faded half of the thumb: with `vfade`, the bar gets 4 px of padding on its inner side (also in the clipboard). And the 52 px minimum thumb was longer than a short event list, so its end was cut flat: 12 px in the calendar, which fits even the shortest list with Large Text.
 
 Known limits of Rev 2: with Large Text, a long warning name is cut at 12em and leaves a slightly wider gap before the time, as in the first 30 min before.
+
+## Rev 3 (2026-12-27): the second warning opens too (user: "why can't i click on flood watch and see its details")
+- The second row of the calendar card is a button when it holds a warning, watch or advisory. A press opens that alert in the card: its name, time, text and Full alert take the first place, and the other alert moves to the second row, where a press switches back. Other second rows stay plain text.
+- A press on the first row closes the text and puts the usual order back, with the focus on the row that opened it. Close hides the alert that is shown, not the one that ranks first.
+- When something other than an alert ranks first, such as a meeting, it gives way while the alert is open.
+- An open alert stays open when another one takes its rank. It closes when it ends or no longer has either row.
+- Danger keeps the card's color while the other alert is open.
+- Hover, press and focus look as on the first row; the row's bottom corners follow the card (16 px).
+
+Known limits of Rev 3: only two alerts have a row, and Full alert lists the rest. The large widget's second line is still text only.

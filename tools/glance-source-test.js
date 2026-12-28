@@ -626,6 +626,15 @@ warnings = [warning, {...warning, id: 'watch', event: 'Flood Watch', level: 'not
 alertSource.tick(now);
 check(alertSource.current.clockLine.mode === 'beside' && alertSource.current.clockLine.text === 'Coastal Flood Warning · until 14:00' &&
     alertSource.current.secondaryTitle === 'Flood Watch', 'weather keeps the named warning beside it with a newer watch second');
+const {secondView} = alertSource.current;
+check(secondView.alert.id === 'watch' && secondView.alert.when === '14:00' && secondView.calendarTitle === 'Flood Watch' &&
+    secondView.state === alertSource.current.secondary && secondView.secondary === alertSource.current.state &&
+    secondView.secondaryTitle === 'Coastal Flood Warning', 'the watch can take the first row and the warning the second');
+alertSession.isLocked = true;
+alertSession.emit('updated');
+check(!alertSource.current.secondView, 'the second alert has no details on the lock screen');
+alertSession.isLocked = false;
+alertSession.emit('updated');
 warnings = [warning];
 now = at(0);
 alertSession.isLocked = true;

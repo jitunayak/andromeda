@@ -2164,7 +2164,8 @@ for (const style of ['standard', 'vivid', 'neutral']) {
                 ]) {
                     const card = actor(`chromeos-calendar-glance ${classes}`, calendar);
                     const open = actor('chromeos-calendar-row chromeos-calendar-glance-open test-focus test-hover', card);
-                    const second = actor('chromeos-calendar-glance-second', card);
+                    const secondOpen = actor('chromeos-calendar-row chromeos-calendar-glance-second-open test-focus test-hover', card);
+                    const second = actor('chromeos-calendar-glance-second', secondOpen);
                     const desktop = actor('andromeda-desktop-light', ancestor);
                     const pill = actor(`andromeda-widget-glance-pill ${classes}`, desktop);
                     const circle = actor(`andromeda-widget-glance-circle ${classes}`, desktop);
@@ -2177,7 +2178,7 @@ for (const style of ['standard', 'vivid', 'neutral']) {
                         assert(values['background-color'] === fill && values.color === ink,
                             `${[...surface.classes].join(' ')} uses the live container and foreground in either sheet order`);
                     }
-                    for (const target of [open, actor('chromeos-calendar-event-title', open),
+                    for (const target of [open, secondOpen, actor('chromeos-calendar-event-title', open),
                         actor('chromeos-calendar-event-time', open), actor('chromeos-calendar-event-title', second),
                         actor('chromeos-calendar-event-time', second), actor('', second, null, 'StIcon'),
                         actor('andromeda-widget-glance-title', pill), actor('andromeda-widget-glance-status', pill),
@@ -2187,6 +2188,7 @@ for (const style of ['standard', 'vivid', 'neutral']) {
                             `${kind} ${target.type ?? [...target.classes].join(' ')} uses the live container foreground`);
                     assert(computed(second, pillSheet)['border-top-color'] === rgba(foreground, 0.16) &&
                         computed(open, pillSheet)['background-color'] === rgba(foreground, 0.08) &&
+                        computed(secondOpen, pillSheet)['background-color'] === rgba(foreground, 0.08) &&
                         computed(actor('andromeda-widget-glance-open test-active', pill), pillSheet)['background-color'] ===
                             rgba(foreground, 0.12), `${kind} uses the container foreground for borders and press states`);
                     const headline = actor(`andromeda-widget-glance-headline-row ${classes}`, desktop);

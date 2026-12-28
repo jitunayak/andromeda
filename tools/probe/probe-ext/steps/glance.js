@@ -1912,7 +1912,8 @@ async function spec163Alerts(ext, check) {
         const wind = {...previousAlerts[0], id: 'wind', event: 'High Wind Warning', level: 'warning', seen, issued: seen,
             begins: seen + 17 * 3600000, end: seen + 24 * 3600000, hint: 'the power may go out',
             what: 'Strong winds expected.', todo: 'Secure loose objects.'};
-        const watch = {...wind, id: 'watch', event: 'Flood Watch', hint: '', level: 'notice', begins: seen + 12 * 3600000};
+        const watch = {...wind, id: 'watch', event: 'Flood Watch', hint: '', level: 'notice', begins: seen + 12 * 3600000,
+            what: 'Flooding caused by heavy rain is possible.', todo: 'Watch for later forecasts.'};
         alerts._alerts = [watch, wind];
         alerts.changed();
         const {close} = calendar._glanceControls;
@@ -1945,6 +1946,33 @@ async function spec163Alerts(ext, check) {
         const closeInset = endInset(close);
         check('spec163: lone Close ends 14 px from the card edge', !details.visible && closeInset === 14 * scale, {closeInset});
         await shot('spec163-two-open', panel);
+        const secondOpen = calendar._glanceSecondOpen;
+        const opened163 = (title, other) => scroll.mapped && calendar._glanceTitle.text === title &&
+            calendar._glanceSecondTitle.text === other && calendar._fullAlert.has_key_focus() && secondOpen.has_allocation();
+        const row = allocatedBounds(second);
+        move(row.x + row.width / 2, row.y + row.height / 2);
+        await until('the second row reacts to the pointer', () => secondOpen.hover);
+        await shot('spec163-second-hover', panel);
+        click(secondOpen);
+        await until('Flood Watch opens in the card', () => opened163('Flood Watch', 'High Wind Warning') &&
+            calendar._alertWhat.text === watch.what && row.width === allocatedBounds(second).width);
+        await shot('spec163-second-open', panel);
+        click(secondOpen);
+        await until('the rows switch back', () => opened163('High Wind Warning', 'Flood Watch') &&
+            calendar._alertWhat.text === wind.what);
+        click(secondOpen);
+        await until('Flood Watch opens again', () => opened163('Flood Watch', 'High Wind Warning'));
+        click(calendar._glanceOpen);
+        check('spec163: closing returns focus to the second row', !scroll.visible && secondOpen.has_key_focus() &&
+            calendar._glanceTitle.text === 'High Wind Warning' && calendar._glanceSecondTitle.text === 'Flood Watch');
+        click(secondOpen);
+        click(close);
+        await until('Close hides the open watch only', () => !scroll.visible && !source.current.secondary?.alert &&
+            source.current.alert?.event === 'High Wind Warning');
+        settings.set_strv('glance-dismissed', []);
+        await until('the watch is back', () => secondOpen.reactive && calendar._glanceSecondTitle.text === 'Flood Watch');
+        click(details);
+        await until('the warning is open again', () => secondFits());
         Object.assign(wind, {what, todo});
         alerts.changed();
         const secondFitsWithScroll = () => secondFits() && scroll.vscrollbar_visible &&
