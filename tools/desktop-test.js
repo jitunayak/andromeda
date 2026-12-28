@@ -9677,7 +9677,7 @@ try {
 {
     const {feature, actor} = fixture(true);
     const handle = actor._handles[0];
-    const resize = feature._resize = {handle};
+    const resize = feature._resize = {handle, slot: null};
     let motions = 0, finishes = 0;
     feature._resizeMotion = () => motions++;
     feature.endResize = () => finishes++;

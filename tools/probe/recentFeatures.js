@@ -745,6 +745,19 @@ export async function widgetHandles(ext, check, api) {
         pressed = state === Clutter.ButtonState.PRESSED;
     };
     await desktopFixture(ext, check, api, 'widgetHandles', async feature => {
+        const seat = global.stage.context.get_backend().get_default_seat();
+        const touch = seat.create_virtual_device(Clutter.InputDeviceType.TOUCHSCREEN_DEVICE);
+        const keyboard = seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+        const fingers = new Set();
+        const down = (slot, point) => {
+            fingers.add(slot);
+            touch.notify_touch_down(GLib.get_monotonic_time(), slot, ...point);
+        };
+        const up = slot => {
+            touch.notify_touch_up(GLib.get_monotonic_time(), slot);
+            fingers.delete(slot);
+        };
+        const injections = new InjectionManager();
         try {
             const item = await addWidget(feature, widgetDefinition('clock-analog'), check, 'widgetHandles', api);
             feature.select(item);
@@ -777,14 +790,103 @@ export async function widgetHandles(ext, check, api) {
             button(Clutter.ButtonState.PRESSED);
             await api.wait(50);
             check('widgetHandles: a press beside the dot starts the resize', feature._resize?.handle === right);
-            const {dx} = feature._geometry();
+            const {dx, dy, area} = feature._geometry();
             for (const part of [0.3, 0.7, 1]) {
                 move(pointer, x + 10 * s + part * dx, y);
                 await api.wait(50);
             }
             button(Clutter.ButtonState.RELEASED);
             await ready(check, 'widgetHandles: the drag makes the widget one column wider', () => item.w === w + 1, api);
+
+            const settled = () => !feature._resize && !feature._pendingResize && !feature._resizeFrame &&
+                !global.stage.get_grab_actor() && actor.has_allocation();
+            await ready(check, 'widgetHandles: mouse resize settled', settled, api);
+            const center = handle => {
+                const [hx, hy, hw, hh] = rect(handle);
+                return [hx + hw / 2, hy + hh / 2];
+            };
+            const bottom = actor._handles.find(handle => handle._edge === 'bottom');
+            const wallpaper = [area.x + area.width / 2, area.y + area.height / 2];
+            let opened = false, dragged = false;
+            injections.overrideMethod(feature, 'open', () => () => { opened = true; });
+            injections.overrideMethod(feature, 'beginDrag', () => () => { dragged = true; });
+            const resize = async (slot, handle, offset, mx, my) => {
+                const [cx, cy] = center(handle);
+                const start = [cx + offset * s, cy];
+                if (offset)
+                    check('widgetHandles: touch starts beyond the mouse target', pick(...start) !== handle);
+                down(slot, start);
+                await ready(check, `widgetHandles: touch grabs the ${handle._edge} handle`,
+                    () => feature._resize?.handle === handle && global.stage.get_grab_actor() === global.stage, api);
+                touch.notify_touch_motion(GLib.get_monotonic_time(), slot, start[0] + mx, start[1] + my);
+            };
+
+            await resize(0, right, 18, -dx, 0);
+            up(0);
+            await ready(check, 'widgetHandles: touch shrinks the clock by one column and releases the grab',
+                () => item.w === w && settled(), api);
+            check('widgetHandles: touch did not open or drag the clock', !opened && !dragged && !feature._drag);
+
+            const {h} = item;
+            await resize(1, bottom, 0, 0, dy);
+            await ready(check, 'widgetHandles: bottom handle moves down', () => feature._resize?.cell?.h === h + 1, api);
+            const active = feature._resize;
+            down(2, wallpaper);
+            await api.paintFrame();
+            up(2);
+            await api.paintFrame();
+            check('widgetHandles: a second finger leaves the resize active',
+                feature._resize === active && active.cell.h === h + 1 && feature._selected.has(item));
+            up(1);
+            await ready(check, 'widgetHandles: the first finger commits one more row',
+                () => item.h === h + 1 && settled(), api);
+
+            const before = rect(actor);
+            const place = [item.col, item.row, item.w, item.h];
+            await resize(3, right, 0, -dx, 0);
+            await ready(check, 'widgetHandles: clock shrinks before Escape', () => feature._resize?.cell?.w === w, api);
+            keyboard.notify_keyval(GLib.get_monotonic_time(), Clutter.KEY_Delete, Clutter.KeyState.PRESSED);
+            keyboard.notify_keyval(GLib.get_monotonic_time(), Clutter.KEY_Delete, Clutter.KeyState.RELEASED);
+            await api.paintFrame();
+            check('widgetHandles: Delete leaves the widget and its touch resize active',
+                feature._store.items.includes(item) && feature._resize?.handle === right);
+            keyboard.notify_keyval(GLib.get_monotonic_time(), Clutter.KEY_Escape, Clutter.KeyState.PRESSED);
+            keyboard.notify_keyval(GLib.get_monotonic_time(), Clutter.KEY_Escape, Clutter.KeyState.RELEASED);
+            await ready(check, 'widgetHandles: Escape restores the old size and position',
+                () => settled() && rect(actor).every((value, i) => near(value, before[i])), api);
+            up(3);
+            check('widgetHandles: Escape keeps the saved grid placement',
+                [item.col, item.row, item.w, item.h].every((value, i) => value === place[i]));
+
+            feature.select(item);
+            await api.paintFrame();
+            down(4, wallpaper);
+            up(4);
+            await ready(check, 'widgetHandles: touching wallpaper clears selection and hides the handles',
+                () => !feature._selected.size && actor._handles.every(handle => !handle.visible), api);
+
+            const stopwatch = await addWidget(feature, widgetDefinition('clock-stopwatch'), check, 'widgetHandles', api);
+            feature.select(stopwatch);
+            await api.paintFrame();
+            await api.paintFrame();
+            const watch = feature._actors.get(stopwatch);
+            const [bx, by] = center(watch._handles.find(handle => handle._edge === 'bottom'));
+            // The Start button begins 20 dp inside the ring, beyond the 12 dp handle half.
+            const start = [bx, by - 22 * s];
+            check('widgetHandles: Start is pickable within the touch reach', pick(...start) === watch._content._toggle);
+            down(5, start);
+            await api.paintFrame();
+            check('widgetHandles: touching Start does not begin a resize', !feature._resize);
+            up(5);
+            await ready(check, 'widgetHandles: tapping Start runs the stopwatch',
+                () => watch._content.state.running && !feature._resize, api);
         } finally {
+            for (const slot of fingers)
+                up(slot);
+            await api.paintFrame();
+            touch.run_dispose();
+            keyboard.run_dispose();
+            injections.clear();
             if (pressed)
                 button(Clutter.ButtonState.RELEASED);
             move(pointer, ...savedPointer);

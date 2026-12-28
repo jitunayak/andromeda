@@ -43,6 +43,7 @@ import {setGlanceClocks} from '../lib/glanceShell.js';
 import {appLauncherName, planAppFiles} from '../lib/desktopAppFiles.js';
 import {desktopComputerIcon} from '../lib/desktopComputerIcon.js';
 import {allWidgets, widgetDefinition, widgetResize} from '../lib/desktopWidgets.js';
+import {nearestHandle} from '../lib/widgetHandles.js';
 import {ShortcutChooser} from '../lib/desktopShortcutChooser.js';
 import {syncDesktop} from '../lib/toteScripts.js';
 import {disposeSoundTheme} from '../lib/soundTheme.js';
@@ -2616,7 +2617,75 @@ export class DesktopFeature {
             actor.setSelected(this._selected.has(value), this._selected.size === 1);
     }
 
+    _resizeTouch(event) {
+        const type = event.type();
+        const resize = this._resize;
+        if (resize && resize.slot !== null) {
+            if (type === Clutter.EventType.KEY_PRESS) {
+                if (event.get_key_symbol() === Clutter.KEY_Escape)
+                    this.endResize(true, true);
+                return Clutter.EVENT_STOP;
+            }
+            if (type === Clutter.EventType.BUTTON_PRESS || type === Clutter.EventType.BUTTON_RELEASE ||
+                type === Clutter.EventType.SCROLL)
+                return Clutter.EVENT_STOP;
+            if (type === Clutter.EventType.TOUCH_BEGIN)
+                return Clutter.EVENT_STOP;
+            if (type !== Clutter.EventType.TOUCH_UPDATE && type !== Clutter.EventType.TOUCH_END &&
+                type !== Clutter.EventType.TOUCH_CANCEL)
+                return Clutter.EVENT_PROPAGATE;
+            if (event.get_event_sequence().get_slot() === resize.slot) {
+                if (type === Clutter.EventType.TOUCH_CANCEL) {
+                    this.endResize(true, true);
+                } else {
+                    this._resizeMotion(...event.get_coords());
+                    if (type === Clutter.EventType.TOUCH_END)
+                        this.endResize(false);
+                }
+            }
+            return Clutter.EVENT_STOP;
+        }
+        if (type !== Clutter.EventType.TOUCH_BEGIN || this._interactive === false)
+            return Clutter.EVENT_PROPAGATE;
+
+        const coords = event.get_coords();
+        const target = global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, ...coords);
+        if (!resize && this._layer.visible && !this._drag && !this._bandDrag && !this._widgetPreviewDrag &&
+            this._selected.size === 1 && ![...this._menus].some(menu => menu.isOpen) &&
+            !global.stage.get_grab_actor()) {
+            const item = this._selected.values().next().value;
+            const actor = this._actors.get(item);
+            if (target && item.type === 'widget' && actor && actor._handles.every(handle => handle.mapped)) {
+                const handles = actor._handles;
+                let handle = handles.find(dot => dot.contains(target));
+                if (!handle && (target === this._group || target instanceof Meta.BackgroundActor ||
+                    actor.contains(target) && !actor._ownControl(target))) {
+                    const centers = handles.map(dot => {
+                        const [x, y] = dot.get_transformed_position();
+                        const [w, h] = dot.get_transformed_size();
+                        return [x + w / 2, y + h / 2];
+                    });
+                    handle = handles[nearestHandle(centers, ...coords, 24 * unit())];
+                }
+                if (handle) {
+                    this.beginResize(actor, handle, handle._edge, coords, event.get_event_sequence().get_slot());
+                    return Clutter.EVENT_STOP;
+                }
+            }
+        }
+        this._clearOutsideSelection(target);
+        return Clutter.EVENT_PROPAGATE;
+    }
+
+    _clearOutsideSelection(actor) {
+        if ((!actor || !this._contains(actor)) &&
+            ![...this._menus].some(menu => actor && menu.actor.contains(actor)))
+            this.select(null);
+    }
+
     _capturedEvent(event, fromLayer = false) {
+        if (!fromLayer && this._resizeTouch(event) === Clutter.EVENT_STOP)
+            return Clutter.EVENT_STOP;
         if (this._interactive === false)
             return Clutter.EVENT_PROPAGATE;
         const type = event.type();
@@ -2687,9 +2756,8 @@ export class DesktopFeature {
                 x >= g.area.x && x < g.area.x + g.area.width && y >= g.area.y && y < g.area.y + g.area.height) {
                 this._bandDrag = {start: [x, y], previous: new Set(this._selected), background: actor, geometry: g,
                     ctrl: !!(event.get_state() & Clutter.ModifierType.CONTROL_MASK), grab: null};
-            } else if ((!actor || !this._contains(actor)) &&
-                ![...this._menus].some(menu => actor && menu.actor.contains(actor))) {
-                this.select(null);
+            } else {
+                this._clearOutsideSelection(actor);
             }
         } else if (type === Clutter.EventType.KEY_PRESS) {
             const key = event.get_key_symbol();
@@ -5661,7 +5729,7 @@ export class DesktopFeature {
         }
     }
 
-    beginResize(actor, handle, edge, coords) {
+    beginResize(actor, handle, edge, coords, slot = null) {
         this.endBand(true);
         this._clearSnap();
         this._pendingSnap = null;
@@ -5694,10 +5762,10 @@ export class DesktopFeature {
         if (!this._resizeFrame)
             this._itemLayer(actor.item).add_child(frame);
         this._resizeFrame = {actor, frame, from};
-        const grab = global.stage.grab(handle);
+        const grab = global.stage.grab(slot === null ? handle : global.stage);
         const position = this._position(actor.item, g);
         const [gridX, gridY] = this._gridOrigin(g);
-        const resize = this._resize = {actor, handle, item: actor.item, edge, grab,
+        const resize = this._resize = {actor, handle, item: actor.item, edge, grab, slot,
             start: [coords[0] - gridX, coords[1] - gridY],
             original: {...actor.item, col: position.col, row: position.row}, from, cell: null};
         const definition = widgetDefinition(actor.item.kind);
@@ -5719,7 +5787,7 @@ export class DesktopFeature {
     }
 
     resizeEvent(handle, event) {
-        if (!this._resize || this._resize.handle !== handle)
+        if (!this._resize || this._resize.handle !== handle || this._resize.slot !== null)
             return Clutter.EVENT_PROPAGATE;
         if (event.type() === Clutter.EventType.MOTION) {
             this._resizeMotion(...event.get_coords());

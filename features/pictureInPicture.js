@@ -9,7 +9,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {easeActor} from '../lib/motion.js';
 import {isPictureInPictureWindow, pinch, pinchLimits, pinchTransform, placeWindow, resizeTransform, savePlacement,
-    settledRect} from '../lib/pictureInPicture.js';
+    settledRect, twist} from '../lib/pictureInPicture.js';
 import {sameRect} from '../lib/rect.js';
 import {SoftShadowBounds} from '../lib/softShadow.js';
 import {keepCornersInnermost, TILT_EFFECT} from '../lib/windowCorners.js';
@@ -362,8 +362,10 @@ export class PictureInPictureFeature {
             if (!current.some(([x, y], i) => Math.hypot(x - down[i][0], y - down[i][1]) > slop))
                 return;
             gesture.start = current;
+            gesture.degrees = 0;
         }
-        this._show(gesture, pinch(gesture.start, current, gesture.frame, gesture.limits));
+        gesture.degrees = twist(gesture.start, current, gesture.degrees);
+        this._show(gesture, pinch(gesture.start, current, gesture.degrees, gesture.frame, gesture.limits));
     }
 
     _touchpad(event, target) {
@@ -484,6 +486,9 @@ export class PictureInPictureFeature {
         // A half-pixel shift of the new pivot needs the same compensation to keep the edges still.
         actor.translation_x = x;
         actor.translation_y = y;
+        // Keep the same picture and turn back the short way.
+        const angle = actor.rotation_angle_z;
+        actor.rotation_angle_z = angle - 360 * Math.round(angle / 360);
         gesture.easing = true;
         easeActor(actor, {...IDENTITY, duration: SETTLE_MS, onStopped: () => {
             if (this._gesture === gesture)

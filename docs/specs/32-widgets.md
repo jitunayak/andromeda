@@ -2064,3 +2064,19 @@ Two more checks of the `widgets` step failed once each, in the same slow run:
   The original run did not record its stalls, so this is the likely cause, not a proven one. The step now allows 15 s and
   records whether the drag had started, which tells a refused drag from a slow one.
 - **Opposite arrow returns to the first preview:** took 3.3 s against a 1 s limit. Both arrow checks now allow 5 s.
+
+## Rev 54 (2026-12-27): Resizing with a finger
+
+User: "I can't resize widgets with my finger". The handles only listened for a mouse press. A finger could already select a widget
+(hold it and let go, or tap one that opens no app), so the handles showed but did nothing.
+
+- **Resize:** a finger on a handle resizes like the mouse: same snapping, outline, limits and settle. Only the finger that started it counts;
+  other fingers and mouse buttons do nothing until it lifts. `TOUCH_CANCEL` and Escape put the old size back. Other keys do nothing
+  meanwhile, as with the mouse: a note being edited keeps the focus, and Delete must not remove the widget.
+- **Target:** for a finger, 48 dp around the center of each dot (24 dp each way), the nearest dot first. The mouse target stays 24 dp.
+  Outside the 24 dp handle itself, the touch must land on the selected widget or the wallpaper, not on another item, a menu or a window, and not on
+  one of the widget's own controls: a Timer button next to the bottom dot stays a button.
+- **Hiding the handles:** a touch outside the desktop's items and menus clears the selection, as a mouse press does. No rubber band by finger.
+- **How:** decide at `TOUCH_BEGIN` in the stage's `captured-event` and stop it there, so the widget's tap, hold and drag never start. Take
+  `global.stage.grab(global.stage)`, not a grab on the handle: a touch beside the handle never had it in its event chain.
+- Checks: `tools/widget-handles-test.js` (nearest dot), probe `widgetHandles` with a virtual touchscreen.

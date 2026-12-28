@@ -42,14 +42,14 @@
     "startup": {
       "globs": ["extension.js", "metadata.json", "lib/desktopStartup.js", "lib/widgetDefinitions.js",
         "lib/clockFormat.js", "lib/glanceShell.js", "lib/glanceActions.js", "lib/glanceLayout.js",
-        "tools/probe/probe-ext/steps/startup.js",
+        "tools/probe/probe-ext/steps/startup.js", "tools/probe/probe-ext/steps/overview-first-swipe.js",
         "tools/probe/probe-ext/metadata.json", "tools/probe/probe-ext/shellLog.js", "tools/probe/check-shell-log.js"],
       "css": ["andromeda-debug-"],
-      "steps": ["startupModules", "animationScale"],
+      "steps": ["startupModules", "animationScale", "overviewFirstSwipe"],
       "modes": [],
       "needs": [],
       "scaled": false,
-      "secs": {"startupModules": 1, "animationScale": 5}
+      "secs": {"startupModules": 1, "animationScale": 5, "overviewFirstSwipe": 6}
     },
     "hot-corners": {
       "globs": ["features/hotCorners.js", "lib/cornerRipple.js", "icons/andromeda-hot-corners-symbolic.svg", "docs/specs/26-hot-corners.md"],
@@ -734,13 +734,13 @@
       "secs": {"widgets": 105}
     },
     "widget-handles": {
-      "globs": ["features/desktop.js", "tools/probe/recentFeatures.js"],
+      "globs": ["features/desktop.js", "lib/widgetHandles.js", "tools/widget-handles-test.js", "tools/probe/recentFeatures.js"],
       "css": ["andromeda-desktop-resize", "andromeda-desktop-widget-frame"],
       "steps": ["widgetHandles", "widgetRemoval"],
       "modes": [],
       "needs": [],
       "scaled": true,
-      "secs": {"widgetHandles": 5, "widgetRemoval": 15}
+      "secs": {"widgetHandles": 12, "widgetRemoval": 15}
     },
     "widget-text": {
       "globs": ["features/widgetPicker.js", "tools/probe/widgetsLocal.js", "tools/probe/widgetsMore.js", "tools/probe/recentFeatures.js"],

@@ -245,15 +245,19 @@ export async function pictureInPictureProbe(ext, verify, helpers) {
         touch.notify_touch_motion(now(), 0, x - from, y);
         await until('touch slop crossed', () => feature()._gesture?.start);
         check('slop resets the starting distance', actor.scale_x === 1 && actor.rotation_angle_z === 0);
+        await moveFingers(to, degrees, destination);
+    }
+
+    async function moveFingers(radius, degrees, destination) {
         const angle = degrees * Math.PI / 180;
         for (const slot of [0, 1]) {
-            const r = slot ? to : -to;
+            const r = slot ? radius : -radius;
             touch.notify_touch_motion(now(), slot, destination[0] + r * Math.cos(angle), destination[1] + r * Math.sin(angle));
         }
         await wait(70);
         await paintFrame();
-        check('tilt follows the twist and stays bounded', Math.abs(actor.rotation_angle_z) <= 13 &&
-            (degrees === 0 ? actor.rotation_angle_z === 0 : actor.rotation_angle_z > 0), actor.rotation_angle_z);
+        check('tilt follows the twist', near(actor.rotation_angle_z, degrees === 0 ? 0 : degrees - 5),
+            actor.rotation_angle_z);
     }
 
     async function resize(name, from, to, expectedWidth) {
@@ -291,6 +295,28 @@ export async function pictureInPictureProbe(ext, verify, helpers) {
             tip[1] > 100 && Math.abs(tip[0] - tip[1]) < 25 && inside[0] > 150 && inside[1] < 100), corners);
         check('shadow at full tilt', background[1] > 180 && shadow[1] < background[1] - 12 && shadow[1] > 90 &&
             Math.abs(shadow[0] - shadow[1]) < 20, {shadow, background});
+    }
+
+    async function turn() {
+        const before = frame();
+        const middle = center(before);
+        const radius = 36;
+        await pinch(radius, radius);
+        for (let degrees = 60; degrees <= 300; degrees += 60) {
+            const previous = actor.rotation_angle_z;
+            await moveFingers(radius, degrees, middle);
+            check('turn keeps counting up at the same size', actor.rotation_angle_z > previous &&
+                Math.abs(actor.scale_x - 1) < 0.01 && matches(before, frame()), actor.rotation_angle_z);
+            if (degrees === 180)
+                await checkTilt();
+        }
+        up(0);
+        up(1);
+        await until('turn starts settling', () => feature()._gesture?.easing);
+        const angle = actor.rotation_angle_z;
+        check('turn settles the short way', angle >= -65 && angle < 0, angle);
+        await settled('turn');
+        check('turn leaves the frame in place', matches(before, frame()), frame());
     }
 
     async function drag(name, endX, endY) {
@@ -337,9 +363,15 @@ export async function pictureInPictureProbe(ext, verify, helpers) {
         pad(UPDATE, 1.1, -20, 5, -2);
         pad(UPDATE, 1.25, -30, 6, 10);
         check('touchpad uses absolute scale and accumulates rotation and movement', actor.scale_x === 1.25 &&
-            actor.rotation_angle_z === -13 && actor.translation_x === 11 && actor.translation_y === 8);
+            actor.rotation_angle_z === -45 && actor.translation_x === 11 && actor.translation_y === 8);
         pad(CANCEL);
         check('touchpad cancel restores the frame', clean() && matches(before, frame()));
+        pad(BEGIN);
+        pad(UPDATE, 1, 150);
+        pad(UPDATE, 1, 150);
+        pad(UPDATE, 1, 100);
+        check('touchpad turns past a full circle', actor.rotation_angle_z === 395, actor.rotation_angle_z);
+        pad(CANCEL);
         pad(BEGIN);
         pad(UPDATE, 1, 55, 10);
         pad(END);
@@ -445,7 +477,7 @@ export async function pictureInPictureProbe(ext, verify, helpers) {
         area = video.get_work_area_for_monitor(monitor.index);
         const middle = center(area).map(Math.round);
         await pinch(36, 54, 60, middle);
-        check('grow and twist about the moving center', actor.rotation_angle_z === 13 &&
+        check('grow and twist about the moving center', near(actor.rotation_angle_z, 55) &&
             Math.abs(actor.scale_x - 1.5) < 0.01 && matches(first, frame()) &&
             center(first).every((v, i) => near(v + [actor.translation_x, actor.translation_y][i], middle[i])));
         await checkTilt();
@@ -460,6 +492,7 @@ export async function pictureInPictureProbe(ext, verify, helpers) {
         const placement = settings.get_value(PLACE).deep_unpack();
         check('pinch saves its logical diagonal', placement[3] === Math.round(Math.hypot(grown.width, grown.height) / factor),
             placement);
+        await turn();
         await close();
         plain.activate(time());
         await until('backdrop has focus', () => display.focus_window === plain);

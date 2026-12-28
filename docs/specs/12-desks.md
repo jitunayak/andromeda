@@ -3124,3 +3124,15 @@ With animations off (Power Saver turns them off too) an ease ends inside the cal
 
 Checks: probe `deskSwitchFinish` with a second monitor (shortcut, swipe from each monitor, a release exactly on the desk, another desk as animations turn off mid-slide,
 the Workspace Wall feature off and on mid-slide; with Desks on and off).
+
+## Rev 80 — The first swipe after login opens the overview properly (user, 2026-12-27, bug fix)
+The user saw window cards too close to the desk previews the first time the overview opened after login.
+Closing it once fixed the spacing for the rest of the session.
+
+GNOME starts the overview adjustment at 1 (open). When Andromeda skips GNOME's startup animation, the hidden overview keeps that value.
+The first swipe starts at 1, so the overview jumps open and the strip misses its 18 px raise. That leaves 2 px below the desk names instead of 20 px.
+
+`desktopStartup.js` now sets the adjustment to 0 after hiding the overview.
+
+Checks with probe `overviewFirstSwipe` cover finger tracking and the strip raise, including after a simulated skipped startup.
+With the Andromeda Outline wallpaper set through `PROBE_KEYS`, the headless shell starts in the same order as a real login.

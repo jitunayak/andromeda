@@ -2,7 +2,10 @@
 
 User, 2026-12-22: lifted the feature freeze for this one item. A browser's Picture-in-Picture (PiP) window stays on top and shows on
 every desk without the In Picture extension, in Brave Origin, Brave, Chrome, Chromium and Firefox. Two fingers resize the window. While they
-twist, it tilts with them, and it goes back upright when they let go, as on Android.
+twist, it turns with them, and it goes back upright when they let go, as on Android.
+
+Rev 2 (user, 2026-12-27): the video turns as far as the fingers do, any number of full turns, instead of stopping at Android's 13 degrees.
+Letting go still brings it back to its regular view.
 
 Key `picture-in-picture-enabled` (default on), row "Picture-in-Picture". Off, nothing here runs.
 
@@ -54,16 +57,18 @@ Values from AOSP `android-17.0.0_r2`, `libs/WindowManager/Shell`: `common/pip/Pi
 | Scale | finger distance / start distance, about the window's center |
 | Past the smallest or largest size | only 0.25 of the excess shows |
 | Move | the window follows the point between the fingers |
-| Tilt | `0.4 * 45 * ((min(abs(a) / 45, 1) - 1)^3 + 1) - 5` degrees, at least 0, in the direction of `a` (at most 13) |
+| Turn | 1:1 with the fingers and without a limit, after the first 5 degrees: `abs(a) - 5`, at least 0, in the direction of `a`. So a plain pinch stays level (Rev 2; Android stops at 13) |
 | Starts | when a finger has moved past the touch slop; measured from there |
 | A third finger | cancels, back to the old size and place |
-| Settle | 250 ms to upright and to the final size and place |
+| Settle | 250 ms to upright and to the final size and place, turning the short way: never more than half a turn |
 
 - Smallest: long side 240 px. Largest: fits the work area with 16 px around it. The final place is inside the work area too.
 - During the gesture only the window actor is transformed (scale, translation, `rotation_angle_z`, pivot at the frame's center). The app gets one
   `move_resize_frame()` at release. At its `size-changed`, set the transform so nothing jumps, then ease to identity. If the size doesn't change,
   or no `size-changed` comes within 300 ms, ease from where it is. The browser may choose another size; keep what it commits.
 - The angle is never kept.
+- Two touch points only give an angle from -180 to 180, so count on from the previous one (`twist()`); a turn past 180 degrees must not flip back.
+  With the fingers on the same spot, the last angle holds.
 - With animations off there is no tilt and no easing; the resize still follows the fingers.
 - **Touchscreen:** listen for `captured-event::touch` on `global.stage` only while a PiP window exists, and act on touches whose event actor
   is inside the PiP window's actor. A listener on the window actor gets nothing: Clutter only sends events to reactive actors. At the second finger, take
@@ -117,3 +122,4 @@ video; In Picture can then be turned on again and takes the video over.
 - Turning Picture-in-Picture on in the moment between a video window's creation and its first frame can log one harmless Mutter `stack_position` CRITICAL.
 - If the user pinned a video to all desks while the feature was off, moved it to a second monitor, and then turns the feature on and off there, that pin is lost: Mutter
   doesn't say whether "on all desks" comes from the monitor or the user.
+- If both touch points sit on exactly the same pixel when the gesture starts, that gesture neither turns nor resizes the video. Two fingertips can't do this.

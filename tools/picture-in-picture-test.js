@@ -1,5 +1,5 @@
 import {isPictureInPictureWindow, pinch, pinchLimits, pinchTransform, placeWindow, resizeTransform, savePlacement,
-    settledRect, tilt} from '../lib/pictureInPicture.js';
+    settledRect, tilt, twist} from '../lib/pictureInPicture.js';
 import {TRANSLATED_TITLES} from '../lib/pictureInPictureTitles.js';
 
 function assert(value, message) {
@@ -70,22 +70,37 @@ assert(!isPictureInPictureWindow(testWindow('Editor'), listWindows), 'ordinary t
 assert(isPictureInPictureWindow(testWindow('Picture in picture'), listWindows), 'English title needs no browser ID');
 assert(scans === 0, 'only translated titles without IDs need a window list');
 
-equal([0, 4, 22.5, 45, 90, -22.5, -135].map(tilt), [0, 0, 10.75, 13, 13, -10.75, -13], 'damped tilt and dead zone');
+equal([0, 4, -5, 22.5, 45, 90, -22.5, -135, 400].map(tilt), [0, 0, 0, 17.5, 40, 85, -17.5, -130, 395],
+    'free tilt after the dead zone');
 const limits = pinchLimits(area, {width: 0, height: 0});
 const start = [[10, 20], [110, 20]];
-equal(pinch(start, [[12, 16], [162, 16]], initial, limits), {scale: 1.5, dx: 27, dy: -4, angle: 0},
+for (const direction of [1, -1]) {
+    let previous = 0;
+    for (const step of [0, 100, 170, 190, 350, 370]) {
+        const degrees = direction * step;
+        const radians = degrees * Math.PI / 180;
+        const x = 50 * Math.cos(radians), y = 50 * Math.sin(radians);
+        previous = twist(start, [[60 - x, 20 - y], [60 + x, 20 + y]], previous);
+        assert(Math.abs(previous - degrees) < 1e-9, `expected twist of ${degrees}, got ${previous}`);
+    }
+}
+const coincident = [[60, 60], [60, 60]];
+equal(twist(coincident, start, -190), -190, 'zero starting span holds the previous turn');
+equal(twist(start, coincident, 370), 370, 'zero current span holds the previous turn');
+
+equal(pinch(start, [[12, 16], [162, 16]], 0, initial, limits), {scale: 1.5, dx: 27, dy: -4, angle: 0},
     'distance ratio and midpoint movement');
-equal(pinch(start, [[60, 70], [60, -30]], initial, limits), {scale: 1, dx: 0, dy: 0, angle: -13},
+equal(pinch(start, [[60, 70], [60, -30]], -90, initial, limits), {scale: 1, dx: 0, dy: 0, angle: -85},
     'counterclockwise twist');
-equal(pinch(start, [[60, -5], [60, 45]], initial, limits), {scale: 0.6875, dx: 0, dy: 0, angle: 13},
+equal(pinch(start, [[60, -5], [60, 45]], 90, initial, limits), {scale: 0.6875, dx: 0, dy: 0, angle: 85},
     'clockwise twist shows a quarter of the excess below minimum');
-equal(pinch([[0, 0], [0, 0]], start, initial, limits), {scale: 1, dx: 60, dy: 20, angle: 0},
+equal(pinch([[0, 0], [0, 0]], start, 0, initial, limits), {scale: 1, dx: 60, dy: 20, angle: 0},
     'coincident fingers do not divide by zero');
-equal(pinch([[100, 100], [20, 20]], [[60, 60], [60, 60]], initial, limits),
-    {scale: 0.5625, dx: 0, dy: 0, angle: 0}, 'closing the span completely does not introduce a twist');
+equal(pinch([[100, 100], [20, 20]], coincident, 370, initial, limits),
+    {scale: 0.5625, dx: 0, dy: 0, angle: 365}, 'closing the span keeps the accumulated twist');
 const narrow = pinchLimits({width: 672, height: 480}, {width: 0, height: 0});
-equal(pinch(start, [[0, 0], [400, 0]], initial, narrow).scale, 2.5, 'a quarter past the largest');
-equal(pinchTransform(4, 6, -12, 22.5, initial, narrow), {scale: 2.5, dx: 6, dy: -12, angle: 10.75},
+equal(pinch(start, [[0, 0], [400, 0]], 0, initial, narrow).scale, 2.5, 'a quarter past the largest');
+equal(pinchTransform(4, 6, -12, 22.5, initial, narrow), {scale: 2.5, dx: 6, dy: -12, angle: 17.5},
     'touchpad uses the same limits and tilt');
 equal(settledRect(initial, 1.5, -120, -80, limits, area), {x: -536, y: 511, width: 480, height: 270},
     'resize about the frame center, then move');

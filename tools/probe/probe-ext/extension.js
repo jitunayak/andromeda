@@ -240,6 +240,7 @@ import {quickSwitch} from './steps/switcher.js';
 import {systemTray} from './steps/system-tray.js';
 import {deskSwipeFollow} from './steps/taskbar-desk-pill.js';
 import {deskSwitchFinish} from './steps/desk-switch-finish.js';
+import {overviewFirstSwipe} from './steps/overview-first-swipe.js';
 import {taskbarDots} from './steps/taskbar-notification-dots.js';
 import {taskbarAlignment, taskbarPosition} from './steps/taskbar-position.js';
 import {taskbarShortcutNumbers} from './steps/taskbar-shortcut-numbers.js';
@@ -2313,6 +2314,8 @@ async function run() {
     check('taskbar: startup lands on desktop', !Main.overview.visible);
     check('taskbar: startup restores hasOverview', Main.sessionMode.hasOverview === true);
     check('taskbar: startup restores panel style', Main.panel.style === null);
+    if (!mode && !lateEnable)
+        await step('overviewFirstSwipe', () => overviewFirstSwipe(ext, check));
     if (!mode)
         await step('animationScale', () => animationScale(ext, check));
     if (lateEnable) {
