@@ -122,9 +122,9 @@ h1 { max-width: 920px; font-family: Sora, sans-serif; font-size: clamp(44px, 7vw
 #search > .seg { align-self: center; }
 .note { text-align: center; }
 .shot { border-radius: 24px; box-shadow: 0 24px 70px rgba(43, 47, 119, 0.2); min-width: 0; width: 100%; }
-.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 24px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 24px; }
 .cards figure { padding: 12px; border-radius: 28px; background: #FFF; display: flex; flex-direction: column; gap: 16px; }
-.cards img, article img { border-radius: 18px; }
+.cards img, .cards video, article img { border-radius: 18px; }
 figcaption { padding: 0 12px 12px; display: flex; flex-direction: column; gap: 6px; }
 figcaption b { font-size: 20px; font-weight: 600; }
 .facts { padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 28px 32px; }
@@ -344,6 +344,7 @@ footer nav a { padding: 10px 0; }
 <button type="button" data-id="departs" aria-pressed="false">Departure</button>
 <button type="button" data-id="lands" aria-pressed="false">Landing</button>
 <button type="button" data-id="focus" aria-pressed="false">Focus</button>
+<button type="button" data-id="warning" aria-pressed="false">Weather warning</button>
 </div>
 <p class="small" id="glancenote"></p>
 </div>
@@ -351,11 +352,15 @@ footer nav a { padding: 10px 0; }
 
 <div class="cards">
 <figure><img class="wide" src="media/overview.webp" width="1600" height="1000" loading="lazy" alt="The desks overview: a desk thumbnail along the top and the open windows of Desktop 1 below"><figcaption><b>Desks</b><span class="small">Named desks for work, school and play, and an overview to move between them.</span></figcaption></figure>
+<figure><div class="view"><video class="wide" id="alttab" src="media/alttab.mp4" poster="media/alttab.webp" width="1440" height="900" muted loop playsinline preload="none" data-auto aria-label="Alt+Tab demo: stepping through windows from two desks, then landing on a photo on the desk named Iceland"></video></div><figcaption><b>Alt+Tab across desks</b><span class="small">See the windows from every desk, or only this one. Alt+` steps through one app's windows.</span></figcaption></figure>
+<figure><img class="wide" src="media/widgets-daily.webp" width="1600" height="1000" loading="lazy" alt="Four widgets on the desktop: Screen time with a chart of the week, News with three headlines, Breaks, and Reminders"><figcaption><b>Widgets for the day</b><span class="small">Your screen time, your next break, the headlines and your reminders.</span></figcaption></figure>
 <figure><img class="wide" src="media/lock.webp" width="1600" height="1000" loading="lazy" alt="The lock screen with a large two-line clock over the wallpaper"><figcaption><b>Lock screen</b><span class="small">A large clock, with an optional boot animation and sign-in screen designed to match.</span></figcaption></figure>
 </div>
 
 <ul class="facts">
-<li><h4>Widgets</h4><p class="small">At a Glance, your next event, weather, photos from this day in earlier years, favorite contacts, notes and timers.</p></li>
+<li><h4>Widgets</h4><p class="small">At a Glance, your next event, weather, photos from this day in earlier years, favorite contacts, stocks, notes and timers.</p></li>
+<li><h4>Picture-in-Picture</h4><p class="small">Floating videos from Firefox, Chrome, Chromium and Brave stay on top and follow you to every desk.</p></li>
+<li><h4>Rewrite (Beta)</h4><p class="small">Select text, press Super + Q and fix it, rephrase it or change its tone, with a local model on your computer.</p></li>
 <li><h4>Quarter tiling</h4><p class="small">Drag a window to a corner to fill a quarter of the screen, or to a side for half.</p></li>
 <li><h4>Gestures</h4><p class="small">Swipe between desks and open the overview with the touchpad or the touchscreen.</p></li>
 <li><h4>Round corners everywhere</h4><p class="small">Every app gets the same round corners, whichever toolkit it was built with.</p></li>
@@ -370,12 +375,13 @@ footer nav a { padding: 10px 0; }
 <p class="eyebrow">Screen saver</p>
 <h2>Something to look at when you step away</h2>
 </div>
-<p class="lede">Thirteen moving pictures, with the time, the weather and your music on top. Come back within 5 seconds and you don't need your password.</p>
+<p class="lede">Thirteen moving pictures, with the time, the weather, your music and what's next on top. Come back within 5 seconds and you don't need your password.</p>
 </div>
-<div class="view"><video class="wide" id="saver" src="media/saver-dunes.mp4" poster="media/saver-dunes.webp" width="1440" height="900" muted loop playsinline preload="none" data-auto></video></div>
+<div class="view"><video class="wide" id="saver" src="media/saver-prism.mp4" poster="media/saver-prism.webp" width="1440" height="900" muted loop playsinline preload="none" data-auto></video></div>
 <p class="small note" id="savernote"></p>
 <div class="walls" id="savers" role="group" aria-label="Choose a screen saver">
-<button type="button" data-id="dunes" aria-pressed="true"><img src="media/thumb-saver-dunes.webp" alt="" loading="lazy"><span>Dunes</span></button>
+<button type="button" data-id="prism" aria-pressed="true"><img src="media/thumb-saver-prism.webp" alt="" loading="lazy"><span>Prism &amp; Ember</span></button>
+<button type="button" data-id="dunes" aria-pressed="false"><img src="media/thumb-saver-dunes.webp" alt="" loading="lazy"><span>Dunes</span></button>
 <button type="button" data-id="tea" aria-pressed="false"><img src="media/thumb-saver-tea.webp" alt="" loading="lazy"><span>Tea Hills</span></button>
 <button type="button" data-id="mountains" aria-pressed="false"><img src="media/thumb-saver-mountains.webp" alt="" loading="lazy"><span>Mountains</span></button>
 <button type="button" data-id="seashore" aria-pressed="false"><img src="media/thumb-saver-seashore.webp" alt="" loading="lazy"><span>Seashore</span></button>
@@ -383,7 +389,6 @@ footer nav a { padding: 10px 0; }
 <button type="button" data-id="galaxy" aria-pressed="false"><img src="media/thumb-saver-galaxy.webp" alt="" loading="lazy"><span>Andromeda</span></button>
 <button type="button" data-id="earth" aria-pressed="false"><img src="media/thumb-saver-earth.webp" alt="" loading="lazy"><span>Earth</span></button>
 <button type="button" data-id="jupiter" aria-pressed="false"><img src="media/thumb-saver-jupiter.webp" alt="" loading="lazy"><span>Jupiter</span></button>
-<button type="button" data-id="prism" aria-pressed="false"><img src="media/thumb-saver-prism.webp" alt="" loading="lazy"><span>Prism &amp; Ember</span></button>
 <button type="button" data-id="overlap" aria-pressed="false"><img src="media/thumb-saver-overlap.webp" alt="" loading="lazy"><span>Overlap</span></button>
 <button type="button" data-id="photos" aria-pressed="false"><img src="media/thumb-saver-photos.webp" alt="" loading="lazy"><span>Photos</span></button>
 <button type="button" data-id="drift" aria-pressed="false"><img src="media/thumb-saver-drift.webp" alt="" loading="lazy"><span>Drift</span></button>
@@ -406,9 +411,9 @@ footer nav a { padding: 10px 0; }
 <div>
 <p class="eyebrow">Video tour</p>
 <h3>See it move</h3>
-<p>At a Glance, app drawer search, Glint, colors, frosted glass, desks, widgets, Phone Link, tiling and more, in under two minutes.</p>
+<p>At a Glance, app drawer search, Glint, colors, frosted glass, desks, widgets, Phone Link, tiling, the screen saver and more, in about two minutes.</p>
 </div>
-<video controls playsinline preload="none" poster="shots/tour-poster.webp?v=14" src="shots/andromeda-tour.mp4?v=15" aria-label="A silent tour of Andromeda, under two minutes long: At a Glance, app drawer search, Quick Settings, Glint with Gemini, ChatGPT, Claude or local models, wallpaper colors, frosted glass, desks, widgets, Drop-in, clipboard history, Stash, Phone Link, Swoop Share, snap layouts, taskbar layouts and Magic Lamp minimize"></video>
+<video controls playsinline preload="none" poster="shots/tour-poster.webp?v=14" src="shots/andromeda-tour.mp4?v=16" aria-label="A silent tour of Andromeda, about two minutes long: At a Glance with weather warnings, app drawer search, Quick Settings, Glint with Gemini, ChatGPT, Claude or local models, wallpaper colors, frosted glass, desks, Alt+Tab, widgets, Drop-in, clipboard history, Stash, Phone Link, Swoop Share, snap layouts, taskbar layouts, Magic Lamp minimize and the screen saver with a swimming betta"></video>
 </div>
 </div>
 </section>
@@ -465,7 +470,7 @@ footer nav a { padding: 10px 0; }
 <a href="https://github.com/kentallenduke/andromeda#keyboard-shortcuts">Shortcuts</a>
 <a href="https://github.com/kentallenduke/andromeda#privacy">Privacy</a>
 </nav>
-<p class="credits">Photos: Palouse hills by <a href="https://commons.wikimedia.org/wiki/File:PalouseHillsFromSteptoeButteMay2017-10.jpg">Caleb Riston</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), the Andromeda galaxy by <a href="https://commons.wikimedia.org/wiki/File:Andromeda_Galaxy_2025.png">Brody Wesner</a> (CC0), Earth by <a href="https://images.nasa.gov/details/art002e023506">NASA / Artemis II</a>, the <a href="https://commons.wikimedia.org/wiki/File:Pillars_of_Creation_(NIRCam_Image).jpg">Pillars of Creation</a>, <a href="https://commons.wikimedia.org/wiki/File:Rho_Ophiuchi_(NIRCam_Image)_(2023-128).png">Rho Ophiuchi</a> and the <a href="https://commons.wikimedia.org/wiki/File:NASA%E2%80%99s_Webb_Reveals_Cosmic_Cliffs,_Glittering_Landscape_of_Star_Birth.jpg">Cosmic Cliffs</a> by NASA, ESA, CSA and STScI (Rho Ophiuchi: K. Pontoppidan). Screen savers, made from changed versions of <a href="https://commons.wikimedia.org/wiki/File:Libya_5230_Wan_Caza_Dunes_Luca_Galuzzi_2007.jpg">Wan Caza dunes</a> by Luca Galuzzi, www.galuzzi.it (<a href="https://creativecommons.org/licenses/by-sa/2.5/">CC BY-SA 2.5</a>), <a href="https://commons.wikimedia.org/wiki/File:Farm_Fields_of_Munnar_(Unsplash).jpg">Farm Fields of Munnar</a> by Ravi Pinisetti (CC0), <a href="https://commons.wikimedia.org/wiki/File:Arc_of_the_Galaxy_-_Flickr_-_snowpeak.jpg">Arc of the Galaxy</a> by John Fowler (<a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>), <a href="https://commons.wikimedia.org/wiki/File:Seaside_Beach_-_October_2022_-_Sarah_Stierch_05.webm">Seaside Beach</a> by Sarah Stierch (CC BY 4.0), a <a href="https://commons.wikimedia.org/wiki/File:Jupiter_map_by_Askaniy.jpg">Jupiter map</a> by Askaniy Anpilogov and Björn Jónsson and the <a href="https://commons.wikimedia.org/wiki/File:FullMoon2010.jpg">full Moon</a> by Gregory H. Revera (both <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>), clouds by <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a> (CC BY 4.0) and Earth by NASA; the clips made from CC BY-SA works are <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Photos shown in them: <a href="https://commons.wikimedia.org/wiki/File:Lady_fern_at_Myrstigen_trail_1.jpg">Lady fern</a> by W.carter (CC0) and the <a href="https://images.nasa.gov/details/art002e009281">Moon</a> by NASA / Artemis II.</p>
+<p class="credits">Photos: <a href="https://commons.wikimedia.org/wiki/File:Vestrahorn_at_sunset_(3-41_pm)_-_Flickr_-_G%C3%A9rard_Cachon.jpg">Vestrahorn</a> by Gérard Cachon (<a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>), <a href="https://commons.wikimedia.org/wiki/File:Long_exposure_at_sea_sunset_in_Paklenica.jpg">Paklenica</a> by Dreamy Pixel (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), Palouse hills by <a href="https://commons.wikimedia.org/wiki/File:PalouseHillsFromSteptoeButteMay2017-10.jpg">Caleb Riston</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), the Andromeda galaxy by <a href="https://commons.wikimedia.org/wiki/File:Andromeda_Galaxy_2025.png">Brody Wesner</a> (CC0), Earth by <a href="https://images.nasa.gov/details/art002e023506">NASA / Artemis II</a>, the <a href="https://commons.wikimedia.org/wiki/File:Pillars_of_Creation_(NIRCam_Image).jpg">Pillars of Creation</a>, <a href="https://commons.wikimedia.org/wiki/File:Rho_Ophiuchi_(NIRCam_Image)_(2023-128).png">Rho Ophiuchi</a> and the <a href="https://commons.wikimedia.org/wiki/File:NASA%E2%80%99s_Webb_Reveals_Cosmic_Cliffs,_Glittering_Landscape_of_Star_Birth.jpg">Cosmic Cliffs</a> by NASA, ESA, CSA and STScI (Rho Ophiuchi: K. Pontoppidan). Screen savers, made from changed versions of <a href="https://commons.wikimedia.org/wiki/File:Libya_5230_Wan_Caza_Dunes_Luca_Galuzzi_2007.jpg">Wan Caza dunes</a> by Luca Galuzzi, www.galuzzi.it (<a href="https://creativecommons.org/licenses/by-sa/2.5/">CC BY-SA 2.5</a>), <a href="https://commons.wikimedia.org/wiki/File:Farm_Fields_of_Munnar_(Unsplash).jpg">Farm Fields of Munnar</a> by Ravi Pinisetti (CC0), <a href="https://commons.wikimedia.org/wiki/File:Arc_of_the_Galaxy_-_Flickr_-_snowpeak.jpg">Arc of the Galaxy</a> by John Fowler (<a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>), <a href="https://commons.wikimedia.org/wiki/File:Seaside_Beach_-_October_2022_-_Sarah_Stierch_05.webm">Seaside Beach</a> by Sarah Stierch (CC BY 4.0), a <a href="https://commons.wikimedia.org/wiki/File:Jupiter_map_by_Askaniy.jpg">Jupiter map</a> by Askaniy Anpilogov and Björn Jónsson and the <a href="https://commons.wikimedia.org/wiki/File:FullMoon2010.jpg">full Moon</a> by Gregory H. Revera (both <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>), clouds by <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a> (CC BY 4.0) and Earth by NASA; the clips made from CC BY-SA works are <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Photos shown in them: <a href="https://commons.wikimedia.org/wiki/File:Lady_fern_at_Myrstigen_trail_1.jpg">Lady fern</a> by W.carter (CC0) and the <a href="https://images.nasa.gov/details/art002e009281">Moon</a> by NASA / Artemis II.</p>
 </div>
 </footer>
 
@@ -625,7 +630,7 @@ function choose(group, pick, {view = null, src = null, also = null, every = 2000
   // Clips move on when they end.
   if (video) screen.addEventListener('ended', () => { if (running()) select(next()); else if (cycling) screen.play().catch(() => {}); });
 }
-if (!still) videoButton($('qsedit'));
+if (!still) { videoButton($('qsedit')); videoButton($('alttab')); }
 
 const layout = ': the Up next widget on the left, folders and Andromeda Settings on the right, the top bar and the taskbar';
 choose('times', id => {
@@ -688,6 +693,7 @@ const glances = {
   departs: ['a flight to Denver that departs at 3:00 PM', 'Flights in your calendar show from 3 hours before departure.'],
   lands: ['a flight to Denver that lands in 1 hour 20 minutes', 'In the air, it counts down to landing.'],
   focus: ['a focus session with 18 minutes left', 'The time left in your focus session or break, at the top of your day.'],
+  warning: ['a severe thunderstorm warning until 3:38 PM, with a Details button', 'Weather warnings from the US National Weather Service, with what to do. For places in the US and its territories.'],
 };
 function showGlance(id) {
   showImage($('glance'), `media/glance-${id}.webp`, `The calendar open from the clock, with the month, the weather and today\u2019s events. At a Glance shows ${glances[id][0]}.`);
@@ -705,7 +711,7 @@ const savers = {
   galaxy: ['the Andromeda galaxy', 'The galaxy next door, and where the name comes from.'],
   earth: ['Earth, half in daylight', 'See where it\u2019s day and night right now, with city lights on the dark side.'],
   jupiter: ['Jupiter with a glowing aurora', 'Jupiter\u2019s clouds, with an aurora over the pole.'],
-  prism: ['glass triangles on violet', 'The default, in Andromeda\u2019s own colors.'],
+  prism: ['a betta fish swimming through glass triangles on violet', 'The default, in Andromeda\u2019s own colors. A betta swims through the glass, turns and comes up close.'],
   overlap: ['a big clock with overlapping digits', 'A clock you can read from across the room.'],
   photos: ['a photo of the Moon filling the screen', 'Your own photos, one at a time.'],
   drift: ['photos and glass shapes drifting past', 'Your own photos, drifting by.'],
@@ -720,7 +726,7 @@ function showSaver(id) {
   video.setAttribute('aria-label', `The screen saver: ${savers[id][0]}, with the time and the weather`);
   $('savernote').textContent = savers[id][1];
 }
-showSaver('dunes');
+showSaver('prism');
 choose('savers', showSaver, {view: 'saver'});
 
 const labels = {
