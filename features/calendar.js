@@ -13,6 +13,7 @@ import {formatTime} from 'resource:///org/gnome/shell/misc/dateUtils.js';
 import {wantsLightClass, connectShellStyle, disconnectShellStyle} from '../lib/shellStyle.js';
 import {deferIconScales} from '../lib/deskIcon.js';
 import {addDeviceHairline} from '../lib/hairline.js';
+import {CalendarDetailsLayout} from '../lib/calendarLayout.js';
 import {bindCardScrollbar} from '../lib/cardScrollbar.js';
 import {quietFocus} from '../lib/quietFocus.js';
 import {configureShadeReveal} from '../lib/shadeReveal.js';
@@ -84,13 +85,14 @@ export class CalendarFeature {
         this._calendar.x_align = Clutter.ActorAlign.CENTER;
         this._panel.add_child(this._stable(new St.Bin({
             style_class: 'chromeos-calendar-month', child: this._calendar,
+            y_align: Clutter.ActorAlign.START,
         })));
         this._releaseIconScales = deferIconScales(this._calendarArea);
         this._panel.add_child(this._stable(new St.Widget({
             style_class: 'chromeos-calendar-column-divider', y_expand: true,
         })));
         this._right = this._stable(new St.Widget({
-            style_class: 'chromeos-calendar-details', layout_manager: new Clutter.BinLayout(),
+            style_class: 'chromeos-calendar-details', layout_manager: new CalendarDetailsLayout(),
         }));
         this._panel.add_child(this._right);
         setGlanceCalendarArea(menu.menu, this._right, id => this._showAlert(id));
@@ -103,6 +105,7 @@ export class CalendarFeature {
             this._views[name] = view;
         }
         this._buildDay();
+        this._right.layout_manager.setDay(this._views.day, this._eventsScroll);
         this._buildWeather();
         this._buildClocks();
         this._showView('day', false);
@@ -143,6 +146,8 @@ export class CalendarFeature {
         });
         this._watch(this._weatherClient, 'changed', () => this._syncWeather());
         this._watch(this._calendar, 'selected-date-changed', () => {
+            // Stock freezes the popup's size for days other than today.
+            content.layout_manager.frozen = false;
             this._syncDate();
             queueStyles();
         });

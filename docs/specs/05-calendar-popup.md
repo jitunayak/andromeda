@@ -299,3 +299,17 @@ GNOME can dispatch CalendarServer name-owner and property changes while it saves
 after destroying the date menu. The stock month grid and events list were still subscribed.
 Session cleanup disconnects those event-source signals before the Shell destroys the menu.
 On ordinary disable, the restored stock calendar continues to receive event updates.
+
+## Rev 8: the sheet grows for the event list (user request 2026-12-28)
+
+"The calendar can be taller if it can add room to the list of events." With an At a Glance card and
+world clocks, the fixed sheet left about one row for events. This replaces Rev 2's "The height never changes".
+
+- The content stays 328 until the selected day's events don't fit, then grows downward to at most 484
+  (three more rows; 496 outside). Longer lists scroll. The month stays at the top.
+- Only the event list changes the height. Weather, Clocks and an open alert keep the Day view's height.
+- Stock freezes the popup's size for days other than today, so `frozen` is set back to false after each date
+  change, as before Rev 2.
+- The change is immediate, with no height animation. `lib/calendarLayout.js` holds the limits.
+- **Probe (`calendarResize`):** 340 for a quiet day, 496 with scrolling for 20 events, in between and without
+  scrolling for five, the same height in Clocks, and 340 again after the events go.

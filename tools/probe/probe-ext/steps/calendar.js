@@ -2,7 +2,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {bouncerKeyboardDevice, checkKeyboardMenuFocus, checkSoftShadow, log, poll, wait} from '../common.js';
 
-// Spec 05 Rev 2: events scroll inside the same 672 x 340 sheet in every view.
+// Spec 05 Rev 8: the 672 x 340 sheet grows to 496 for the events, then the list scrolls.
 async function calendarResize(ext, check) {
     const feature = ext.stateObj._features.get('calendar');
     if (!feature) {
@@ -36,18 +36,32 @@ async function calendarResize(ext, check) {
             await wait(300);
             check(`spec05: selected-day-${day.getDate()}-rows`, feature._view === 'day' &&
                 feature._events.get_n_children() === (day === busy ? eventCount : 1));
-            if (day === busy)
+            if (day === busy) {
                 check('spec05: many-events-scroll-inside-sheet', feature._eventsScroll.vscrollbar_visible);
+                const monthTop = feature._calendar.get_transformed_position()[1];
+                check('spec05: month-stays-at-the-top', Math.abs(monthTop - feature._panel.get_transformed_position()[1]) <= 1);
+            }
             heights.push(menu.box.height / scale);
         }
         log(`calendar-resize: heights=${heights.join(',')}`);
-        check('spec05: same-height-with-few-and-many-events', heights.every(height => Math.abs(height - 340) <= 1));
+        check('spec05: sheet-grows-for-many-events-only', [340, 496, 340].every((height, i) => Math.abs(heights[i] - height) <= 1));
+        feature._calendar.setDate(busy, false);
+        eventCount = 5;
+        source.emit('changed');
+        await wait(300);
+        const grown = menu.box.height / scale;
+        check('spec05: sheet-fits-five-events-without-scrolling', !feature._eventsScroll.vscrollbar_visible &&
+            grown > 341 && grown < 496, {grown});
+        feature._showView('clocks', false);
+        await wait(300);
+        check('spec05: details-keep-the-grown-height', Math.abs(menu.box.height / scale - grown) <= 1);
+        feature._showView('day', false);
         check('spec05: fixed-calendar-width', Math.abs(menu.box.width / scale - 672) <= 1);
         feature._calendar.setDate(busy, false);
         eventCount = 1;
         source.emit('changed');
         await wait(300);
-        check('spec05: same-height-after-async-events', feature._events.get_n_children() === 1 &&
+        check('spec05: sheet-shrinks-after-async-events', feature._events.get_n_children() === 1 &&
             Math.abs(menu.box.height / scale - 340) <= 1);
         feature._showView('weather');
         feature._showView('clocks');

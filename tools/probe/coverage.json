@@ -1307,7 +1307,7 @@
       "secs": {"focus": 3}
     },
     "calendar": {
-      "globs": ["features/calendar.js", "lib/sessionCleanup.js"],
+      "globs": ["features/calendar.js", "lib/calendarLayout.js", "lib/sessionCleanup.js"],
       "css": ["andromeda-calendar", "andromeda-date-menu"],
       "steps": ["calendarResize"],
       "modes": [],

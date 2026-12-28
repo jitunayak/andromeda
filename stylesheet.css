@@ -1847,7 +1847,7 @@
     background-color: rgba(56, 56, 59, 0.9);
 }
 
-/* Spec 05 Rev 2: 660 x 328 content plus the sheet's 6px inset. */
+/* Spec 05 Rev 8: 660 x 328-484 content (lib/calendarLayout.js) plus the sheet's 6px inset. */
 .popup-menu-content.chromeos-calendar-menu {
     border-width: 0;
     box-shadow: none;
@@ -1871,7 +1871,6 @@
 
 .chromeos-calendar-panel {
     width: 660px;
-    height: 328px;
     spacing: 0;
     color: #E3E3E3;
 }
@@ -1890,7 +1889,6 @@
 
 .chromeos-calendar-details {
     width: 315px;
-    height: 328px;
 }
 
 .chromeos-calendar-divider {
