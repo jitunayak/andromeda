@@ -189,6 +189,7 @@ import {motion} from './steps/motion-traces.js';
 import {swipeStuck} from './steps/motion.js';
 import {notificationBanners, notificationCards} from './steps/notification-banners.js';
 import {notificationCopyCode} from './steps/notification-copy-code.js';
+import {notificationHistory} from './steps/notification-history.js';
 import {readyNotifications} from './steps/notification-delivery.js';
 import {notificationPerformance, notificationRetention} from './steps/notification-retention.js';
 import {emptyNotifications, notificationSwipeMotion} from './steps/notification-swipe.js';
@@ -3249,6 +3250,7 @@ async function run() {
     await step('notifications', () => notifications(ext));
     await step('notificationUrgentOrder', () => notificationUrgentOrder(ext, check));
     await step('emptyNotifications', () => emptyNotifications(ext, check));
+    await step('notificationHistory', () => notificationHistory(ext, check));
     await step('notificationCopyCode', async () => {
         const requested = Number(GLib.getenv('PROBE_SCALE') || 1);
         const restoreScale = requested === 1 ? null

@@ -16,6 +16,8 @@ import {holdStable} from '../../lib/a11y.js';
 import {styleNotificationCardAction} from '../../lib/notificationCardContent.js';
 import {addOverflowButton, removeEmptyNotificationButtonRow, wrapNotificationAddAction} from '../../lib/notificationOverflow.js';
 import {findPhoneNotificationLink, HIDDEN_PHONE_CODE_BODY, isHiddenPhoneNotification, phoneNotificationApp} from '../../lib/phoneNotificationSections.js';
+import {activateApp, findPhoneApp, openUri} from '../../lib/openPhoneApp.js';
+import {phonePackage} from '../../lib/phoneApps.js';
 import {canOpenQuickShareLink} from '../../lib/quickShare.js';
 
 const APP_ID = 'org.gnome.Andromeda.Phone';
@@ -29,6 +31,10 @@ const BUZZ_INTERVAL_US = 1500 * 1000;
 const WITHDRAWAL_WINDOW_US = 1000 * 1000;
 const WITHDRAWAL_CACHE_SIZE = 256;
 const STOCK_BUTTONS = 3;
+// How long a card waits to see that its app or link has opened.
+const OPEN_WAIT_S = 20;
+// The daemon's own cards. Everything else came from an app on the phone.
+const DAEMON_CARDS = new Set(['pair-request', 'call', 'battery-low']);
 
 function decodeIcon(bytes, cancellable, done) {
     const loader = Gly.Loader.new_for_bytes(bytes);
@@ -123,13 +129,16 @@ export class PhoneNotifications {
             notification.gicon = PHONE_ICON;
         const match = own && (REPLY_REGEX.exec(notification.id) ?? DEVICE_REGEX.exec(notification.id));
         const record = {reply: null, link: null, linkIdle: 0, addingLink: false,
-            destroy: 0, hide: 0, phoneApp: notification.phoneApp, iconCheck: null};
+            destroy: 0, hide: 0, phoneApp: notification.phoneApp, iconCheck: null, mirrored: false, opening: null};
         let key, buzz;
         if (match) {
             if (isHiddenPhoneNotification(notification.body))
                 notification.body = HIDDEN_PHONE_CODE_BODY;
             notification.phoneApp = phoneNotificationApp(notification._serialized?.lookup_value('category', null)?.unpack());
             [, notification.deviceId, notification.remoteId, notification.requestReplyId] = match;
+            // An app can come without a name.
+            record.mirrored = Boolean(notification.phoneApp || phonePackage(notification.remoteId)) &&
+                !notification._defaultAction && !DAEMON_CARDS.has(notification.remoteId);
             const silent = this._silent && notification.remoteId !== 'call' && notification.remoteId !== 'pair-request';
             if (added && silent)
                 notification.urgency = MessageTray.Urgency.LOW;
@@ -172,6 +181,8 @@ export class PhoneNotifications {
             this._orderActions(notification);
         if (match && notification.remoteId !== 'pair-request' && notification.remoteId !== 'call')
             this._watchLink(notification, record);
+        if (record.mirrored)
+            this._overrideActivation(notification);
         if (notification.remoteId === 'pair-request' && this.panelShowsPairing?.())
             this._hide(notification);
         if (own && notification.gicon instanceof Gio.BytesIcon)
@@ -246,16 +257,18 @@ export class PhoneNotifications {
         record.addingLink = true;
         try {
             const action = notification.addAction(host.length > 30 ? 'Open link' : `Open ${host}`,
-                () => this._openLink(notification));
+                () => {});
+            this._overrideOpenAction(notification, action);
             link.action = action;
             action.andromedaAccessibleName = `Open link to ${host}`;
         } finally {
             record.addingLink = false;
         }
-        this._overrideLinkActivation(notification);
+        if (!record.mirrored)
+            this._overrideActivation(notification);
     }
 
-    _overrideLinkActivation(notification) {
+    _overrideActivation(notification) {
         const feature = this;
         const original = notification.activate;
         // stock: ui/messageTray.js Notification
@@ -263,32 +276,106 @@ export class PhoneNotifications {
             if (feature._active && this.activate === activate && isUserSession(Main.sessionMode)) {
                 if (feature._expandLinkStack(this))
                     return;
-                if (feature._openLink(this))
-                    return MessageTray.Notification.prototype.activate.call(this);
+                const record = feature._notifications.get(this);
+                if (record && feature._open(this, record))
+                    return;
+                if (record?.mirrored) {
+                    // Dismissing it would clear it on the phone too, with nothing opened.
+                    feature._showOpenOnPhone(this);
+                    return;
+                }
             }
             return original.call(this);
         };
+    }
+
+    // Opens the link or app of a card. False when there is nothing to open. Dismissing the card clears it
+    // on the phone too, so that waits until something has opened.
+    _open(notification, record) {
+        if (record.opening)
+            return true;
+        const uri = this._linkUri(notification, record);
+        const target = uri ? {uri} : record.mirrored ? findPhoneApp(phonePackage(notification.remoteId)) : null;
+        if (!target)
+            return false;
+        const {title, body} = notification;
+        const opening = record.opening = {app: null, timer: 0};
+        // opened: null when it isn't known.
+        const finish = opened => {
+            if (record.opening !== opening)
+                return;
+            this._stopOpening(record);
+            if (!isUserSession(Main.sessionMode))
+                return;
+            // Text that arrived meanwhile hasn't been seen: keep that card.
+            if (opened && notification.title === title && notification.body === body)
+                MessageTray.Notification.prototype.activate.call(notification);
+            else if (opened === false)
+                this._showOsd("Couldn't open it. The notification is still here.");
+        };
+        opening.timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, OPEN_WAIT_S, () => {
+            opening.timer = 0;
+            finish(null);
+            return GLib.SOURCE_REMOVE;
+        });
+        if (target.uri) {
+            openUri(target.uri).then(finish);
+            return true;
+        }
+        try {
+            const app = opening.app = activateApp(target.desktopId);
+            // Shell doesn't report a failed start. A window is the proof.
+            app?.connectObject('windows-changed', () => app.get_n_windows() && finish(true), record);
+            if (!app || app.get_n_windows())
+                finish(Boolean(app));
+        } catch {
+            finish(false);
+        }
+        return true;
+    }
+
+    _stopOpening(record) {
+        const {opening} = record;
+        record.opening = null;
+        if (opening?.timer)
+            GLib.source_remove(opening.timer);
+        opening?.app?.disconnectObject(record);
     }
 
     _expandLinkStack(notification) {
         return this.expandPhoneStack?.(notification);
     }
 
-    _openLink(notification) {
-        if (!this._active || !isUserSession(Main.sessionMode))
-            return false;
-        const record = this._notifications.get(notification);
-        const uri = record?.link?.uri;
-        if (!uri || !canOpenQuickShareLink(uri) ||
-            (record.linkIdle && this._findLink(notification)?.uri !== uri))
-            return false;
-        Gio.AppInfo.launch_default_for_uri_async(uri, global.create_app_launch_context(0, -1), null,
-            (_source, result) => {
-                try { Gio.AppInfo.launch_default_for_uri_finish(result); } catch {
-                    console.warn('andromeda: Phone Link could not open a link');
-                }
-            });
-        return true;
+    _showOpenOnPhone(notification) {
+        this._showOsd(`Open ${notification.phoneApp || 'it'} on your phone`);
+    }
+
+    _showOsd(text) {
+        const monitor = global.display.get_current_monitor();
+        if (!Main.layoutManager.monitors[monitor]?.inFullscreen)
+            Main.osdWindowManager.showOne(monitor, PHONE_ICON, text);
+    }
+
+    // The link to open, or null while there is none or it is about to change.
+    _linkUri(notification, record) {
+        const uri = record.link?.uri;
+        return uri && canOpenQuickShareLink(uri) &&
+            (!record.linkIdle || this._findLink(notification)?.uri === uri) ? uri : null;
+    }
+
+    // Stock dismisses the card right after a button's callback. The Open button waits as a click does.
+    _overrideOpenAction(notification, action) {
+        const feature = this;
+        const original = action.activate;
+        // stock: ui/messageTray.js Action
+        action.activate = function (...args) {
+            const record = feature._notifications.get(notification);
+            if (feature._active && record?.link?.action === action && isUserSession(Main.sessionMode)) {
+                feature._open(notification, record);
+                return;
+            }
+            original.apply(this, args);
+        };
     }
 
     _removeLink(notification, record, removeAction) {
@@ -296,7 +383,8 @@ export class PhoneNotifications {
         if (!link)
             return;
         record.link = null;
-        delete notification.activate;
+        if (!record.mirrored)
+            delete notification.activate;
         if (removeAction && link.action)
             notification.removeAction(link.action);
     }
@@ -306,7 +394,10 @@ export class PhoneNotifications {
         if (record.linkIdle)
             GLib.source_remove(record.linkIdle);
         record.linkIdle = 0;
+        this._stopOpening(record);
         this._removeLink(notification, record, removeAction);
+        if (record.mirrored)
+            delete notification.activate;
     }
 
     _addAction(message, action, original) {

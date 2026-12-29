@@ -2931,7 +2931,7 @@ function extensionRoleRules(c, scheme, light, dark, dotFiles = new Map()) {
     css += rule('.quick-insert-hairline', {'background-color': ink.divider});
     const rewriteStyle = '.quick-insert-rewrite-style';
     for (const selector of ['.quick-insert-end', '.quick-insert-category-tab', '.quick-insert-tab', rewriteStyle,
-        '.quick-insert-row', '.quick-insert-cell', '.quick-insert-open',
+        '.quick-insert-row', '.quick-insert-history-row', '.quick-insert-history-action', '.quick-insert-cell', '.quick-insert-open',
         '.quick-insert-row .quick-insert-snippet-edit', snippetAction]) {
         css += rule(selector, {'background-color': selector === rewriteStyle ? rgba(argbOf(tile), 0.72) : 'transparent'});
         css += rule(`${selector}:hover`, {'background-color': rgba(c.onSurface, 0.08)});

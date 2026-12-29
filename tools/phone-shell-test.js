@@ -7,6 +7,7 @@ import {findCode} from '../lib/copyCode.js';
 import {findPhoneNotificationLink, HIDDEN_PHONE_CODE_BODY, isHiddenPhoneNotification, phoneNotificationApp} from '../lib/phoneNotificationSections.js';
 import {PhonePairing} from '../lib/phoneState.js';
 import {notificationSound} from '../lib/alertSounds.js';
+import {phoneAppTarget, phonePackage} from '../lib/phoneApps.js';
 import {canOpenQuickShareLink} from '../lib/quickShare.js';
 import {isUserSession} from '../lib/sessionMode.js';
 
@@ -208,6 +209,10 @@ export async function phoneShellTests(root, assert, Signals) {
         open() { stockOpens++; }
     }
     let stockActions = 0, stockOpens = 0;
+    const settle = async () => {
+        for (let i = 0; i < 10; i++)
+            await null;
+    };
     class Message {
         constructor(notification) {
             this.notification = notification;
@@ -256,18 +261,19 @@ export async function phoneShellTests(root, assert, Signals) {
         call(...args) { sent.push(args); args.at(-1)({call_finish() {}}, {}); },
     }}, AppInfo: {
         launch_default_for_uri_async(uri, context, cancellable, callback) { launches.push({uri, context, cancellable, callback}); },
-        launch_default_for_uri_finish(ok) { if (!ok) throw new Error('Handler failure'); },
+        launch_default_for_uri_finish(ok) { if (!ok) throw new Error('Handler failure'); return true; },
     }, DBusCallFlags: Gio.DBusCallFlags, File: Gio.File, FileIcon: Gio.FileIcon, ThemedIcon: Gio.ThemedIcon,
         BytesIcon: Gio.BytesIcon, Cancellable: Gio.Cancellable, Settings: class {
             constructor({schema_id}) { assert(schema_id === 'org.gnome.desktop.notifications', 'checks the banner schema'); }
             get_boolean(key) { return key === 'show-banners' && showBanners; }
         }};
-    const idles = new Map();
+    const idles = new Map(), waits = new Map();
     let nextIdle = 0;
     const glib = Object.create(GLib, {
         get_monotonic_time: {value: () => now},
         idle_add: {value: (_priority, callback) => { idles.set(++nextIdle, callback); return nextIdle; }},
-        source_remove: {value: id => { if (!idles.delete(id)) GLib.source_remove(id); }},
+        timeout_add_seconds: {value: (_priority, _seconds, callback) => { waits.set(++nextIdle, callback); return nextIdle; }},
+        source_remove: {value: id => { if (!idles.delete(id) && !waits.delete(id)) GLib.source_remove(id); }},
     });
     const flushIdles = () => {
         for (const [id, flush] of idles) {
@@ -293,10 +299,13 @@ export async function phoneShellTests(root, assert, Signals) {
         },
     };
     const st = {BoxLayout: Widget, Button: Widget, Entry, ClipboardType: {CLIPBOARD: 1}};
-    const main = {messageTray: tray, sessionMode};
+    const osds = [];
+    const main = {messageTray: tray, sessionMode, layoutManager: {monitors: [{inFullscreen: false}]},
+        osdWindowManager: {showOne: (_monitor, _icon, label) => osds.push(label)}};
     const focusGroups = new Set();
     const shellGlobal = {
         get_current_time: () => 10,
+        display: {get_current_monitor: () => 0},
         stage: {set_key_focus: setKeyFocus},
         focus_manager: {
             add_group: row => focusGroups.add(row),
@@ -313,17 +322,25 @@ export async function phoneShellTests(root, assert, Signals) {
         'lib/notificationOverflow.js', ['NotificationMessage', 'Clutter', 'St', 'global', 'holdStable', 'stable'],
         [Message, {Orientation: {VERTICAL: 1}, ActorAlign: {END: 1}}, st, shellGlobal, holdStable, actor => actor],
         '({wrapNotificationAddAction, addOverflowButton, removeEmptyNotificationButtonRow})');
+    const activatedApps = [];
+    const signalApp = Object.assign(new ObjectSignals(), {windows: 0, get_n_windows() { return this.windows; },
+        activate() { activatedApps.push('signal.desktop'); }});
+    const {activateApp, findPhoneApp, openUri} = load(root, 'lib/openPhoneApp.js', ['Gio', 'Shell', 'phoneAppTarget', 'global', 'console'],
+        [fakeGio, {AppSystem: {get_default: () => ({
+            get_installed: () => [{should_show: () => true, get_id: () => 'signal.desktop', get_display_name: () => 'Signal'}],
+            lookup_app: id => id === 'signal.desktop' ? signalApp : null,
+        })}}, phoneAppTarget, shellGlobal, {warn: message => warnings.push(message)}], '({activateApp, findPhoneApp, openUri})');
     const featureClass = load(root, 'addons/phone-link/notifications.js',
         ['Gio', 'GLib', 'Gly', 'GObject', 'St', 'Main', 'MessageTray', 'NotificationDaemon', 'global',
             'wrapNotificationAddAction', 'HIDDEN_PHONE_CODE_BODY', 'isHiddenPhoneNotification', 'phoneNotificationApp',
             'findPhoneNotificationLink', 'canOpenQuickShareLink', 'styleNotificationCardAction',
-            'addOverflowButton', 'removeEmptyNotificationButtonRow', 'holdStable', 'console'],
+            'addOverflowButton', 'removeEmptyNotificationButtonRow', 'holdStable', 'activateApp', 'findPhoneApp', 'openUri', 'phonePackage', 'console'],
         [fakeGio, glib, {Loader: {new_for_bytes: () => loader}}, GObject, st, main,
             {Notification: BaseNotification, NotificationDestroyedReason, Urgency}, {GtkNotificationDaemonAppSource: Source}, shellGlobal,
             wrapNotificationAddAction, HIDDEN_PHONE_CODE_BODY, isHiddenPhoneNotification, phoneNotificationApp,
             findPhoneNotificationLink, canOpenQuickShareLink,
             styleNotificationCardAction, addOverflowButton, removeEmptyNotificationButtonRow, holdStable,
-            {warn: message => warnings.push(message)}], 'PhoneNotifications');
+            activateApp, findPhoneApp, openUri, phonePackage, {warn: message => warnings.push(message)}], 'PhoneNotifications');
     // This is Andromeda's existing per-instance tray wrapper, capturing stock.
     const stockAdd = own.addNotification;
     let resized = 0;
@@ -729,21 +746,115 @@ export async function phoneShellTests(root, assert, Signals) {
         'a collapsed tray stack expands even when its notification has a mapped banner');
     stackCollapsed = false;
     byCard.activate();
+    byCard.activate();
+    assert(launches.length === 1 && !byCard.destroyed && sent.length === beforeCard, 'a card waits for its link, and opens it once');
+    launches[0].callback(null, true);
+    await settle();
     tray._banner = null;
-    assert(expanded.length === 3 && expanded[2] === byCard &&
+    assert(expanded.length === 4 && expanded[2] === byCard &&
         launches.length === 1 && launches[0].uri === uri && launches[0].context === launchContext &&
         launches[0].cancellable === null && stockOpens === 3 && activated === 1 &&
         byCard.destroyed === NotificationDestroyedReason.DISMISSED && sent.length === beforeCard + 1 &&
         sent.at(-1)[4].deep_unpack()[1][0].deep_unpack()[1] === 'closeNotification',
     'a linked card launches once, skips the application, and dismisses the phone notification');
-    launches[0].callback(null, true);
     const byButton = post('device|by-button');
     const buttonView = new Message(byButton);
     buttonView._actions.get(openAction(byButton)).emit('clicked');
-    assert(launches.length === 2 && launches[1].uri === uri && byButton.destroyed === NotificationDestroyedReason.DISMISSED &&
-        sent.length === beforeCard + 2, 'the Open button shares the launch and stock dismissal');
+    assert(launches.length === 2 && launches[1].uri === uri && !byButton.destroyed, 'the Open button waits for its link too');
     launches[1].callback(null, false);
-    assert(warnings.join() === 'andromeda: Phone Link could not open a link', 'launch failures log only the fixed message');
+    await settle();
+    assert(!byButton.destroyed && sent.length === beforeCard + 1 && !waits.size &&
+        osds.splice(0).join() === "Couldn't open it. The notification is still here.", 'and keeps the card when that fails');
+    assert(warnings.join() === 'andromeda: could not open a notification link', 'launch failures log only the fixed message');
+    buttonView._actions.get(openAction(byButton)).emit('clicked');
+    launches[2].callback(null, true);
+    await settle();
+    assert(byButton.destroyed === NotificationDestroyedReason.DISMISSED && sent.length === beforeCard + 2, 'then dismisses it once it opened');
+    launches.length = 2;
+
+    const mirror = (remoteId, app, extra = {}) => {
+        const item = new LinkNotification(`device|${remoteId}`, own);
+        item._serialized = new GLib.Variant('a{sv}', {category: new GLib.Variant('s', `x-andromeda-phone-app:${app}`)});
+        Object.assign(item, {title: app, body: 'Something happened'}, extra);
+        own.addNotification(item);
+        return item;
+    };
+    const dismissed = NotificationDestroyedReason.DISMISSED;
+    const beforeApps = sent.length;
+    const reddit = mirror('0|com.reddit.frontpage|1|null|10', 'Reddit');
+    reddit.activate();
+    launches[2].callback(null, true);
+    await settle();
+    assert(launches.length === 3 && launches[2].uri === 'https://www.reddit.com/notifications' && stockOpens === 3 &&
+        reddit.destroyed === dismissed && sent.length === beforeApps + 1, "a phone card without a link opens its app's website");
+    const signal = mirror('0|org.thoughtcrime.securesms|1|null|10', 'Signal');
+    signal.activate();
+    signal.activate();
+    signalApp.emit('windows-changed');
+    assert(activatedApps.join() === 'signal.desktop' && launches.length === 3 && !signal.destroyed && waits.size === 1,
+        'or the installed app for its package, once, and waits for a window');
+    signalApp.windows = 1;
+    signalApp.emit('windows-changed');
+    assert(signal.destroyed === dismissed && !waits.size && sent.length === beforeApps + 2, 'a window dismisses the card');
+    signalApp.windows = 0;
+    const broken = mirror('0|org.thoughtcrime.securesms|2|null|10', 'Signal');
+    broken.activate();
+    const [[waitId, giveUp]] = waits;
+    waits.delete(waitId);
+    giveUp();
+    signalApp.windows = 1;
+    signalApp.emit('windows-changed');
+    assert(!broken.destroyed && !osds.length && sent.length === beforeApps + 2, 'an app that never shows a window keeps the card');
+    broken.activate();
+    assert(broken.destroyed === dismissed, 'an app that already has a window opens at once');
+    signalApp.windows = 0;
+    const thrown = mirror('0|org.thoughtcrime.securesms|3|null|10', 'Signal');
+    const {activate: start} = signalApp;
+    signalApp.activate = () => { throw new Error('No launcher'); };
+    thrown.activate();
+    assert(!thrown.destroyed && !waits.size && osds.splice(0).length === 1, 'a start that throws keeps the card');
+    signalApp.activate = start;
+    thrown.activate();
+    assert(waits.size === 1, 'which can be clicked again');
+    thrown.destroy(NotificationDestroyedReason.REPLACED);
+    assert(!waits.size, 'and removing it stops the wait');
+    activatedApps.length = 1;
+    sent.length = beforeApps + 2;
+    const failed = mirror('0|com.reddit.frontpage|2|null|10', 'Reddit');
+    failed.activate();
+    launches[3].callback(null, false);
+    await settle();
+    assert(!failed.destroyed && sent.length === beforeApps + 2 && osds.pop() === "Couldn't open it. The notification is still here.",
+        'a failed launch keeps the card here and on the phone');
+    failed.activate();
+    failed.body = 'Something newer';
+    launches[4].callback(null, true);
+    await settle();
+    assert(!failed.destroyed && sent.length === beforeApps + 2, 'text that arrived while it opened keeps the card');
+    const fake = mirror('0|com.example.signal|1|null|10', 'Signal');
+    const nameless = mirror('0|com.example.game|2|null|10', '');
+    fake.activate();
+    nameless.activate();
+    assert(activatedApps.length === 1 && !fake.destroyed && !nameless.destroyed && stockOpens === 3 &&
+        osds.splice(0).join() === 'Open Signal on your phone,Open it on your phone',
+    'an unknown package opens nothing here, whatever it calls itself');
+    const game = mirror('0|com.example.game|1|null|10', 'Game');
+    game.activate();
+    assert(!game.destroyed && osds.join() === 'Open Game on your phone' && stockOpens === 3 && sent.length === beforeApps + 2,
+        'a card with nowhere to open stays here and on the phone');
+    game.body = uri;
+    game.emit('notify::body');
+    flushIdles();
+    game.body = 'No link';
+    game.emit('notify::body');
+    flushIdles();
+    assert(Object.hasOwn(game, 'activate'), 'losing a link keeps the click override of a phone card');
+    game.destroy();
+    assert(!Object.hasOwn(game, 'activate') && sent.length === beforeApps + 3, 'dismissing it still syncs');
+    for (const item of [mirror('battery-low', 'Battery'), mirror('call', 'Phone'),
+        mirror('0|com.example.transfer|1|null|10', 'Transfer', {_defaultAction: 'app.open'})])
+        assert(!Object.hasOwn(item, 'activate'), "the daemon's own cards keep their click");
+    launches.length = 2;
 
     const pendingDestroy = post('device|pending-destroy');
     pendingDestroy.emit('notify::body');

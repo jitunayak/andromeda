@@ -88,4 +88,20 @@ anything about you. It goes online or talks to other devices only for the things
   Japanese and Chinese (Simplified and Traditional). After that, your speech is turned into text on
   your computer and never leaves it. The microphone is on only while you dictate, and transcripts
   are never written to logs.
+- **Notification history** is off by default. Turning it on starts it from that moment: the last 7 days, at most 1000
+  notifications from this computer and your phone, are kept in a file only your account can read. For each it stores the
+  time, app, title, text (up to 500 characters) and which app it belongs to. For phone notifications it also stores the
+  phone's ID, the notification's ID on the phone, and the web link if there is exactly one and the kept text shows it. The
+  file isn't encrypted and is never sent anywhere. Opening an entry opens its link, app or website, if it has one. Nothing
+  is stored while the screen is locked; what is still there when you unlock is stored then. Notifications with sign-in codes
+  that Andromeda recognizes and pairing requests are left out, but a code it doesn't recognize can be kept. When your phone
+  hides a message, the hidden text never reaches this computer, but the sender's name can be kept if your phone isn't set to
+  English. You can leave out an app, which saves its name and ID in your settings. Clearing the history or turning it off
+  removes its entries from Andromeda at once and deletes the file. Andromeda has to be running to delete it: if you turn
+  history off while Andromeda is off, the file is deleted the next time Andromeda starts. If deleting fails, for example
+  because of a disk problem, those entries aren't restored, and Andromeda keeps trying while it is running. The time you last
+  cleared the history is saved in your settings. If your phone reconnects, the notifications still on it can be added again,
+  also ones you cleared or that came while you left their app out. If you turn history off and on while Andromeda is off,
+  with another tool than Andromeda's Settings, the old entries are kept.
+  Uninstalling deletes the file too.
 - **Clipboard history and Stash** are kept on your computer.

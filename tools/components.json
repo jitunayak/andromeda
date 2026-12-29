@@ -67,7 +67,7 @@
     },
     "conveniences": {
       "kind": "addon",
-      "features": ["cursor-shake", "alert-sounds", "system-tray", "screen-keyboard", "bold-text", "notification-retention", "ready-notifications-block"],
+      "features": ["cursor-shake", "alert-sounds", "system-tray", "screen-keyboard", "bold-text", "notification-retention", "notification-history", "ready-notifications-block"],
       "files": ["addons/conveniences/*"]
     },
     "drawer-extras": {

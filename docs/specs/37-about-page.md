@@ -1297,3 +1297,8 @@ released from `master` again: the user lifted Rev 103's hold on the core and add
 03 and 39 (open notification groups line up with their cards; phone notification buttons reach the phone; a click opens a folded phone group),
 82 Rev 12 (Disks corners, Connections header bar), 36 (Swoop Share glyph on the screenshot shelf), 03 (new cards go on top again after an urgent one; no gap after locking during Clear all) and 02 (a Microphone page in Quick Settings).
 Dev's What's New drops its oldest entry (cap 10). Checked with unit tests, lint and targeted probes; no full sweep (user's choice).
+
+## *Rev 105* nightly-12292026-3, still version 74 (2026-12-29)
+Dev: `"version": 74` stays, `"version-name": "nightly-12292026-3"`. Public: a quiet update under the same name with new What's New items, as in Rev 98.
+**In:** 165 (notification history, off by default) and 39 T (a phone card opens its app or website). New features; the user asked for both and for the public release.
+Dev's What's New drops its oldest entry (cap 10). Checked with unit tests, lint, targeted probes and four outside reviews of the history; no full sweep.

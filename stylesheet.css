@@ -6307,6 +6307,38 @@
 .quick-insert-subtitle { font-size: 9pt; color: #474747; }
 .quick-insert-row.selected .quick-insert-subtitle { color: rgba(255, 255, 255, 0.8); }
 .quick-insert-badge { color: #474747; font-size: 9pt; padding: 2px 8px; border-radius: 6px; background-color: rgba(235, 237, 223, 0.72); }
+/* No min-height: it would replace a wrapped row's own minimum and cut the scroll range. */
+.quick-insert-history-row {
+    padding: 8px 16px;
+    margin-right: 12px;
+    border-width: 0;
+    border-radius: 22px;
+    background-color: transparent;
+    color: inherit;
+    text-align: left;
+}
+.quick-insert-history-row:rtl { margin-right: 0; margin-left: 12px; text-align: right; }
+.quick-insert-history-top { spacing: 8px; }
+.quick-insert-history-app { spacing: 10px; padding: 4px 16px 0; margin-right: 12px; }
+.quick-insert-history-app:rtl { margin-right: 0; margin-left: 12px; }
+.quick-insert-history-footer { padding: 6px 6px 0 10px; spacing: 8px; }
+.quick-insert-history-footer:rtl { padding: 6px 10px 0 6px; }
+.quick-insert-history-message { spacing: 12px; padding: 32px 24px; text-align: center; }
+.quick-insert-history-message StLabel { text-align: center; }
+.quick-insert-history-action,
+.quick-insert-history-primary {
+    padding: 8px 14px;
+    border-width: 0;
+    border-radius: 18px;
+    background-color: transparent;
+    color: inherit;
+    font-size: 9.75pt;
+    font-weight: 600;
+}
+.quick-insert-history-primary { background-color: -st-accent-color; color: -st-accent-fg-color; }
+.quick-insert-history-primary:hover { background-color: st-mix(-st-accent-color, -st-accent-fg-color, 92%); }
+.quick-insert-history-primary:active { background-color: st-mix(-st-accent-color, -st-accent-fg-color, 88%); }
+.quick-insert-history-primary:focus { box-shadow: inset 0 0 0 2px -st-accent-fg-color; }
 /* 4 left / 12 right: seven 44px cells end at 336, leaving 1px before the
    hover thumb (337-347 in the 348px list), including in a short zero state. */
 .quick-insert-character-row { height: 44px; padding: 0 12px 0 4px; spacing: 4px; color: inherit; }
@@ -6344,6 +6376,8 @@
 .quick-insert-rewrite-style:hover,
 .quick-insert-tab:hover,
 .quick-insert-row:hover,
+.quick-insert-history-row:hover,
+.quick-insert-history-action:hover,
 .quick-insert-cell:hover,
 .quick-insert-open:hover { background-color: rgba(31, 31, 31, 0.08); }
 .quick-insert-end:active,
@@ -6351,6 +6385,8 @@
 .quick-insert-rewrite-style:active,
 .quick-insert-tab:active,
 .quick-insert-row:active,
+.quick-insert-history-row:active,
+.quick-insert-history-action:active,
 .quick-insert-cell:active,
 .quick-insert-open:active { background-color: rgba(31, 31, 31, 0.12); }
 .quick-insert-category-tab.selected:hover,
@@ -6367,6 +6403,8 @@
 .quick-insert-category-tab:focus,
 .quick-insert-rewrite-style:focus,
 .quick-insert-tab:focus,
+.quick-insert-history-row:focus,
+.quick-insert-history-action:focus,
 .quick-insert-cell:focus,
 .quick-insert-open:focus { box-shadow: inset 0 0 0 2px rgba(83, 101, 36, 0.5); }
 .quick-insert-category-tab.selected:focus,

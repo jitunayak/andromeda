@@ -793,6 +793,31 @@ notification" in H.4.
 - A folded group whose newest card was expanded jumps to the next card's height when the phone removes only that one.
 - Banners still show one per notification.
 
+## T. *Rev (2026-12-29)* Clicking a phone card opens its app
+
+User: "clicking on it currently closes it on both the PC and the smartphone. Is it possible if clicking on the
+notification on the PC opens the app/link on either the phone or PC?" The user lifted the freeze for this one.
+
+KDE Connect doesn't send a notification's tap target and can't trigger it on the phone (its Android app handles only
+dismiss, reply and the action buttons). The notification id is Android's key, `user|package|id|tag|uid`, so the package is known.
+
+1. **Order.** A click on a card an app on the phone posted opens its one web link (section P); otherwise the app's match
+   on this computer. Once that has opened, the card closes and is dismissed on the phone, as on Android. The Open button on a
+   card waits the same way. Proof is GIO's result for a link and a window for an app, because Shell doesn't report a failed
+   start. When it fails, the card stays on both and a message says so. When no window or result shows up in 20 s, or
+   new text arrives meanwhile, the card just stays.
+2. **Match** (`lib/phoneApps.js`). A list maps known packages to a name and usually a website. An installed app with that name
+   (such as a browser's Gmail app) wins over the website. A package outside the list matches nothing: the name an app gives
+   itself on the phone must not pick an app here.
+3. **No match.** The card stays here and on the phone, and an on-screen message says "Open <app> on your phone". The
+   dismiss button, a swipe and Clear all still dismiss it on both.
+4. **Unchanged:** pairing, calls and the low battery card, cards with a default action, the lock screen, and a collapsed
+   stack or group, which expands.
+5. **Tests:** `tools/notification-history-test.js` (packages and matches), `tools/phone-shell-test.js` (clicks).
+
+**Known limits:** the app or site opens at its main or notifications page, not at the message. Opening the exact item on the
+phone needs our own Android app with notification access; not planned here.
+
 ## Out of scope
 
 - Phase 3 (separate spec if wanted): phone apps in a window (scrcpy `--new-display

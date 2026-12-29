@@ -157,6 +157,8 @@ GNOME, Material, public videos and help pages); never a local copy of a propriet
 
 [Spec 158](158-drawer-search-switches.md) (2026-12-21, user lifted the freeze for these three) adds switches for open windows, desks and keyboard shortcuts in app drawer search and groups every search switch under one Search results row.
 
+[Spec 165](165-notification-history.md) (2026-12-29, user lifted the freeze for this one) adds a 7-day notification history for this computer and the phone, off by default, opened from the tray's footer, where it replaces the settings button. Check: `gjs -m tools/notification-history-test.js`.
+
 [Spec 160](160-picture-in-picture.md) (2026-12-22, user lifted the freeze for this one) keeps a browser's Picture-in-Picture window on top and on every desk, and resizes it with two fingers, with Android's tilt while they twist. Replaces In Picture. Check: `gjs -m tools/picture-in-picture-test.js`.
 
 ## Workflow (per spec)

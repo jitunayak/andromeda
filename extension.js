@@ -126,6 +126,7 @@ const FEATURES = [
     ['accessibility-menu', ['accessibilityMenu.js', 'AccessibilityMenuFeature'], ['user', 'unlock-dialog']],
     ['notification-retention', ['addons/conveniences/notificationRetention.js', 'NotificationRetentionFeature'], ['user', 'unlock-dialog']],
     ['notifications', ['notifications.js', 'NotificationsFeature'], ['user']],
+    ['notification-history', ['addons/conveniences/notificationHistory.js', 'NotificationHistoryFeature'], ['user', 'unlock-dialog']],
     ['banner-edge', ['bannerEdge.js', 'BannerEdgeFeature'], ['unlock-dialog', 'gdm']],
     ['notification-copy-code', ['addons/clipboard/copyCode.js', 'CopyCodeFeature'], ['user']],
     ['drive-health-notifications', ['addons/system-care/driveHealth.js', 'DriveHealthFeature'], ['user']],
@@ -750,7 +751,7 @@ export default class Andromeda extends Extension {
         return ['login-screen', 'desktop', 'window-menu', 'focus', 'alert-sounds', 'sound-theme', 'dark-theme',
             'keep-display-on', 'session-restore', 'eject-help', 'app-uninstall', 'redundant-apps', 'updater', 'os-updates', 'update-notice',
             'screen-keyboard', 'hot-corners', 'desk-label', 'settings-app', 'tips', 'nudges', 'keyboard-menu',
-            'accessibility-menu', 'banner-edge', 'notification-retention', 'battery-care', 'stock-app-grid',
+            'accessibility-menu', 'banner-edge', 'notification-retention', 'notification-history', 'battery-care', 'stock-app-grid',
             'app-drawer', 'taskbar', 'quick-switch'].includes(name) ? null
             : name === 'agents' ? 'addon-agents'
             : name === 'screen-capture' ? 'screen-capture-redesign'

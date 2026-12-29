@@ -275,6 +275,8 @@ export class PreferencesPages {
                 'Show folder sizes in list view'),
         ]));
         page.add(this._group('Notifications', [
+            this._switch(settings, 'notification-history-enabled', 'Notification history',
+                'Keeps the last 7 days on this computer, without sign-in codes it recognizes. Turning it off deletes them'),
             this._switch(settings, 'notification-copy-code', 'Copy button for codes',
                 'Adds a button that copies sign-in codes from texts and emails'),
             this._switch(settings, 'ready-notifications-block-enabled', 'Block “is ready” notifications',
@@ -284,7 +286,44 @@ export class PreferencesPages {
             this._switch(settings, 'peripheral-battery-enabled', 'Low battery alerts for devices',
                 'Mouse, keyboard, headphones and other wireless devices'),
         ]));
+        page.add(this._notificationHistoryApps(settings));
         return page;
+    }
+
+    // Shown only while an app is left out; the panel's eye button adds them.
+    _notificationHistoryApps(settings) {
+        const key = 'notification-history-excluded';
+        const group = this._group('Left out of notification history', []);
+        let rows = [];
+        const sync = () => {
+            for (const row of rows)
+                group.remove(row);
+            const excluded = Object.entries(settings.get_value(key).deepUnpack()).sort(([, a], [, b]) => a.localeCompare(b));
+            rows = excluded.map(([app, name]) => {
+                const row = new Adw.ActionRow({use_markup: false});
+                row.title = name;
+                row.subtitle = app.startsWith('phone:') ? 'On your phone' : '';
+                const button = new Gtk.Button({label: 'Keep again', valign: Gtk.Align.CENTER});
+                button.connect('clicked', () => {
+                    const next = settings.get_value(key).deepUnpack();
+                    delete next[app];
+                    settings.set_value(key, new GLib.Variant('a{ss}', next));
+                });
+                row.add_suffix(button);
+                group.add(row);
+                return row;
+            });
+            group.visible = rows.length > 0;
+        };
+        sync();
+        const ids = [settings.connect(`changed::${key}`, sync),
+            // While Andromeda is off, nothing else notices that history was turned off and on again.
+            settings.connect('changed::notification-history-enabled', () => {
+                if (!settings.get_boolean('notification-history-enabled'))
+                    settings.reset('notification-history-since');
+            })];
+        group.connect('destroy', () => ids.forEach(id => settings.disconnect(id)));
+        return group;
     }
 
     _createTravelGroup(settings) {

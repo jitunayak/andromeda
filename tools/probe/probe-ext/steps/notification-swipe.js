@@ -122,14 +122,16 @@ async function emptyNotificationsAtScale(ext, feature, check) {
         const glyph = notificationRect(icon);
         const title = notificationRect(label);
         const pill = notificationRect(feature._dndButton.child);
+        // History takes the place of notification settings.
+        const other = notificationRect((feature._historyButton ?? feature._settingsButton).child);
         const rtl = placeholder.get_text_direction() === Clutter.TextDirection.RTL;
         const left = box.x + (rtl ? 16 * scale : 0);
         const right = box.right - (rtl ? 0 : 16 * scale);
         const panel = notificationRect(menu.box);
         const midpoint = panel.x + panel.width / 2;
         check(`empty notifications: ${name} keeps 16px on both sides of the footer`,
-            near(Math.min(pill.x, notificationRect(feature._settingsButton.child).x) - panel.x, 16 * scale) &&
-            near(panel.right - Math.max(pill.right, notificationRect(feature._settingsButton.child).right), 16 * scale));
+            near(Math.min(pill.x, other.x) - panel.x, 16 * scale) &&
+            near(panel.right - Math.max(pill.right, other.right), 16 * scale));
         const layout = text.get_layout();
         const [pixelWidth, pixelHeight] = layout.get_pixel_size();
         const resourceScale = text.get_resource_scale();

@@ -40,6 +40,7 @@ import {easeActor} from '../lib/motion.js';
 import {NotificationCardContent, NotificationIconLayout, notificationDismissButton, notificationIconCircle,
     styleNotificationCardAction, watchNotificationDismissButton} from '../lib/notificationCardContent.js';
 import {addonSlot} from '../lib/slots.js';
+import {openNotificationSettings} from '../lib/notificationSettings.js';
 import {focusAllowsSource} from '../lib/focusModel.js';
 import {bellIconName} from '../lib/topBarIconMotion.js';
 import {watchAppIdentity} from '../lib/appIdentity.js';
@@ -623,6 +624,7 @@ export class NotificationsFeature {
         parent.remove_child(indicator);
 
         this._buildFooter();
+        this.setHistoryAddon(addonSlot(this._extension._features, 'notification-history'));
         this._animationSettings = St.Settings.get();
         this._buildEmptyView();
         this._notificationSettings.connectObject('changed::show-banners', () => this._syncDnd(), this);
@@ -719,15 +721,35 @@ export class NotificationsFeature {
         this._settingsButton = this._footerButton('Notification settings',
             new Gio.FileIcon({file: Gio.File.new_for_path(`${this._extension.path}/icons/tune-symbolic.svg`)}), () => {
                 this._panel.menu.close();
-                try {
-                    Gio.Subprocess.new(['gnome-control-center', 'notifications'], Gio.SubprocessFlags.NONE);
-                } catch (error) {
-                    console.error(`andromeda: unable to open notification settings: ${error.message}`);
-                }
+                openNotificationSettings();
             });
         controls.insert_child_at_index(this._dndButton, 0);
         controls.add_child(this._spacer);
         controls.add_child(this._settingsButton);
+        this._historyButton = null;
+    }
+
+    // With History, the footer is Android's: History, Clear all, Do Not Disturb.
+    // Notification settings moves into the History panel.
+    setHistoryAddon(addon) {
+        // A tray still waiting to start picks the addon up itself.
+        if (this._disabling || !this._list || Boolean(addon) === Boolean(this._historyButton))
+            return;
+        const controls = this._list._clearButton.get_parent();
+        this._historyButton?.destroy();
+        this._historyButton = null;
+        if (addon) {
+            this._historyButton = this._footerButton('Notification history',
+                new Gio.ThemedIcon({name: 'document-open-recent-symbolic'}), () => {
+                    const [x, y] = this._panel.menu.box.get_transformed_position();
+                    const width = this._panel.menu.box.width;
+                    this._panel.menu.close({animate: false});
+                    addon.open({x, y, width});
+                });
+            controls.insert_child_at_index(this._historyButton, 0);
+        }
+        this._settingsButton.visible = !addon;
+        controls.set_child_at_index(this._dndButton, addon ? controls.get_n_children() - 1 : 0);
     }
 
     _buildEmptyView() {
@@ -2559,8 +2581,8 @@ export class NotificationsFeature {
         clear.label = this._clearState.label;
         clear.x_align = this._clearState.xAlign;
         clear.x_expand = this._clearState.xExpand;
-        for (const button of [this._dndButton, this._spacer, this._settingsButton])
-            button.destroy();
+        for (const button of [this._historyButton, this._dndButton, this._spacer, this._settingsButton])
+            button?.destroy();
         this._list.setCaptureContainer(this._dateMenu.menu.actor);
         const view = this._list._messageView;
         Main.messageTray.remove_style_class_name('chromeos-notifications-tray');

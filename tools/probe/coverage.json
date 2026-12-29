@@ -1038,6 +1038,17 @@
       "scaled": true,
       "secs": {"bannerReplay": 95}
     },
+    "notification-history": {
+      "globs": ["addons/conveniences/notificationHistory.js", "addons/conveniences/notificationHistoryPanel.js", "addons/phone-link/notifications.js",
+        "lib/notificationHistory.js", "lib/notificationSettings.js", "lib/openPhoneApp.js", "lib/phoneApps.js",
+        "tools/notification-history-test.js"],
+      "css": ["quick-insert-history"],
+      "steps": ["notificationHistory"],
+      "modes": [],
+      "needs": [],
+      "scaled": true,
+      "secs": {"notificationHistory": 15}
+    },
     "notification-copy-code": {
       "globs": ["addons/clipboard/copyCode.js", "addons/clipboard/clipboard.js", "lib/copyCode.js", "lib/notificationOverflow.js", "tools/copy-code-test.js"],
       "css": [],
