@@ -2,30 +2,75 @@ name: Bug report
 description: Something in Andromeda looks broken or stopped working.
 labels: [bug]
 body:
+  - type: markdown
+    attributes:
+      value: Thanks for helping! Please report one bug per issue. The details below let us find a bug that may only happen on some computers.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you start
+      options:
+        - label: I updated Andromeda, logged out and back in, and the bug still happens.
+          required: true
+        - label: I searched the [existing issues](https://github.com/kentallenduke/andromeda/issues?q=is%3Aissue) and didn't find this bug.
+          required: true
   - type: textarea
     id: what-happened
     attributes:
       label: What happened?
-      description: What you did, what you expected, and what happened instead. Screenshots help.
+      description: What you did, what you expected, and what happened instead. For anything you can see, please add a screenshot or a short recording of the whole screen.
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
       label: How can I make it happen?
-      description: The steps, if you know them.
+      description: The steps, starting from the desktop. If you don't know them, say what you were doing just before.
       placeholder: |
         1. Open the app drawer
         2. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: how-often
+    attributes:
+      label: How often does it happen?
+      options:
+        - Every time
+        - Sometimes
+        - It happened once
+    validations:
+      required: true
   - type: textarea
     id: system-info
     attributes:
       label: System info
-      description: In Andromeda Settings, open the main menu, choose About Andromeda, and click the copy button on the System info row. Then paste it here.
+      description: In Andromeda Settings, open the main menu, choose About Andromeda, and click the copy button on the System info row. Then paste it here. If Settings won't open, write your Linux distribution, GNOME version, Andromeda version, and whether your computer is x86_64 or ARM (`uname -m` prints it).
       render: text
+    validations:
+      required: true
+  - type: textarea
+    id: extensions
+    attributes:
+      label: Other extensions
+      description: "Run `gnome-extensions list --enabled` in a terminal and paste what it prints."
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: only-andromeda
+    attributes:
+      label: Does it happen with only Andromeda turned on?
+      description: Turn off your other extensions, log out and back in, and try again.
+      options:
+        - "Yes"
+        - "No, only with another extension on"
+        - "I haven't tried"
+    validations:
+      required: true
   - type: textarea
     id: logs
     attributes:
       label: Errors
-      description: "Run `journalctl -b -o cat /usr/bin/gnome-shell | grep -i andromeda` in a terminal and paste what it prints."
+      description: "Optional, but it helps a lot. Run `journalctl -b -o cat /usr/bin/gnome-shell | grep -i andromeda` in a terminal right after the bug happens and paste what it prints. Remove anything private first."
       render: text
