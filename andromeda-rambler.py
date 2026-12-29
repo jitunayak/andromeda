@@ -1286,7 +1286,10 @@ def worker_main(role, language=DEFAULT_LANGUAGE, prepare_turbo=False):
     emit = reply
     try:
         if role == 'speech':
-            limit = (2600 if prepare_turbo or language != DEFAULT_LANGUAGE else 1200) * 1024 ** 2
+            # On aarch64 OpenVINO's CPU plugin maps larger arenas than on x86_64, so the
+            # 1200M data limit makes Whisper model loading fail with an allocation error.
+            turbo = prepare_turbo or language != DEFAULT_LANGUAGE
+            limit = (2600 if turbo or os.uname().machine == 'aarch64' else 1200) * 1024 ** 2
             resource.setrlimit(resource.RLIMIT_DATA, (limit, limit))
             speech_worker(language)
         else:
