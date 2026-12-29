@@ -129,7 +129,9 @@ function checkDictationCompatibility(checkGdm) {
             !supported.rows.some(({title}) => title === 'Dictation'),
         'Dictation follows Python symlinks on x86_64, honors no-dictation and adds no Check row');
         GLib.file_set_contents(archPath, 'aarch64\n');
-        assert(!runChecks(options).dictationAvailable, 'Dictation requires x86_64');
+        assert(runChecks(options).dictationAvailable, 'Dictation works on aarch64 too');
+        GLib.file_set_contents(archPath, 'riscv64\n');
+        assert(!runChecks(options).dictationAvailable, 'Dictation requires x86_64 or aarch64');
         GLib.file_set_contents(archPath, 'x86_64\n');
         target.delete(null);
         assert(!runChecks(options).dictationAvailable, 'a broken Python symlink cannot enable Dictation');
