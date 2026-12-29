@@ -1,5 +1,5 @@
 # Dictation speech engine (spec 103). Installed into a private venv when Dictation is turned on.
-# Pinned with hashes for x86_64 and Python 3.12 to 3.15 (resolved 2026-11-30, older Pythons added 2026-12-17). pip install --require-hashes --no-deps.
+# Pinned with hashes for x86_64 and aarch64, Python 3.12 to 3.15 (resolved 2026-11-30, older Pythons added 2026-12-17, aarch64 added 2026-12-29). pip install --require-hashes --no-deps.
 # openvino-telemetry is left out on purpose: nothing in the runtime imports it, and Dictation must never send usage data.
 anyio==4.16.0 \
     --hash=sha256:c66ae634e0b8228396b801741beb3294326d4b6102f7bba4041c0dfb58c29026
@@ -12,7 +12,8 @@ fsspec==2026.9.0 \
 h11==0.16.0 \
     --hash=sha256:63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86
 hf-xet==1.8.0 \
-    --hash=sha256:29dab7c904cd1914a0439c6e1306c12c7497c8bd32290fbe563ebf51ca4b6d6d
+    --hash=sha256:29dab7c904cd1914a0439c6e1306c12c7497c8bd32290fbe563ebf51ca4b6d6d \
+    --hash=sha256:8800e3444770f2c630b361bc6d5c6ebb770b7830646cf632fbb79d0e5bbc9e7f
 httpcore2==2.17.0 \
     --hash=sha256:72e3674317e5d6bdfc4ca5ea52e4b05302b0b185f95eecfb7dd9399230c51a6f
 httpx2==2.17.0 \
@@ -25,26 +26,43 @@ numpy==2.5.5 \
     --hash=sha256:9c3e1ac3cd5d3329f4d38709ff4c21f0621bbe8779c094d6de8ec8347246fcdc \
     --hash=sha256:704d819265e5d1064d932968e9ee85fff2103ccc78c05b878c06943ba27b8507 \
     --hash=sha256:824025655df929268bfe6b47ed91a00d14209a6f760847cf150be446829e1ce4 \
-    --hash=sha256:c48960d420e90cf305cb1fde0d4e6082cc90512cda87a9acf0b6e04e91cf4abe
+    --hash=sha256:c48960d420e90cf305cb1fde0d4e6082cc90512cda87a9acf0b6e04e91cf4abe \
+    --hash=sha256:a207eb88a18e30add597c366c1db7e79f48fc94084b8e7dbd0eefb95a645db12 \
+    --hash=sha256:a0750f2156d53446caca85663d0b65d67214e1664b9050454a731ea1418d176a \
+    --hash=sha256:ae2b8285d0b4eed24739c3ca9ec0fa424a0247489c01e1d5fe2815a599e11d33 \
+    --hash=sha256:cc6eb7502facce90349b4097a26821af224aaa0ab36e78304711cdb544352882
 openvino==2026.5.0 \
     --hash=sha256:d7ec8e792ad1a6f7724bf8647f824f5cb2238442a336e62c09ef1cd38b056b3f \
     --hash=sha256:8b179ce58daa77b753e9fd50ca3029c9bbdf0bda073362bdd572bbaab39f6b68 \
     --hash=sha256:97be34dd945786fba643ed3497adc881dff2bbe9d4777d4d02e8eae3f2357684 \
-    --hash=sha256:c97e18886f1900b702e90f7e921a8dea1d4f6153b0069374e13b61b36c8f8838
+    --hash=sha256:c97e18886f1900b702e90f7e921a8dea1d4f6153b0069374e13b61b36c8f8838 \
+    --hash=sha256:8eb2568139e36a664cdb495291135cf5535e010f4d8be8905fa9bcad3a23f778 \
+    --hash=sha256:2e4f8d51b009ee5a363037399bf443b7297781a471435c1a1866c83ef4886d9c \
+    --hash=sha256:4b13b0c311ce2958b7a74629ffab219fb6a24e8e1d4a991e47eafac3c2d5bcc7 \
+    --hash=sha256:f6a851f9897daeca217de1dd55d954dd6ea15c1a384abb41a37ce1a153557b2d
 openvino-genai==2026.5.0.0 \
     --hash=sha256:1c6a25674bb16ea70e186fb5eb9b33c978d993f44122dea3339dd1bc2141727d \
     --hash=sha256:1bd0809778c482c9a0d6dcd3480d55961b7339e463425769f28a58a736a23a59 \
     --hash=sha256:57ccd5fa9331e72e63c877c77710257a14912961ebd615981d8cd98c0044b3f0 \
-    --hash=sha256:9e222def4513f62e4ee0fa4f91442b8147b358395265599a0dec04e759093d3a
+    --hash=sha256:9e222def4513f62e4ee0fa4f91442b8147b358395265599a0dec04e759093d3a \
+    --hash=sha256:4e5facbd07aa89cc70aed6a251b154f129cbe395cb466e764b2a15884128f5c4 \
+    --hash=sha256:7dd41f1f8c3d0d34747bd7c3ae66b2d04eea9dede1d55b027c98f01482df4dad \
+    --hash=sha256:f20505447439367a66841cf844ee27a5f1917618f7f2bd967cb867b76288e867 \
+    --hash=sha256:99cc4d84011a734b85c85b426aba27efcfd9cd98c841113dd205104d8f241b57
 openvino-tokenizers==2026.5.0.0 \
-    --hash=sha256:1ee33d81c67272b21bbb7146142cb1d5d7b69ab58ff30240927cc4d245503d46
+    --hash=sha256:1ee33d81c67272b21bbb7146142cb1d5d7b69ab58ff30240927cc4d245503d46 \
+    --hash=sha256:1a96dad22ca9688f455ce6b9dbc953011a5b83bf3403fa6fb8b8a363e58e3869
 packaging==26.4 \
     --hash=sha256:81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2
 PyYAML==6.0.4 \
     --hash=sha256:c57e40928738c4a202852759f9e1ee2c7063429a9469ee1ac15651bbf7d69963 \
     --hash=sha256:93bfb2459195406a518e2f487a9bbf01df240175f31e06f5a252ac6734c7bbf0 \
     --hash=sha256:50588147ab2c6a59b5f990a4905db80899a6c2bd197e046a6201f1e67587e794 \
-    --hash=sha256:c604dc2613c417130479cdd6e55c2faa691b6365aa82b3dafddfcecc2eaf1ac7
+    --hash=sha256:c604dc2613c417130479cdd6e55c2faa691b6365aa82b3dafddfcecc2eaf1ac7 \
+    --hash=sha256:872d2a592289061c1b987e335b3568a2616b474be02bd0608d8f551a385441cd \
+    --hash=sha256:45e37dd647db9d67b757444c74060c064ace5fdaa08f42bf4fda3812275d423e \
+    --hash=sha256:41b4669c3a8fd5750e594dff59d3e62d40e321fec467b50449603710ed0a68f3 \
+    --hash=sha256:ed9b957abb12f6ffcd92d5db32fa3ffd4e4a8423d80ddd51b4efa63b42f6a76b
 tqdm==4.70.1 \
     --hash=sha256:c293e525e6fef9c20e8728fd4612df02a0aa31bb5fe91ecd93e123b1b7bffa73
 truststore==0.10.5 \
