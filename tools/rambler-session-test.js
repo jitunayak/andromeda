@@ -39,8 +39,8 @@ class Clock {
 }
 
 function ramblerSource() {
-    return `${plain('features/speechFeature.js')}
-${plain('features/rambler.js')}`;
+    return `${plain('addons/dictation/speechFeature.js')}
+${plain('addons/dictation/rambler.js')}`;
 }
 
 function fixture(Session = RamblerSession) {
@@ -425,7 +425,7 @@ const plain = path => source(path).replace(/^import[^;]+;\n/gmu, '').replace(/^e
 
 function dictationOverlay(clutter, stage) {
     const build = new Function('Clutter', 'global', 'dictationAvailable', 'cubicBezier', 'STANDARD_DECELERATE',
-        'STANDARD_ACCELERATE', 'registerGlassProvider', `${plain('features/magicPointerOverlay.js')}\nreturn MagicPointerOverlay;`);
+        'STANDARD_ACCELERATE', 'registerGlassProvider', `${plain('addons/glint/magicPointerOverlay.js')}\nreturn MagicPointerOverlay;`);
     const Overlay = build(clutter, {stage, get_pointer: () => [0, 0]}, () => true, () => {}, [], [],
         () => ({update: null}));
     const overlay = new Overlay({}, {connectObject() {}});
@@ -1320,7 +1320,7 @@ const regressions = {
         const atk = {StateType: {HORIZONTAL: 1}, Role: {}};
         const st = {Widget, BoxLayout: Widget, Icon: Widget, Label: Widget};
         const clutter = {ActorAlign: {}, OffscreenRedirect: {}, Orientation: {}, BinLayout: class {}};
-        const pillSource = plain('features/speechFeature.js');
+        const pillSource = plain('addons/dictation/speechFeature.js');
         const buildPill = new Function('Atk', 'St', 'Clutter', 'GLib', 'GObject', 'Spinner', 'Pango',
             `${plain('lib/a11y.js')}\n${pillSource}\nreturn new SpeechPill();`);
         const pill = buildPill(atk, st, clutter, {}, {registerClass: actor => actor}, Widget, {EllipsizeMode: {}});

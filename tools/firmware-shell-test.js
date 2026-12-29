@@ -11,7 +11,7 @@ const PROPERTIES = 'org.freedesktop.DBus.Properties';
 const DAY = firmware.FIRMWARE_CATALOG_INTERVAL;
 const read = path => new TextDecoder().decode(Gio.File.new_for_uri(import.meta.url).get_parent()
     .resolve_relative_path(path).load_contents(null)[1]);
-const code = read('../features/firmwareUpdates.js').replace(/^import[^;]+;\n/gm, '').replace('export class', 'return class');
+const code = read('../addons/system-care/firmwareUpdates.js').replace(/^import[^;]+;\n/gm, '').replace('export class', 'return class');
 const build = new Function('Gio', 'GLib', 'Main', 'MessageTray', 'io', 'console', ...Object.keys(firmware), code);
 const variant = (signature, value) => new GLib.Variant(signature, value);
 const parse = (signature, value) => GLib.Variant.parse(new GLib.VariantType(signature), value, null, null);

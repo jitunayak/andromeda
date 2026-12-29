@@ -20,6 +20,9 @@ import {cancelQuickShareRequest, MAX_QUICK_SHARE_FILES, prepareQuickShareSelecti
 import {publishToteDownloads, registerToteDownloadPublisher, setToteDownloadSink} from '../lib/toteDownloads.js';
 import {markUsed} from '../lib/tipsUsage.js';
 import {isUserSession} from '../lib/sessionMode.js';
+import {addonSlot} from '../lib/slots.js';
+
+globalThis.addonSlot = addonSlot; // The sources below run without their imports.
 
 let checks = 0;
 const assert = (value, message) => { if (!value) throw new Error(message); checks++; };
@@ -1621,13 +1624,13 @@ return {QuickSharePanelBase, QuickShareChip, canAnimateChip, easeChipWidth, leav
     index => ({y: layoutManager.getWorkAreaForMonitor(index).y - 36, height: 36}), settleChildStyles);
 const QuickShareNearbyChip = new Function('Atk', 'Clutter', 'GLib', 'Pango', 'St', 'Main', 'global', 'stableTree',
     'nearbySharingChip', 'QuickShareChip', 'canAnimateChip', 'easeChipWidth', 'leavingChips', 'releaseChipWidth',
-    `${strip(read('features/quickShareNearbyChip.js'))}\nreturn QuickShareNearbyChip;`)(
+    `${strip(read('addons/quick-share/quickShareNearbyChip.js'))}\nreturn QuickShareNearbyChip;`)(
     atk, clutter, fakeGLib, pango, panelSt, main, shellGlobal, stable,
     nearbySharingChip, QuickShareChip, canAnimateChip, easeChipWidth, leavingChips, releaseChipWidth);
 const SharePanel = new Function('Atk', 'Clutter', 'GLib', 'Pango', 'St', 'Animation', 'stable',
     'quickShareDialogState', 'quickShareSummary', 'quickShareTimeLeft', 'QUICK_SHARE_HINT', 'QUICK_SHARE_COMPUTER_HINT',
     'QuickSharePanelBase', 'box', 'label', 'scroll', 'NotificationCardProgress', 'global',
-    `${strip(read('features/quickSharePanel.js'))}
+    `${strip(read('addons/quick-share/quickSharePanel.js'))}
 return QuickSharePanel;`)(
     atk, clutter, fakeGLib, pango, panelSt,
     {Spinner}, stable, quickShareDialogState, quickShareSummary, quickShareTimeLeft, QUICK_SHARE_HINT,
@@ -1636,7 +1639,7 @@ const ReceivePanel = new Function('Clutter', 'GLib', 'St', 'quickShareNotificati
     'quickShareReceiveProgress', 'quickShareReceiveLink', 'isDisposed', 'stable', 'NotificationCardContent',
     'NotificationIconLayout', 'notificationIconCircle', 'styleNotificationCardAction', 'notificationDismissButton',
     'watchNotificationDismissButton', 'QuickSharePanelBase', 'box', 'label', 'global',
-    `${strip(read('features/quickShareReceivePanel.js'))}
+    `${strip(read('addons/quick-share/quickShareReceivePanel.js'))}
 return QuickShareReceivePanel;`)(
     panelClutter, fakeGLib, panelSt, quickShareNotification, quickSharePercent, quickShareReceiveProgress,
     quickShareReceiveLink, actor => !actor || actor.dead, stable, NotificationCardContent, NotificationIconLayout, notificationIconCircle,
@@ -1751,7 +1754,7 @@ class PageButton extends Actor {
     get_accessible() { return this._accessible; }
 }
 const QuickSharePage = new Function('Atk', 'Clutter', 'Pango', 'St', 'Switch', 'stableTree', 'SHARE_VISIBILITIES',
-    `${strip(read('features/quickSharePage.js'))}\nreturn QuickSharePage;`)(
+    `${strip(read('addons/quick-share/quickSharePage.js'))}\nreturn QuickSharePage;`)(
     {StateType: {HORIZONTAL: 1, CHECKED: 2}, Role: {RADIO_BUTTON: 2, SWITCH: 3, REDUNDANT_OBJECT: 4}},
     {Orientation: {VERTICAL: 1}, ActorAlign: {CENTER: 1}, RequestMode: {HEIGHT_FOR_WIDTH: 1}},
     {EllipsizeMode: {END: 3, NONE: 0}, WrapMode: {WORD_CHAR: 1}},
@@ -1773,7 +1776,7 @@ const loadFeature = (Service, trackUsage = markUsed) => new Function('isUserSess
     'PhoneDevices', 'QuickShareReceivePanel', 'finishQuickShareChipLeaves', 'finishQuickSharePanelLeaves',
     'playQuickShareSound', 'publishToteDownloads', 'registerToteDownloadPublisher', 'quickShareReceiveProgress',
     'openQuickSettings', 'cancelQuickSettingsOpen', 'markUsed', 'isDisposed',
-    `${strip(read('features/quickShare.js'))}\nreturn QuickShareFeature;`)(
+    `${strip(read('addons/quick-share/quickShare.js'))}\nreturn QuickShareFeature;`)(
     isUserSession, {Role: {RADIO_MENU_ITEM: 1}}, clutter,
     featureGio, fakeGLib, {registerClass: klass => klass},
     {BoxLayout: Actor, Label, Clipboard: {get_default: () => ({set_text: (_type, value) => copied.push(value),

@@ -185,3 +185,10 @@ On a Bluetooth device row, stock's 16 px connecting spinner (`BluetoothDeviceIte
 flush against the divider before the gear, because the row uses `spacing: 0`. The spinner keeps
 16 dp of space before the divider (on the divider side in RTL), so the gap matches the text side.
 The class that sets this is added in `_decorateRow` and removed when the row is restored.
+
+## Rev — Microphone page (user, 2026-12-29)
+
+The arrow on the Quick Settings microphone row opened GNOME's stock "Sound Input" menu. It now opens a
+"Microphone" page holding only the Audio page's Input section: the "Current mic is" card (opens the input
+device list) and the microphone slider. The gear opens Sound settings. As in stock, the arrow shows only when
+there is more than one input to choose from.

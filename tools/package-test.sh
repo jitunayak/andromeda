@@ -689,7 +689,7 @@ assert entrypoint.resolve() == helper / 'andromeda-admin', entrypoint
 expected_files = {entrypoint: 0o755, policy: 0o644, helper / 'paths.json': 0o644,
                   extension / 'gdm-helper-path': 0o644, extension / 'paths.json': 0o644,
                   extension / 'build-info.json': 0o644,
-                  extension / 'features/deskAi.js': 0o644,
+                  extension / 'addons/desk-ai/deskAi.js': 0o644,
                   extension / 'lib/deskModel.js': 0o644,
                   extension / 'lib/tidyDesks.js': 0o644,
                   staged('/usr/libexec/andromeda/andromeda-update'): 0o755,

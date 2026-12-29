@@ -30,7 +30,7 @@ async function widgetsSource(ext, check, pointer) {
     const feature = ext.stateObj._features.get('desktop');
     const {allWidgets, widgetDefinition, CLOCK_FACES} = await import(`file://${ext.path}/lib/desktopWidgets.js`);
     const {WeatherWidget} = await import(`file://${ext.path}/lib/widgets/weather.js`);
-    const {ClockFaceChooser} = await import(`file://${ext.path}/features/widgetPicker.js`);
+    const {ClockFaceChooser} = await import(`file://${ext.path}/addons/desktop/widgetPicker.js`);
     const iface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
     const scheme = iface.get_value('color-scheme');
     const items = feature._store.items;
@@ -330,8 +330,8 @@ async function widgets(ext, check) {
         log('widgets: SKIP user feature unavailable');
         return;
     }
-    const {setDesktopDirectory} = await import(`file://${ext.path}/features/desktop.js`);
-    const {BadgeShapeChooser, WidgetPicker, ClockFaceChooser} = await import(`file://${ext.path}/features/widgetPicker.js`);
+    const {setDesktopDirectory} = await import(`file://${ext.path}/addons/desktop/desktop.js`);
+    const {BadgeShapeChooser, WidgetPicker, ClockFaceChooser} = await import(`file://${ext.path}/addons/desktop/widgetPicker.js`);
     const {allWidgets, widgetDefinition, CLOCK_FACES} = await import(`file://${ext.path}/lib/desktopWidgets.js`);
     const {freeCell, toDisplay} = await import(`file://${ext.path}/lib/desktopStore.js`);
     const directory = Gio.File.new_for_path(GLib.dir_make_tmp('andromeda-probe-widgets-XXXXXX'));

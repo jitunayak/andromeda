@@ -418,7 +418,7 @@ const actions = new Function('Gio', 'GLib', 'Shell', 'Main', 'global',
     '\nreturn {appMenuRunning, canFavoriteApp, canOpenAppWindow, canShowAppDetails, closeApp, hasDesktopEntry, newAppWindow, SETTINGS_APP_ID, showAppDetails};')(
     bus, glib, shell, main, shellGlobal);
 // Run the feature's actual backend selection, controller and D-Bus implementation with stand-ins for Shell UI.
-const featureSource = read('features/appUninstall.js').replace(/^import [^;]+;\n/gm, '').replace(/^export /gm, '');
+const featureSource = read('addons/system-care/appUninstall.js').replace(/^import [^;]+;\n/gm, '').replace(/^export /gm, '');
 const controllerSource = featureSource.replace(/function label\([\s\S]*?(?=class AppUninstallFeature)/, '');
 const [AppUninstallFeature, realBackend, stopAppUninstall] = new Function('Gio', 'GioUnix', 'GLib', 'GObject', 'Shell', 'Main',
     'MessageTray', 'UninstallDialog', 'global', 'AppFavorites', 'ParentalControlsManager', 'appIsCustomized',
@@ -442,7 +442,7 @@ const turningOff = {state: 'DEACTIVATING', enabled: false};
 function disableAndromeda(extension, feature = null) {
     const main = {layoutManager: new Signals(), sessionMode: new Signals(), extensionManager: {lookup: () => extension}};
     const disable = disableExtension(main, {DEACTIVATING: 'DEACTIVATING'},
-        new Map([['appUninstall.js', {stopAppUninstall}]]), () => {});
+        new Map([['addons/system-care/appUninstall.js', {stopAppUninstall}]]), () => {});
     disable.call({_features: new Map(), _disableRuntime: () => feature?.disable()});
 }
 

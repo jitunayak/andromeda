@@ -283,7 +283,7 @@ class StockCheckTest(unittest.TestCase):
 
     def test_conditional_named_replacements_in_override_factories_and_helpers(self):
         self.stock('51.2', 'ui/test.js', 'export class Test { get _user() {} patched() {} }')
-        self.write('features/loginScreen.js', f"""\
+        self.write('addons/login-screen/loginScreen.js', f"""\
             import {{Test}} from '{RESOURCE}ui/test.js';
             function conditional() {{ this._user = 1; }}
             function helper() {{ this._user = 2; }}
@@ -301,29 +301,29 @@ class StockCheckTest(unittest.TestCase):
                 try {{ if (enabled) {{ return original; }} }} catch {{ return fallback; }}
             }});
             """)
-        result = self.check('--stock', '51.2', '--check', '3', 'features/loginScreen.js')
+        result = self.check('--stock', '51.2', '--check', '3', 'addons/login-screen/loginScreen.js')
         self.assertEqual(result.returncode, 1, result.stderr)
         errors = [line for line in result.stdout.splitlines() if line.startswith('ERROR ')]
         self.assertEqual(errors, [
-            'ERROR features/loginScreen.js:2: write to getter-only Test._user (ui/test.js)',
-            'ERROR features/loginScreen.js:3: write to getter-only Test._user (ui/test.js)',
-            'ERROR features/loginScreen.js:4: write to getter-only Test._user (ui/test.js)',
-            "ERROR features/loginScreen.js:11: unanalyzable patch expression: unknown binding 'original' (ui/test.js)",
-            'ERROR features/loginScreen.js:14: unanalyzable patch expression: factory must end with a top-level return (ui/test.js)',
-            "ERROR features/loginScreen.js:15: unanalyzable patch expression: unknown binding 'original' (ui/test.js)",
+            'ERROR addons/login-screen/loginScreen.js:2: write to getter-only Test._user (ui/test.js)',
+            'ERROR addons/login-screen/loginScreen.js:3: write to getter-only Test._user (ui/test.js)',
+            'ERROR addons/login-screen/loginScreen.js:4: write to getter-only Test._user (ui/test.js)',
+            "ERROR addons/login-screen/loginScreen.js:11: unanalyzable patch expression: unknown binding 'original' (ui/test.js)",
+            'ERROR addons/login-screen/loginScreen.js:14: unanalyzable patch expression: factory must end with a top-level return (ui/test.js)',
+            "ERROR addons/login-screen/loginScreen.js:15: unanalyzable patch expression: unknown binding 'original' (ui/test.js)",
         ], result.stdout)
 
     def patch_result(self, body, stock='export class Test { get _user() {} patched() {} }'):
         self.stock('51.2', 'ui/test.js', stock)
-        self.write('features/loginScreen.js', f"import {{Test}} from '{RESOURCE}ui/test.js';\n" + textwrap.dedent(body))
-        result = self.check('--stock', '51.2', '--check', '3', 'features/loginScreen.js')
+        self.write('addons/login-screen/loginScreen.js', f"import {{Test}} from '{RESOURCE}ui/test.js';\n" + textwrap.dedent(body))
+        result = self.check('--stock', '51.2', '--check', '3', 'addons/login-screen/loginScreen.js')
         self.assertFalse(result.stderr)
         return result
 
     def assert_patch_errors(self, result, *errors):
         self.assertEqual(result.returncode, 1, result.stdout)
         self.assertEqual([line for line in result.stdout.splitlines() if line.startswith('ERROR ')],
-                         [f'ERROR features/loginScreen.js:{line}: {reason} (ui/test.js)'
+                         [f'ERROR addons/login-screen/loginScreen.js:{line}: {reason} (ui/test.js)'
                           for line, reason in errors], result.stdout)
 
     def test_shorthand_property_descriptors(self):
@@ -407,7 +407,7 @@ class StockCheckTest(unittest.TestCase):
         for tail, reason in (('', "unmatched opening delimiter '(', expected ')'"),
                              ('];\n', "unmatched opening delimiter '(', expected ')' before ']'"),
                              (');\n}\n', "unmatched closing delimiter '}'")):
-            file = self.write('features/loginScreen.js', f"""\
+            file = self.write('addons/login-screen/loginScreen.js', f"""\
                 import {{LoginDialog}} from '{RESOURCE}gdm/loginDialog.js';
                 injection.overrideMethod(
                     LoginDialog.prototype, '_init', () => function () {{ this._user = null; }}
@@ -417,7 +417,7 @@ class StockCheckTest(unittest.TestCase):
                     result = self.check(*args)
                     self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
                     line = 5 if tail.startswith(');') else 2
-                    self.assertIn(f'ERROR features/loginScreen.js:{line}: {reason}', result.stdout)
+                    self.assertIn(f'ERROR addons/login-screen/loginScreen.js:{line}: {reason}', result.stdout)
         file.write_text(file.read_text().removesuffix('}\n'))
         result = self.check('--stock', '51.2', '--check', '3')
         self.assertIn('write to getter-only LoginDialog._user', result.stdout)
@@ -619,7 +619,7 @@ class StockCheckTest(unittest.TestCase):
 
     def test_annotation_binds_to_patch_expression_before_callback_writes(self):
         self.stock('51.2', 'ui/popupMenu.js', 'export class PopupMenu { close() {} open() {} }')
-        self.write('features/screenCapture.js', """\
+        self.write('addons/screenshots/screenCapture.js', """\
             // stock: ui/popupMenu.js PopupMenu
             Object.defineProperty(menu, 'close', {value: () => { feature._closeAttempted = true; return false; }});
             // stock: ui/popupMenu.js PopupMenu
@@ -1136,7 +1136,7 @@ class StockCheckTest(unittest.TestCase):
         self.stock('51.2', 'ui/popupMenu.js', 'export class PopupSubMenu { _needsScrollbar() {} }')
         self.stock('51.2', 'ui/overview.js', 'export class Overview { hide() {} }')
         self.stock('51.2', 'ui/main.js', 'export let overview;')
-        window = self.write('features/windowMenu.js', 'item.menu._needsScrollbar = function () {};\n')
+        window = self.write('addons/windows/windowMenu.js', 'item.menu._needsScrollbar = function () {};\n')
         swipe = self.write('lib/touchSwipe.js', f"import * as Main from '{RESOURCE}ui/main.js';\n"
                            'Main.overview.hide = this._hideOverride;\n')
         result = self.check('--stock', '51.2', '--check', '2')
@@ -1185,7 +1185,8 @@ class StockCheckTest(unittest.TestCase):
                 ('qsDetails', 'menu._setDimmed', 'ui/quickSettings.js', 'QuickSettingsMenu')):
             with self.subTest(assignment=assignment):
                 target, member = assignment.split('.')
-                file = f'features/{feature}.js'
+                folder = 'addons/windows' if feature == 'windowMenu' else 'features'
+                file = f'{folder}/{feature}.js'
                 source = self.write(file, f'{assignment} = (item) => item;\n')
                 self.stock('51.2', module, f'export class {cls} {{ {member}() {{}} }}')
                 unannotated = self.check('--stock', '51.2', '--check', '2', file)
@@ -1201,12 +1202,12 @@ class StockCheckTest(unittest.TestCase):
         assignments = (
             ('features/desksOverview.js', 'card.set_scale', 'ui/workspace.js', 'Workspace'),
             ('features/desksOverview.js', 'display.prepareToEnterOverview', 'ui/workspacesView.js', 'WorkspacesDisplay'),
-            ('features/fullscreenFront.js', 'display.get_monitor_in_fullscreen', 'gi://Meta', 'Display'),
+            ('addons/windows/fullscreenFront.js', 'display.get_monitor_in_fullscreen', 'gi://Meta', 'Display'),
             ('features/keyboardMenu.js', 'item.setOrnament', 'ui/popupMenu.js', 'PopupBaseMenuItem'),
             ('features/notificationBanner.js', 'bin.ease', 'gi://Clutter', 'Actor'),
             ('features/notifications.js', 'pointer._reposition', 'ui/boxpointer.js', 'BoxPointer'),
             ('features/osd.js', 'this.slider._moveHandle', 'ui/slider.js', 'Slider'),
-            ('features/phone/notifications.js', 'notification.activate', 'ui/messageTray.js', 'Notification'),
+            ('addons/phone-link/notifications.js', 'notification.activate', 'ui/messageTray.js', 'Notification'),
             ('features/qsDetails.js', 'menu.open', 'ui/quickSettings.js', 'QuickToggleMenu'),
             ('features/qsDetails.js', 'menu.close', 'ui/quickSettings.js', 'QuickToggleMenu'),
             ('features/qsDetails.js', 'menu._setSettingsVisibility', 'ui/quickSettings.js', 'QuickToggleMenu'),
@@ -1216,8 +1217,8 @@ class StockCheckTest(unittest.TestCase):
             ('features/qsEdit.js', 'indicator._sync', 'ui/status/rfkill.js', 'Indicator'),
             ('features/statusIcons.js', 'pointer._reposition', 'ui/boxpointer.js', 'BoxPointer'),
             ('features/taskbar.js', 'this._overflowMenu._boxPointer._reposition', 'ui/boxpointer.js', 'BoxPointer'),
-            ('features/windowTiling.js', 'this._preview.open', 'ui/windowManager.js', 'TilePreview'),
-            ('features/windowTiling.js', 'this._preview.close', 'ui/windowManager.js', 'TilePreview'),
+            ('addons/windows/windowTiling.js', 'this._preview.open', 'ui/windowManager.js', 'TilePreview'),
+            ('addons/windows/windowTiling.js', 'this._preview.close', 'ui/windowManager.js', 'TilePreview'),
             ('lib/notificationMotion.js', 'item.ease', 'gi://Clutter', 'Actor'),
             ('lib/sessionCleanup.js', 'this._group.destroy', 'ui/layout.js', 'UiActor'),
             ('lib/shellSounds.js', 'prototype.play_from_file', 'gi://Meta', 'SoundPlayer'),

@@ -41,6 +41,7 @@ import {Hct} from '../lib/material-color-utilities/hct/hct.js';
 import {TonalPalette} from '../lib/material-color-utilities/palettes/tonal_palette.js';
 import {argbFromRgb, lstarFromArgb} from '../lib/material-color-utilities/utils/color_utils.js';
 import {hexFromArgb} from '../lib/material-color-utilities/utils/string_utils.js';
+import {addonSlot} from '../lib/slots.js';
 
 // WallpaperColors.java: wallpapers are scaled to 112x112's area, then quantized into
 // between 5 and 128 clusters.
@@ -69,7 +70,7 @@ const GENERATOR_FILES = [
     'lib/appColorIcons.js', 'lib/appColors.js',
     'lib/appWindowShape.js', 'lib/browserTheme.js', 'lib/buttonLayout.js', 'lib/colorApplyHold.js', 'lib/dconfStored.js', 'lib/dynamicColorManifest.js', 'lib/greeterExport.js', 'lib/motionJournal.js', 'lib/reducedMotionHold.js', 'lib/shellIconTheme.js',
     'lib/desktopActions.js', 'lib/desktopStore.js', 'lib/noteColors.js', 'lib/notesFormatting.js', 'lib/notesModel.js',
-    'lib/greeterScheme.js', 'lib/greeterTheme.js', 'lib/ownedFiles.js', 'lib/retiredWallpapers.js', 'lib/sessionMode.js', 'lib/shellStyle.js',
+    'lib/greeterScheme.js', 'lib/greeterTheme.js', 'lib/ownedFiles.js', 'lib/retiredWallpapers.js', 'lib/sessionMode.js', 'lib/shellStyle.js', 'lib/slots.js',
     'lib/wallpaper.js', 'lib/wallpaperPreview.js', 'lib/wallpaperSlides.js',
     'lib/widgets/imageData.js', 'lib/widgets/imageDecode.js', 'lib/widgets/imagePalette.js', 'lib/widgets/imagePixbuf.js',
     'lib/widgets/imageSizing.js',
@@ -1609,8 +1610,8 @@ function notificationCardRules(c, scheme) {
         css += rule(within(popupCards, [`${primary}:${state}`]),
             {'background-color': layer(c.primary, c.onPrimary, opacity)});
     }
-    css += rule([group, '.andromeda-phone-notification-cards'].map(selector =>
-        `${selector} .message.andromeda-notification-row .andromeda-notification-content`).join(', '), {'border-color': ink.divider});
+    css += rule(within([group, '.andromeda-phone-notification-cards'], ['content', 'text'].map(part =>
+        `.message.andromeda-notification-row .andromeda-notification-${part}`)), {'border-color': ink.divider});
     css += rule('.andromeda-notification-group .message-group-title', {'color': ink.text});
     css += rule('.andromeda-phone-notification-header', {'color': ink.text});
     css += rule('.andromeda-phone-notification-circle', {'background-color': hex(card)});
@@ -3313,7 +3314,7 @@ export class DynamicColorFeature {
     }
 
     _greeterLogin() {
-        const login = this._extension._features?.get('login-screen')?._dialogs.get(Main.screenShield?._dialog);
+        const login = addonSlot(this._extension._features, 'sign-in-screen')?._dialogs.get(Main.screenShield?._dialog);
         return login?._enabled ? login : null;
     }
 

@@ -432,7 +432,7 @@ export default class CaptureDemo extends Extension {
         });
         await this._step('first region capture and shelf entry', async () => {
             try {
-                const {CaptureShelf} = await import(`file://${extension.path}/features/screenCaptureShelf.js`);
+                const {CaptureShelf} = await import(`file://${extension.path}/addons/screenshots/screenCaptureShelf.js`);
                 const {MOTION_SCALE} = await import(`file://${extension.path}/lib/motion.js`);
                 this._entryShots = null;
                 this._watchEntrance(CaptureShelf, feature, MOTION_SCALE);

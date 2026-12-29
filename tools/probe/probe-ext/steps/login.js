@@ -273,7 +273,7 @@ async function proxyInitProbe(ext, check) {
 
 async function measureGreeterStartup(ext, run) {
     const [{LoginScreen}, {GreeterCover}] = await Promise.all([
-        import(`file://${ext.path}/features/loginScreen.js`),
+        import(`file://${ext.path}/addons/login-screen/loginScreen.js`),
         import(`file://${ext.path}/lib/greeterCover.js`),
     ]);
     const syncMs = {wallpaperUpload: [], wallpaperSample: [], coverEnable: []};

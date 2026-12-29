@@ -114,6 +114,13 @@ Draw order inside one masked draw: blurred backdrop, luminance curve, tint, edge
   Hover, keyboard focus and arrow buttons: white 10% in dark, black 8% in light. Pressed: white 16%, black 12%. Row shapes, the focus ring,
   the window menu's selected buttons and Empty Trash keep today's look, and with glass off nothing changes. A desktop icon's menu has no
   glass, so its rows stay solid.
+- *Rev 10 (2026-12-29, user: "the liquid glass effect only applies to the quick settings, fix this", "It should apply to all glass
+  surfaces"):* Liquid glass (experimental, `liquid-glass-enabled`) applies to every glass surface, not only Quick Settings and the volume
+  pop-up. `liquidParams()` in `lib/glassMath.js` holds the values, the same for every surface: text
+  right on the glass gets no extra blur or tint (user, 2026-12-29: "you can change the strength through andromeda settings"). Strength 0 is
+  exactly Frosted glass on all of them. The taskbar has no edge, so it bends but has no highlight.
+  Its corner pieces bend as the bar's rim does, measured from the bar's own shape, so they match it. Where the bar's square corners meet the
+  screen's, its rim turns round the corner (`liquidLens()`) instead of folding in a crease that a piece couldn't continue.
 - The soft shadow keeps its values and becomes a ring (`hasBlur()` in `lib/softShadow.js`), so it doesn't show through.
 - Gray text: while glass is drawn, `ink.textVariant` in `features/dynamicColor.js` is mixed 70% of the way from its usual color toward
   `ink.text`. Over the worst of six test wallpapers the usual gray reached only 3.3:1. With Dynamic Color off, `frosted-glass.css` carries the
@@ -319,6 +326,9 @@ Probe steps `frostedGlass*`, in `tools/probe/coverage.json` with the feature fil
   piece out of step with the bar for the length of one fade.
 - While a touchpad swipe between desks is held still, something that moves right at a sliding corner piece, such as a video, can hide the
   piece until the fingers move again.
+- With Liquid glass at full strength (100), one `glassSlide` corner check can fail by one level (9, it allows 8). There is no step at the edge:
+  the backdrop is so lightly blurred there that its own colors change that much between the two pixels compared. At 50 and with Liquid
+  glass off they all pass.
 - When a desk switch turns the taskbar solid or back to glass, the sliding corner pieces change at once while the bar takes its 200 ms fade.
 - With one monitor above the other, the upper one's auto-hiding bottom taskbar can slide over the lower one without its fill until the slide ends.
 - In the frosted glass probe, the bottom taskbar's auto-hide can time out before the bar unmaps. The effect keeps its view while the bar is mapped.

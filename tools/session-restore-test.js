@@ -2,6 +2,9 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import {isUserSession} from '../lib/sessionMode.js';
+import {addonSlot} from '../lib/slots.js';
+
+globalThis.addonSlot = addonSlot; // The sources below run without their imports.
 
 let checks = 0;
 function assert(value, message) {
@@ -876,7 +879,7 @@ const store = new Map([['session-restore-mode', 'ask'], ['session-restore-handle
 const settings = Object.assign(new Signals(['changed::session-restore-mode']), {
     get_string: key => store.get(key), set_string: (key, value) => store.set(key, value),
     get_int64: key => store.get(key), set_int64: (key, value) => store.set(key, value)});
-const featureSource = plain(read('features/sessionRestore.js'));
+const featureSource = plain(read('addons/windows/sessionRestore.js'));
 const loadFeature = () => new Function('isUserSession', 'Gio', 'GLib', 'Shell', 'wrapNotificationAddAction', 'Main',
     'MessageTray', 'io', 'captureRecords', 'launchRecords', 'validRecord', 'sessionExit', 'global', 'logError',
     featureSource + '\nreturn {SessionRestoreFeature, pendingSnapshot};')(
@@ -973,7 +976,7 @@ assert(disk.clean === false && disk.windows[0].frame.x === window.frame.x, 'reco
     holdWrite = true;
     feature.disable();
     const registry = read('extension.js');
-    assert(registry.includes("['session-restore', ['sessionRestore.js', 'SessionRestoreFeature'], ['user', 'unlock-dialog']]"),
+    assert(registry.includes("['session-restore', ['addons/windows/sessionRestore.js', 'SessionRestoreFeature'], ['user', 'unlock-dialog']]"),
         'the recorder can start in unlock-dialog during a rebase');
     await flush();
     const finishFlush = holdWrite;
@@ -1233,11 +1236,11 @@ feature.disable(); await flush();
         const args = {Gio, Main: fakeMain, wrapNotificationAddAction, ...bindings};
         return new Function('isUserSession', ...Object.keys(args), plain(read(path)) + `\nreturn ${name};`)(isUserSession, ...Object.values(args));
     };
-    const LowSpace = loadSubscriber('features/lowSpaceAction.js', 'LowSpaceActionFeature', {
+    const LowSpace = loadSubscriber('addons/system-care/lowSpaceAction.js', 'LowSpaceActionFeature', {
         Gio: {Cancellable: Gio.Cancellable, DBus: {session: fakeBus}, BusNameWatcherFlags: {NONE: 0}},
     });
-    const Copy = loadSubscriber('features/copyCode.js', 'CopyCodeFeature', {St: {ClipboardType: {CLIPBOARD: 0}}});
-    const Phone = loadSubscriber('features/phone/notifications.js', 'PhoneNotifications');
+    const Copy = loadSubscriber('addons/clipboard/copyCode.js', 'CopyCodeFeature', {St: {ClipboardType: {CLIPBOARD: 0}}});
+    const Phone = loadSubscriber('addons/phone-link/notifications.js', 'PhoneNotifications');
     const subscribers = [new SessionRestoreFeature(extension, settings), new LowSpace(), new Copy(),
         new Phone({get_boolean: () => false, connectObject() {}, disconnectObject() {}})];
     for (const [enable, disable] of [

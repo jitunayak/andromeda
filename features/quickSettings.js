@@ -50,6 +50,7 @@ import {keepMutedLevel, unmuteOnRelease} from '../lib/mutedLevel.js';
 import {smoothWheelScroll} from '../lib/smoothScroll.js';
 import {addIdleWarmup, warmStyleSlice, WarmupOrder} from '../lib/styleWarmup.js';
 import {largeTextEnabled, wholeLineHeight} from '../lib/textLayout.js';
+import {addonSlot} from '../lib/slots.js';
 
 let mediaModule = null;
 
@@ -1858,7 +1859,7 @@ export class QuickSettingsFeature {
             item.connectObject('stream-updated', syncIcon, 'notify::icon-name', syncIcon, this);
             syncIcon();
         } else if (item === Main.panel.statusArea.quickSettings._brightness?.quickSettingsItems[0] ||
-            item === this._extension._features?.get('ddc-brightness')?._item) {
+            item === addonSlot(this._extension._features, 'monitor-brightness')?._item) {
             const glyph = installGlyph('brightness');
             const syncIcon = () => {
                 if (this._alive(glyph))

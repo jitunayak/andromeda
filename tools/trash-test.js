@@ -95,7 +95,7 @@ function featureOwner(context) {
     const enable = method('enable').split(context === 'taskbar'
         ? '        this._panelInsetStyles' : '        this.isOpen')[0];
     const disable = method('disable').split(context === 'taskbar'
-        ? '        this._phoneOffSource' : '        this._touchClose')[0];
+        ? '        this._addonOffSource' : '        this._touchClose')[0];
     const Feature = new Function('isUserSession', 'Gio', 'Main', 'confirmEmptyTrash', 'cancelQuickSettingsOpen', 'unregisterGlassProvider',
         `return class {\n    _disableLaunchFeedback() {}\n${enable}\n    }\n${method('confirmEmptyTrash')}\n${disable}\n    }\n}`)(
         isUserSession, {Cancellable: Token}, {sessionMode}, confirmEmptyTrash, () => {}, unregisterGlassProvider);

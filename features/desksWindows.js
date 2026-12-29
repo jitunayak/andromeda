@@ -24,6 +24,7 @@ import {fitWindowRectsInBounds, orderTiledWindows} from '../lib/deskLayout.js';
 import {setReactiveQuiet} from '../lib/quietReactive.js';
 import {sameRect} from '../lib/rect.js';
 import {previewCorners, watchCloneHosts} from '../lib/windowCorners.js';
+import {addonSlot} from '../lib/slots.js';
 
 const PREFIX = 'andromeda-desks';
 const HEADER_HEIGHT = 26;
@@ -286,7 +287,7 @@ export class DesksWindows {
             this._layoutStrategy = new DeskLayoutStrategy(feature, this);
             const workspace = this._container.get_parent();
             const half = overview._isHalfWorkspace(workspace);
-            const tiling = feature._feature._extension._features?.get('window-tiling');
+            const tiling = addonSlot(feature._feature._extension._features, 'tiling');
             // Read frame/header/clone bounds once per layout. Allocation or focus
             // changes during the transition must never change packing inputs.
             const items = this._sortedWindows.filter(({metaWindow}) =>

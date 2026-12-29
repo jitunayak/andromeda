@@ -32,10 +32,12 @@ import {kickFrame} from '../lib/frameKick.js';
 import {tileLabelsBox} from '../lib/labelMarquee.js';
 import {activateTile} from '../lib/qsTileWatch.js';
 import {sleepUsageText} from '../lib/batteryCare.js';
-import {batteryCare} from './batteryCare.js';
+import {addonModule} from '../lib/slots.js';
 
 import {QrCode, QrSegment} from '../lib/qrcodegen/qrcodegen.js';
 import {motionTime} from '../lib/motion.js';
+
+const {batteryCare = null} = await addonModule('battery-care') ?? {};
 
 function detailsDuration(duration) {
     return St.Settings.get().reducedMotion === St.ReducedMotion.REDUCE ? 0 : adjustAnimationTime(motionTime(duration));
@@ -48,6 +50,7 @@ const PAGES = {
     NMWirelessToggle: ['Internet', 'Tap a network to connect'],
     BluetoothToggle: ['Bluetooth', 'Tap to connect or disconnect a device'],
     OutputStreamSlider: ['Audio', ''],
+    InputStreamSlider: ['Microphone', '', 'audio'],
     BackgroundAppsToggle: ['Active apps', "These apps keep running even when you're not using them"],
 };
 
@@ -494,7 +497,7 @@ export class QSDetails {
         this._pages.set(item, page);
         if (item.constructor.name === 'PowerProfilesToggle' && menu._headerSubtitle)
             this._mirrorPowerSubtitle(page);
-        if (item.constructor.name === 'PowerProfilesToggle')
+        if (item.constructor.name === 'PowerProfilesToggle' && batteryCare)
             this._batteryCare(page);
         this._guardSeparators(menu, page);
         const setSettingsVisibility = menu._setSettingsVisibility;
@@ -548,6 +551,8 @@ export class QSDetails {
             this._radio(page, title === 'Internet');
         if (!generic && title === 'Audio')
             this._audio(page);
+        if (!generic && title === 'Microphone')
+            this._audioSection(page, 'Input', item);
         if (!generic && title === 'Active apps') {
             this._activeApps(page);
             this._hide(item._listTitle);

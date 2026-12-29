@@ -40,7 +40,7 @@ async function phoneLink(ext, check) {
     const savedAlways = settings.get_user_value('taskbar-always-show');
     const savedBlur = settings.get_user_value('popup-blur-enabled');
     const [{PhonePanel}, {PhonePairing}] = await Promise.all([
-        import(`file://${extension.path}/features/phone/panel.js`),
+        import(`file://${extension.path}/addons/phone-link/panel.js`),
         import(`file://${extension.path}/lib/phoneState.js`),
     ]);
     let original;
@@ -70,7 +70,7 @@ async function phoneLink(ext, check) {
         type: 'phone', mounted: false, mountUri: null};
     const bar = () => extension._features.get('taskbar')?._bars.find(item => item.monitorIndex === Main.layoutManager.primaryIndex);
     const ready = async () => {
-        await until('phone pill allocated', () => bar()?.phone?.mapped && bar().phone.width > 0);
+        await until('phone pill allocated', () => bar()?.addonButton?.button?.mapped && bar().addonButton.button.width > 0);
         await paintFrame();
         return bar();
     };
@@ -82,12 +82,12 @@ async function phoneLink(ext, check) {
         settings.set_boolean('taskbar-always-show', true);
         original = await featureReady(ext, 'phone');
         await featureReady(ext, 'taskbar');
-        original.open((await ready()).phone);
+        original.open((await ready()).addonButton.button);
         const daemonController = original._service;
         Main.sessionMode.pushMode('unlock-dialog');
         try {
             await paintFrame();
-            check('phone-link: lock hides pill and closes panel', !original.panelOpen && !bar().phoneSlot.visible);
+            check('phone-link: lock hides pill and closes panel', !original.panelOpen && !bar().addonButton.slot.visible);
             check('phone-link: lock retains daemon controller', extension._features.get('phone') === original &&
                 original._service === daemonController);
         } finally {
@@ -145,7 +145,7 @@ async function phoneLink(ext, check) {
                     fixture._pairing.pending = pairing;
                     fixture._changed();
                     const current = await ready();
-                    fixture.open(current.phone);
+                    fixture.open(current.addonButton.button);
                     await paintFrame();
                     await wait(160);
                     check(`phone-link ${scale}: ${state} facts render expected text`,
@@ -164,7 +164,7 @@ async function phoneLink(ext, check) {
                     check(`phone-link ${scale}: ${state} scroll height fits uncapped content`,
                         capped || Math.abs(scrollHeight - preferredHeight) <= 1,
                         {contentWidth, scrollHeight, preferredHeight, maxHeight});
-                    check(`phone-link ${scale}: ${state} pill is active`, current.phone.checked);
+                    check(`phone-link ${scale}: ${state} pill is active`, current.addonButton.button.checked);
                     const factor = St.ThemeContext.get_for_stage(global.stage).scale_factor;
                     const controls = fixture._panel._focusTargets;
                     const gear = controls.get('settings');
@@ -242,7 +242,7 @@ async function phoneLink(ext, check) {
                     const closed = await poll(() => !fixture.panelOpen);
                     check('phone-link: Escape closes without canceling pairing', closed && fixture.pairing === pairing);
                 }
-                const card = (await ready()).phone;
+                const card = (await ready()).addonButton.button;
                 fixture._service.status = running;
                 devices = [{...pixel}];
                 fixture.open(card);
@@ -256,7 +256,7 @@ async function phoneLink(ext, check) {
                 fixture._changed();
                 const gated = fixture._panel.actor;
                 const closedGate = {reactive: gated.reactive, insensitive: gated.has_style_pseudo_class('insensitive')};
-                fixture.open((await ready()).phone);
+                fixture.open((await ready()).addonButton.button);
                 check('phone-link: opening restores input without changing :insensitive', !closedGate.reactive &&
                     gated.reactive && gated.has_style_pseudo_class('insensitive') === closedGate.insensitive, closedGate);
                 fixture.pair(pixel.id);
@@ -287,13 +287,13 @@ async function phoneLink(ext, check) {
                     const current = await ready();
                     const children = current.row.get_children();
                     check(`phone-link: ${edge} order follows launcher before divider`,
-                        children.indexOf(current.phoneSlot) === children.indexOf(current.launcher) + 1 &&
-                        children.indexOf(current.phoneSlot) < children.indexOf(current._dividerA));
+                        children.indexOf(current.addonButton.slot) === children.indexOf(current.launcher) + 1 &&
+                        children.indexOf(current.addonButton.slot) < children.indexOf(current._dividerA));
                     const factor = St.ThemeContext.get_for_stage(global.stage).scale_factor;
                     check(`phone-link: ${edge} visual pill size`,
-                        Math.abs(current.phone.child.width / factor - (edge === 'bottom' ? 48 : 40)) <= 1 &&
-                        Math.abs(current.phone.child.height / factor - (edge === 'bottom' ? 40 : 48)) <= 1);
-                    fixture.open(current.phone);
+                        Math.abs(current.addonButton.button.child.width / factor - (edge === 'bottom' ? 48 : 40)) <= 1 &&
+                        Math.abs(current.addonButton.button.child.height / factor - (edge === 'bottom' ? 40 : 48)) <= 1);
+                    fixture.open(current.addonButton.button);
                     await wait(160);
                     const panel = fixture._panel.actor;
                     // Spec 108 Rev 1 F: the drawer, Phone Link and the desk menu share one 8 dp gap.
@@ -312,7 +312,7 @@ async function phoneLink(ext, check) {
                         () => panel.contains(global.stage.key_focus) && global.stage.key_focus !== panel, check,
                         () => ({from: tabFrom, to: `${global.stage.key_focus}`, open: fixture.panelOpen, state: fixture.view.state}));
                     fixture.close(false);
-                    current.phone.grab_key_focus();
+                    current.addonButton.button.grab_key_focus();
                     const modals = Main.modalCount;
                     key(Clutter.KEY_Return);
                     const opened = await poll(() => fixture.panelOpen);
@@ -327,7 +327,7 @@ async function phoneLink(ext, check) {
                         current.row.set_text_direction(Clutter.TextDirection.RTL);
                         await paintFrame();
                         check('phone-link: RTL mirrors launcher then phone',
-                            current.phone.get_transformed_position()[0] < current.launcher.get_transformed_position()[0]);
+                            current.addonButton.button.get_transformed_position()[0] < current.launcher.get_transformed_position()[0]);
                         current.row.set_text_direction(direction);
                     }
                 }

@@ -192,6 +192,7 @@ import {notificationCopyCode} from './steps/notification-copy-code.js';
 import {readyNotifications} from './steps/notification-delivery.js';
 import {notificationPerformance, notificationRetention} from './steps/notification-retention.js';
 import {emptyNotifications, notificationSwipeMotion} from './steps/notification-swipe.js';
+import {notificationUrgentOrder} from './steps/notification-urgent.js';
 import {notifications} from './steps/notifications.js';
 import {nudges} from './steps/nudges.js';
 import {osds} from './steps/osd.js';
@@ -2839,7 +2840,7 @@ async function run() {
                 GLib.find_program_in_path('fwupdmgr') !== stub)
                 throw new Error('The firmware probe requires its private system bus and fwupdmgr stub');
             const {io} = await import(`file://${ext.path}/lib/appColors.js`);
-            const {FirmwareUpdatesFeature} = await import(`file://${ext.path}/features/firmwareUpdates.js`);
+            const {FirmwareUpdatesFeature} = await import(`file://${ext.path}/addons/system-care/firmwareUpdates.js`);
             const {State, Urgency, PrivacyScope} = await import('resource:///org/gnome/shell/ui/messageTray.js');
             const bus = Gio.DBusConnection.new_for_address_sync(address, Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT |
                 Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION, null, null);
@@ -3246,6 +3247,7 @@ async function run() {
     await step('driveHealth', () => driveHealth(ext, check));
     await step('peripheralBattery', () => peripheralBattery(ext, check));
     await step('notifications', () => notifications(ext));
+    await step('notificationUrgentOrder', () => notificationUrgentOrder(ext, check));
     await step('emptyNotifications', () => emptyNotifications(ext, check));
     await step('notificationCopyCode', async () => {
         const requested = Number(GLib.getenv('PROBE_SCALE') || 1);

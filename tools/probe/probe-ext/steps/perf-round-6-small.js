@@ -25,7 +25,7 @@ async function perfRound6Overview(features, wrap, verify, finish) {
     const now = GLib.get_monotonic_time;
     const taskbar = features.get('taskbar');
     const bars = taskbar._bars.filter(bar => bar.mapped && !bar._hidden);
-    const buttons = bars.flatMap(bar => [bar.launcher, bar.phone, bar.deskPill, bar._overflow, ...bar._allButtons()]);
+    const buttons = bars.flatMap(bar => [bar.launcher, bar.addonButton.button, bar.deskPill, bar._overflow, ...bar._allButtons()]);
     const expected = buttons.map(button => [button, button.reactive, button.can_focus]);
     const signal = GObject.signal_lookup('style-changed', St.Widget.$gtype);
     let barStyles = 0, stillOn = buttons.length;

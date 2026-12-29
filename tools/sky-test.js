@@ -335,7 +335,7 @@ try {
     Gio.File.new_for_path(temporary).delete(null);
 }
 
-const source = read('features/desktop.js');
+const source = read('addons/desktop/desktop.js');
 const methods = source.slice(source.indexOf('    widgetApp(item)'), source.indexOf('    _popup(source)'));
 const Desktop = new Function('isUserSession', 'widgetDefinition', `return class {${methods}};`)(isUserSession, () => ({}));
 const desktop = new Desktop(), launched = [];

@@ -18,6 +18,7 @@ import {TILE_IDS} from '../lib/qsTiles.js';
 import {WIFI_STOCK_ICONS, arrivalIconOpacity, bluetoothTileState, primaryNetworkCanContinue,
     primaryNetworkStart, topBarIconBindings} from '../lib/topBarIconMotion.js';
 import {canAnimateChip} from './quickSharePanelBase.js';
+import {addonSlot} from '../lib/slots.js';
 
 const STOCK_INDICATORS = ['_network', '_bluetooth', '_rfkill', '_powerProfiles',
     '_doNotDisturb', '_darkMode', '_nightLight', '_autoRotate'];
@@ -815,7 +816,7 @@ export class QSIconMotionFeature {
     }
 
     _focusRecord(container) {
-        const feature = this._extension._features.get('focus');
+        const feature = addonSlot(this._extension._features, 'focus-mode');
         const record = this._topBarRecords.get(feature?._icon);
         if (record?.container === container)
             return record;

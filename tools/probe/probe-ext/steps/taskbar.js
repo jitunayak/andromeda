@@ -867,13 +867,13 @@ async function taskbarEdgeTargets(ext, check) {
                     return false;
                 bar = primaryBar();
                 if (bar?._edgeName !== edge || bar._centered !== centered || !bar._alwaysShow || bar._hidden ||
-                    bar._showTitles || !allocated(bar) || !allocated(bar.row) || !allocated(bar.phoneSlot) ||
+                    bar._showTitles || !allocated(bar) || !allocated(bar.row) || !allocated(bar.addonButton.slot) ||
                     bar.deskSlot.visible || feature._deskPillIdle ||
                     bar._alignmentFrom || bar._alignmentTimeline || bar._appsLater || bar._overflowLater ||
                     [bar._dividerA, bar._dividerB].some(slot => slot.get_transition(bar._length)))
                     return false;
                 apps = ids.map(id => bar.buttons.get(id));
-                return [bar.launcher, bar.phone, ...apps].every(button =>
+                return [bar.launcher, bar.addonButton.button, ...apps].every(button =>
                     allocated(button) && button.reactive && !button._slotAnimating) &&
                     apps.every(button => allocated(button._slot));
             });
@@ -904,7 +904,7 @@ async function taskbarEdgeTargets(ext, check) {
                 const bounds = allocatedBounds(button);
                 return point((bounds[along] + bounds[end]) / 2, across);
             };
-            for (const [description, button] of [['launcher', bar.launcher], ['Phone Link', bar.phone],
+            for (const [description, button] of [['launcher', bar.launcher], ['Phone Link', bar.addonButton.button],
                 ...apps.map((app, index) => [`fixture ${index + 1}`, app])]) {
                 await expectPick(`${label}: ${description} hovers at the screen edge`,
                     atButton(button, screenEdge), button, true);
@@ -913,7 +913,7 @@ async function taskbarEdgeTargets(ext, check) {
             }
 
             for (const [description, first, second] of [['app gap', apps[0], apps[1]],
-                ['Phone Link divider gap', bar.phone, apps[0]]]) {
+                ['Phone Link divider gap', bar.addonButton.button, apps[0]]]) {
                 const firstBounds = allocatedBounds(first), secondBounds = allocatedBounds(second);
                 const firstBefore = firstBounds[along] < secondBounds[along];
                 const midpoint = firstBefore ? (firstBounds[end] + secondBounds[along]) / 2
@@ -1443,7 +1443,7 @@ async function taskbar(ext, check) {
 
         // Specs 39 C and 108: Phone Link follows the launcher, then the desk slot
         // when visible. Divider A sits 24 dp after the last slot.
-        const findPhoneBar = () => feature._bars.find(bar => bar.phoneSlot?.visible && bar._dividerA.width);
+        const findPhoneBar = () => feature._bars.find(bar => bar.addonButton.slot?.visible && bar._dividerA.width);
         let phoneBar = findPhoneBar();
         let settled = false;
         // A rebuild during the settle wait replaces the bar: settle the new one, at most twice.
@@ -1459,7 +1459,7 @@ async function taskbar(ext, check) {
         }
         if (phoneBar) {
             check('taskbar: desk pill settled for the Phone Link geometry check', settled);
-            const slot = phoneBar.phoneSlot;
+            const slot = phoneBar.addonButton.slot;
             const deskSlot = phoneBar.deskSlot;
             const line = phoneBar._dividerA.child;
             const [slotX] = slot.get_transformed_position();
@@ -1469,7 +1469,7 @@ async function taskbar(ext, check) {
             const deskX = deskSlot?.visible ? deskSlot.get_transformed_position()[0] : null;
             const lastSlotEnd = deskX === null ? phoneEnd : deskX + deskSlot.width;
             check('taskbar: Phone Link pill follows the launcher, divider A 24 dp after the last slot',
-                phoneBar.phone.width === 48 * scale && phoneBar.phone.child.height === 40 * scale &&
+                phoneBar.addonButton.button.width === 48 * scale && phoneBar.addonButton.button.child.height === 40 * scale &&
                 Math.abs(slotX - pillX - phoneBar.launcher.child.width) <= 1 &&
                 (deskX === null || Math.abs(deskX - phoneEnd) <= 1) &&
                 Math.abs(lineX + line.width / 2 - lastSlotEnd - 24 * scale) <= 1,
@@ -1482,7 +1482,7 @@ async function taskbar(ext, check) {
         settings.set_boolean('taskbar-desk-pill-always-show', false);
         await singleDesk.apply();
         check('taskbar: Phone Link pill hidden for the launcher geometry checks',
-            await poll(() => feature._bars.every(bar => !bar.phoneSlot?.visible), 3000, 20));
+            await poll(() => feature._bars.every(bar => !bar.addonButton.slot?.visible), 3000, 20));
         check('taskbar: desk slots cleared for the launcher geometry checks',
             await poll(() => !feature._deskPillIdle &&
                 feature._bars.every(bar => !bar.deskSlot?.visible || bar.deskSlot.width === 0), 3000, 20));

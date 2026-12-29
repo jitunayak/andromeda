@@ -546,9 +546,9 @@ export function unrelated() {
                 self.assertIn('PROBE_TEXT_SCALE=1.25', self.cli('select', 'base')[1])
 
     def test_fixed_monitor_scale_allows_both_text_scales(self):
-        cases = [('features/notifications.js', 'notifications'), ('features/phone/panel.js', 'phoneLink'),
-                 ('features/phone/panel.js', 'phonePanelMotion'), ('features/widgetPicker.js', 'widgets'),
-                 ('features/loginScreen.js', 'gdm')]
+        cases = [('features/notifications.js', 'notifications'), ('addons/phone-link/panel.js', 'phoneLink'),
+                 ('addons/phone-link/panel.js', 'phonePanelMotion'), ('addons/desktop/widgetPicker.js', 'widgets'),
+                 ('addons/login-screen/loginScreen.js', 'gdm')]
         for path, step in cases:
             for scales, expected in [('s1,s2', []), ('s1667,lt', ['s1667', 'lt'])]:
                 with self.subTest(step=step, scales=scales):
@@ -599,7 +599,7 @@ export function unrelated() {
             self.assertEqual(sessions, [session], output)
 
     def test_user_only_changes_need_no_greeter_run(self):
-        for path in ('features/clipboard.js', 'features/media.js', 'lib/taskbarTitles.js'):
+        for path in ('addons/clipboard/clipboard.js', 'features/media.js', 'lib/taskbarTitles.js'):
             with self.subTest(path=path):
                 self.changed = [path]
                 status, output = self.cli('select', 'base')
@@ -653,7 +653,7 @@ export function unrelated() {
                          (True, set(), {'largeTextSurfaces', 'widgetLargeText', 'largeText'}))
         log.write_text('extension: state=1 error=\nshadeReveals: START\nDONE\n')
         self.assertEqual(results(log, ()), (False, {'shadeReveals'}, set()))
-        self.changed = ['features/boldText.js']
+        self.changed = ['addons/conveniences/boldText.js']
         self.skipped = True
         status, output = self.cli('select', 'base', '--run')
         self.assertEqual(status, 1)
@@ -889,7 +889,7 @@ if (!rejected)
         self.assertEqual(results(path, ()), (True, {'[outside steps]'}, set()))
 
     def test_select_exit_status_follows_lane_results(self):
-        self.changed = ['features/phone/panel.js']
+        self.changed = ['addons/phone-link/panel.js']
         self.failure = True
         status, output = self.cli('select', 'base', '--run')
         self.assertEqual(status, 1)

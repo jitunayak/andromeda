@@ -5,6 +5,7 @@ import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as MessageList from 'resource:///org/gnome/shell/ui/messageList.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 import {
     featureReady,
@@ -202,6 +203,46 @@ async function notificationRetention(ext, check) {
         clear.emit('clicked', Clutter.BUTTON_PRIMARY);
         await waitForCheck('notificationRetention: Clear all removes all 50 and the dot', () =>
             ids.every(id => !daemon._notifications.has(id)) && !taskbar.notificationDotCount(desktopId), check);
+
+        // A card on its way out when the screen locks must not come back as an empty row.
+        const tray = () => ext.stateObj._features.get('notifications');
+        const rows = () => tray()._view.messages.filter(row => row instanceof MessageList.NotificationMessageGroup);
+        if (!await poll(() => rows().every(row => tray()._view._notificationSourceToGroup.get(row.source) === row), 4000))
+            throw new Error('Cleared rows are still leaving');
+        tray()._panel.menu.open({animate: false});
+        const [leavingId, leaving] = await post(bulkClient, 'leaves while locking');
+        await waitForCheck('notificationRetention: the leaving card is shown', () =>
+            groupFor(tray(), leaving.source)?.mapped, check);
+        // Stock slides the rows out only when it clears at least two.
+        const other = new MessageTray.Source({title: `${prefix} other`, iconName: 'mail-unread-symbolic'});
+        Main.messageTray.add(other);
+        other.addNotification(new MessageTray.Notification({source: other, title: `${prefix} other`,
+            urgency: MessageTray.Urgency.LOW, acknowledged: true}));
+        await waitForCheck('notificationRetention: a second row is shown', () => groupFor(tray(), other)?.mapped, check);
+        const leavingRow = groupFor(tray(), leaving.source);
+        // Clear all shrinks the row after its card is gone.
+        tray()._list._clearButton.emit('clicked', Clutter.BUTTON_PRIMARY);
+        await poll(() => !daemon._notifications.has(leavingId), 4000, 5);
+        tray()._panel.menu.close({animate: false});
+        check('notificationRetention: the card is still leaving at lock', rows().includes(leavingRow));
+        Main.sessionMode.pushMode('unlock-dialog');
+        try {
+            await wait(400);
+        } finally {
+            Main.sessionMode.popMode('unlock-dialog');
+        }
+        await waitForCheck('notificationRetention: no row without a notification is left after unlock', () =>
+            tray()?._view && !tray()._disabling && rows().every(row =>
+                tray()._view._notificationSourceToGroup.get(row.source) === row), check);
+
+        // A display change while the tray is closed must not shut one opened right after it.
+        const {menu: laterMenu} = tray()._panel;
+        laterMenu.close({animate: false});
+        tray()._queueClose();
+        laterMenu.open({animate: false});
+        await paintFrame();
+        await paintFrame();
+        check('notificationRetention: the tray stays open after a display change while closed', laterMenu.isOpen);
     } finally {
         for (const notification of daemon._notifications.values()) {
             if (notification.title?.startsWith(prefix))

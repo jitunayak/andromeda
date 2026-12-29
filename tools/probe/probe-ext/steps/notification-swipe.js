@@ -589,7 +589,7 @@ async function notificationSwipeMotion(ext, check) {
             const [older, notification] = cards.slice(middle - 1, middle + 1);
             menu.open({animate: false});
             let group = null;
-            let messages = tray._phoneSections?.messages;
+            let messages = tray._addonSections?.messages;
             if (!deviceId) {
                 const findGroup = () => tray._view._notificationSourceToGroup.get(source);
                 if (!await poll(() => tray._groups.has(findGroup()), 4000))
@@ -609,7 +609,7 @@ async function notificationSwipeMotion(ext, check) {
     try {
         await runFixture('notification swipe: expanded group');
 
-        const phone = tray._phoneSections?.phone;
+        const phone = tray._addonSections?.phone;
         if (!phone?._enabled || !phone._notifications) {
             log('notification swipe: Phone Link row SKIP feature unavailable');
             return;

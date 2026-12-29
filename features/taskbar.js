@@ -34,6 +34,7 @@ import {wantsLightClass, connectShellStyle, disconnectShellStyle} from '../lib/s
 import {cubicBezier, setTimelineBezier} from '../lib/easing.js';
 import {IconPlate, setIconCircles, setIconShape, setThemedIcons} from '../lib/iconPlate.js';
 import {DeskIcon} from '../lib/deskIcon.js';
+import {addonSlot} from '../lib/slots.js';
 import {iconShapeRadii} from '../lib/iconShapeGeometry.js';
 import {activationFeedback, DIP_DURATION, HOP_DURATION, HOP_LANDING, hopFrame, LAUNCH_WAIT, launchNotice, launchState, launchTarget,
     LINE_DELAY, LINE_GROW, NOTICE_DELAY, RING_FADE, STOP_GRACE} from '../lib/launchFeedback.js';
@@ -71,7 +72,7 @@ import {confirmEmptyTrash, queryTrashCount} from '../lib/trash.js';
 import {sessionExit} from '../lib/sessionExit.js';
 import {spring} from '../lib/spring.js';
 import {notificationSourceAppId, rememberTaskbarNotificationRemoval, taskbarDotGeometry, taskbarDotShown, taskbarNotificationArrived,
-    taskbarNotificationCounts, taskbarNotificationGlowAllowed, taskbarNumberGeometry, taskbarPhoneGlowAllowed,
+    taskbarNotificationCounts, taskbarNotificationGlowAllowed, taskbarNumberGeometry,
     taskbarShortcutNumbers} from '../lib/taskbarDots.js';
 import {COMPACT, TASKBAR_START_INSET, barRestingRect, edgeHitZones, taskbarEdge, taskbarPlateOffset,
     taskbarTable, tilesFillArea, filletNotch, slidingNotch} from '../lib/taskbarGeometry.js';
@@ -115,7 +116,6 @@ const NOTIFICATION_DOT_DURATION = 300;
 const NOTIFICATION_GLOW_IN = 250;
 const NOTIFICATION_GLOW_HOLD = 350;
 const NOTIFICATION_GLOW_OUT = 650;
-const PHONE_ALERT_OUT = 450;
 const HIDE_DELAY = 400;
 
 // x and y are the plate center in stage coordinates relative to the monitor.
@@ -1600,7 +1600,7 @@ class TaskbarAppButton extends St.Button {
         if (!this._menu) {
             this._menu = new TaskbarAppMenu(this._inOverflow ? this._bar._overflow : this, this._bar._menuSide,
                 {onEmptyTrash: () => feature.confirmEmptyTrash(), isEnabled: () => feature._enabled,
-                    getAppUninstall: () => feature._extension._features.get('app-uninstall'),
+                    getAppUninstall: () => addonSlot(feature._extension._features, 'uninstall'),
                     getDesks: () => feature._extension._features.get('desks'),
                     launchNewWindow: (app, activate) => feature.launchNewWindowFromMenu(app, activate, this),
                     favoritesSection: true, showSingleWindows: true});
@@ -2002,9 +2002,6 @@ const StrutPlaceholder = GObject.registerClass(
 class StrutPlaceholder extends St.Widget {
     vfunc_pick(_context) {}
 });
-
-const PHONE_MOTION_IDS = {open: 'P3', close: 'P3', connect: 'P4', disconnect: 'P4',
-    note: 'P5', arrive: 'P6', paired: 'P6'};
 
 function springPressScale(target, from, size, clockActor = target) {
     if (from === 1 || !St.Settings.get().enable_animations)
@@ -3240,10 +3237,9 @@ class TaskbarDeskPill extends St.Widget {
     _held() {
         const bar = this._bar;
         const feature = bar.feature;
-        const phone = feature._extension._features.get('phone');
         return this.hover || this._pressDown() || this._touchId !== 0 || this.has_key_focus() || this._deskMenuOpen() ||
             bar._itemHovered() || Boolean(bar.menuOpen) ||
-            Boolean(phone?.panelOpen && phone._panel?.button === bar.phone) ||
+            Boolean(bar.addonButton?.panelOpen) ||
             (feature._tooltip.visible && feature._tooltipButton?._bar === bar) ||
             (feature._previews.visible && feature._previews.button?._bar === bar);
     }
@@ -3636,54 +3632,9 @@ class SideTaskbarLayout extends Clutter.BinLayout {
     }
 });
 
-const PhoneSilentBadgePosition = GObject.registerClass(
-class PhoneSilentBadgePosition extends Clutter.Constraint {
-    vfunc_update_allocation(actor, box) {
-        const face = actor.get_parent();
-        const pill = face.get_parent();
-        const stack = pill.get_parent();
-        const button = stack.get_parent();
-        const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
-        const size = Math.round(16 * scale);
-        const inset = 2 * scale;
-        const x = stack.allocation.x1 + pill.allocation.x1 + face.allocation.x1;
-        const y = stack.allocation.y1 + pill.allocation.y1 + face.allocation.y1;
-        box.init_rect(Math.round(button.allocation.get_width() - x - inset - size),
-            Math.round(inset - y), size, size);
-    }
-});
-
-const TaskbarPhoneButton = GObject.registerClass(
-class TaskbarPhoneButton extends St.Button {
-    _init(settings, face, params) {
-        super._init(params);
-        this._settings = settings;
-        this._phoneName = params.accessible_name;
-        // The badge has no minimum size, and its natural size is smaller than the pill.
-        const badge = this._silentBadge = new St.Bin({style_class: 'andromeda-taskbar-phone-silent',
-            min_width: 0, min_height: 0, reactive: false, accessible_role: Atk.Role.REDUNDANT_OBJECT,
-            child: new St.Icon({icon_name: 'notifications-disabled-symbolic',
-                x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER})});
-        badge.add_accessible_state(Atk.StateType.HORIZONTAL);
-        Shell.util_set_hidden_from_pick(badge, true);
-        badge.add_constraint(new PhoneSilentBadgePosition());
-        face.add_child(badge);
-        settings.connectObject('changed::phone-silent', () => this._syncSilent(), this);
-        this.connect('destroy', () => settings.disconnectObject(this));
-        this._syncSilent();
-    }
-
-    set phoneName(name) {
-        this._phoneName = name;
-        this._syncSilent();
-    }
-
-    _syncSilent() {
-        const silent = this._settings.get_boolean('phone-silent');
-        this._silentBadge.visible = silent;
-        this.accessible_name = this._tooltipName = silent ? `${this._phoneName}, silent` : this._phoneName;
-    }
-});
+// What an addon's pill shares with the launcher and app buttons.
+const addonButtonKit = {PillIconMotion, addPressSquish, pillStyle,
+    createNotificationGlow, startNotificationGlow, stopNotificationGlow};
 
 const Taskbar = GObject.registerClass(
 class Taskbar extends St.Widget {
@@ -3857,84 +3808,14 @@ class Taskbar extends St.Widget {
         else
             this.row.add_child(this.launcher);
         this._content.add_child(this.row);
-        this._phoneGlyph = new DeskIcon({style_class: 'andromeda-taskbar-launcher-glyph', icon_size: sizes.pillGlyph,
-            x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER});
-        const phoneFace = new St.Widget({layout_manager: new Clutter.BinLayout(), x_expand: true, y_expand: true});
-        phoneFace.add_accessible_state(this._orientation);
-        const fill = this._phoneAlertFill = new St.Widget({style_class: 'andromeda-taskbar-phone-alert-fill',
-            x_expand: true, y_expand: true, opacity: 0, accessible_role: Atk.Role.REDUNDANT_OBJECT});
-        fill.add_accessible_state(Atk.StateType.HORIZONTAL);
-        Shell.util_set_hidden_from_pick(fill, true);
-        fill.hide();
-        phoneFace.add_child(fill);
-        phoneFace.add_child(this._phoneGlyph);
-        this._phoneMotion = new PillIconMotion(this._phoneGlyph, this._orientation, sizes.pillGlyph);
-        phoneFace.add_child(this._phoneMotion);
-        this._phoneAlertTimeout = 0;
-        const {width: phoneWidth, height: phoneHeight} = sizes.phonePill;
-        const phonePill = new St.Bin({style_class: 'andromeda-taskbar-launcher-pill andromeda-taskbar-phone-pill',
-            style: this._side ? pillStyle(phoneHeight, phoneWidth) : pillStyle(phoneWidth, phoneHeight),
-            child: phoneFace});
-        phonePill.add_accessible_state(this._orientation);
-        const phonePillStack = new St.Widget({layout_manager: new Clutter.BinLayout(),
-            x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER});
-        phonePillStack.add_accessible_state(this._orientation);
-        // The CSS-sized pill supplies the preferred size. The glow fills that
-        // box behind the pill, so its shadow reaches past the opaque fill.
-        this._phoneGlow = createNotificationGlow(sizes, {x_expand: true, y_expand: true});
-        phonePillStack.add_child(this._phoneGlow);
-        phonePillStack.add_child(phonePill);
-        this.phone = new TaskbarPhoneButton(feature._settings, phoneFace, {
-            style_class: 'andromeda-taskbar-launcher andromeda-taskbar-phone',
-            style: `width: ${phoneWidth}px; height: ${sizes.appButton}px;`,
-            can_focus: true, track_hover: true, accessible_name: 'Phone Link',
-            accessible_role: Atk.Role.TOGGLE_BUTTON,
-            // Googlebook keeps 8 dp around each taskbar item, so 16 between the launcher
-            // pill and this one and none after it. The slot's BinLayout centers a child that
-            // doesn't expand; END follows RTL. The side slot pads in CSS.
-            x_expand: !this._side,
-            x_align: this._side ? Clutter.ActorAlign.CENTER : Clutter.ActorAlign.END,
-            y_align: Clutter.ActorAlign.CENTER,
-            child: phonePillStack});
-        addPressSquish(this.phone, phonePillStack);
-        this.phone._bar = this;
-        this.phone.add_accessible_state(this._orientation);
-        this._phoneGlyph.add_accessible_state(this._orientation);
-        const {top: phoneTop, bottom: phoneBottom} = sizes.sidePhonePadding;
-        this.phoneSlot = new St.Bin({style_class: 'andromeda-taskbar-phone-slot', x_expand: false, child: this.phone,
-            style: this._side
-                ? `width: ${sizes.thickness}px; height: ${phoneWidth}px; padding: ${phoneTop}px 0 ${phoneBottom}px 0;`
-                : `width: ${sizes.phoneReserve}px; height: ${sizes.appButton}px;`});
-        this.phoneSlot.add_accessible_state(this._orientation);
-        this.row.add_child(this.phoneSlot);
-        this.phone.connect('clicked', () => {
-            if (feature.interactive) {
-                this._finishAlignmentSlide();
-                feature._extension._features.get('phone')?.toggle(this.phone);
-            }
-        });
-        this.phone.connect('popup-menu', () => this._phonePopupMenu());
-        const phoneRightClick = new Clutter.ClickGesture({
-            required_button: Clutter.BUTTON_SECONDARY, recognize_on_press: true});
-        phoneRightClick.connect('recognize', () => this._phonePopupMenu());
-        this.phone.add_action(phoneRightClick);
-        const phoneLongPress = new Clutter.LongPressGesture();
-        phoneLongPress.connect('should-handle-sequence', (_gesture, event) =>
-            event.type() === Clutter.EventType.TOUCH_BEGIN);
-        phoneLongPress.connect('recognize', () => this._phonePopupMenu());
-        this.phone.add_action(phoneLongPress);
-        this.phone.connect('notify::hover', () => this.phone.hover
-            ? feature.queueTooltip(this.phone) : feature.queueTooltipHide(this.phone));
-        this.phone.connectObject('notify::mapped', phone => {
-            if (!phone.mapped)
-                this._stopPhoneAlert();
-        }, this);
-        this.syncPhone();
+        // An addon's own pill, right after the launcher.
+        this.addonButton = null;
+        this.syncAddonButton();
         // Spec 108: the desk switcher pill, at the far end of a slot whose length follows
         // the pill's progress. Hidden (and 0 long) by default until there are two desks.
         this.deskPill = new TaskbarDeskPill(this);
         this.deskSlot = new St.Bin({style_class: 'andromeda-taskbar-desk-slot', [this._length]: 0, opacity: 0,
-            style: this._side ? `width: ${sizes.thickness}px; padding-bottom: ${phoneBottom}px;`
+            style: this._side ? `width: ${sizes.thickness}px; padding-bottom: ${sizes.sidePhonePadding.bottom}px;`
                 : `height: ${sizes.appButton}px;`,
             min_width: 0, min_height: 0, x_expand: false, y_expand: false, clip_to_allocation: true,
             // The pill's layers overlap: fade them in and out as one image.
@@ -3979,7 +3860,7 @@ class Taskbar extends St.Widget {
         let pressX = 0;
         longPress.connectObject('should-handle-sequence', (_gesture, event) => {
             if (event.type() !== Clutter.EventType.TOUCH_BEGIN ||
-                this._appAt(global.stage.get_event_actor(event)) || this._phoneAt(global.stage.get_event_actor(event)))
+                this._appAt(global.stage.get_event_actor(event)) || this._addonButtonAt(global.stage.get_event_actor(event)))
                 return false;
             pressX = event.get_coords()[this._side ? 1 : 0];
             return true;
@@ -3987,7 +3868,7 @@ class Taskbar extends St.Widget {
         this.add_action(longPress);
         this.connectObject('button-press-event', (_actor, event) => {
             if (event.get_button() !== Clutter.BUTTON_SECONDARY ||
-                this._appAt(global.stage.get_event_actor(event)) || this._phoneAt(global.stage.get_event_actor(event)))
+                this._appAt(global.stage.get_event_actor(event)) || this._addonButtonAt(global.stage.get_event_actor(event)))
                 return Clutter.EVENT_PROPAGATE;
             this.popupMenu(event.get_coords()[this._side ? 1 : 0]);
             return Clutter.EVENT_STOP;
@@ -4053,9 +3934,7 @@ class Taskbar extends St.Widget {
             } else {
                 this._finishAlignmentSlide();
                 this._queueFinishApps();
-                const phone = feature._extension._features.get('phone');
-                if (phone?._panel?.button === this.phone)
-                    phone.close(false);
+                this.addonButton?.closePanel();
             }
         }, this);
         const syncAnimation = () => {
@@ -4066,8 +3945,8 @@ class Taskbar extends St.Widget {
                 this._finishAppAnimations();
                 this.deskPill.finishMotion();
                 this._launcherMotion.stop();
-                this._phoneMotion.stop();
-                this._stopPhoneAlert();
+                this.addonButton?.stopMotion();
+                this.addonButton?.stopAlert();
                 this.syncShortcutNumbers();
             }
             this._syncAttention();
@@ -4075,7 +3954,7 @@ class Taskbar extends St.Widget {
         St.Settings.get().connectObject('notify::enable-animations', syncAnimation,
             'notify::reduced-motion', syncAnimation, 'notify::high-contrast', settings => {
                 if (settings.high_contrast)
-                    this._stopPhoneAlert();
+                    this.addonButton?.stopAlert();
             }, this);
         if (!this._alwaysShow) {
             this._trackWindows();
@@ -4091,10 +3970,7 @@ class Taskbar extends St.Widget {
             this._hideAttentionMark();
             unregisterGlassProvider(this._glass);
             this._finishAlignmentSlide();
-            this._cancelPhoneAlertTimeout();
-            const phone = feature._extension._features.get('phone');
-            if (phone?._panel?.button === this.phone)
-                phone.close(false);
+            this.addonButton?.barDestroyed();
             this._stopPull();
             longPress.disconnectObject(this);
             if (this._overlapId)
@@ -4155,7 +4031,7 @@ class Taskbar extends St.Widget {
             filletNotch({corner: actor._corner, x: actor.x, y: actor.y}, this._edgeName, this._tileFilletRadius, overlap));
         // While desks slide, the pieces are copies that move with them.
         const {x, y, width} = this._restingRect;
-        const sliding = this.feature._extension._features.get('window-tiling')?.slidingCorners(this._surface) ?? [];
+        const sliding = addonSlot(this.feature._extension._features, 'tiling')?.slidingCorners(this._surface) ?? [];
         for (const [index, piece] of sliding.entries()) {
             const notch = slidingNotch({...piece, x: piece.x - x, y: piece.y - y}, width, overlap, `slide-${index}`);
             if (notch)
@@ -4291,7 +4167,7 @@ class Taskbar extends St.Widget {
             slots.unshift(this.launcher);
         for (const slot of slots) {
             const target = slot === this.launcher ? slot : slot.child;
-            if (slot !== this.launcher && slot !== this.phoneSlot && slot !== this.deskSlot &&
+            if (slot !== this.launcher && slot !== this.addonButton?.slot && slot !== this.deskSlot &&
                 slot !== this._overflowSlot &&
                 (!(target instanceof TaskbarAppButton) || target._slot !== slot))
                 continue;
@@ -4612,45 +4488,8 @@ class Taskbar extends St.Widget {
         return [...this._allButtons()].some(button => !button._inOverflow && actor && button.contains(actor));
     }
 
-    _phoneAt(actor) {
-        return Boolean(actor && this.phone?.contains(actor));
-    }
-
-    // The phone pill's own menu (right-click, long press, Menu key).
-    _phonePopupMenu() {
-        const phone = this.feature._extension._features.get('phone');
-        if (!this.feature.interactive || !phone?._enabled)
-            return;
-        this._finishAlignmentSlide();
-        this.feature.hideTooltip();
-        this.feature.closeMenus();
-        phone.close(false);
-        if (!this._phoneMenu) {
-            this._phoneMenu = new PopupMenu.PopupMenu(this.phone, 0.5, this._menuSide);
-            for (const name of ['andromeda-desktop-menu', 'andromeda-taskbar-menu'])
-                this._phoneMenu.actor.add_style_class_name(name);
-            this._phoneMenu.actor.set_style(`-boxpointer-gap: ${this._sizes.popupGap}px;`);
-            Main.uiGroup.add_child(this._phoneMenu.actor);
-            this._phoneMenu.actor.hide();
-            this.menuManager.addMenu(this._phoneMenu);
-            const settings = new PopupMenu.PopupMenuItem('Phone Link settings');
-            setMenuItemIcon(settings, appMenuIcon('settings'));
-            settings.connect('activate', () => this.feature._extension._features.get('phone')?.openPreferences());
-            const off = new PopupMenu.PopupMenuItem('Turn off Phone Link');
-            setMenuItemIcon(off, appMenuIcon('mobile-off'));
-            off.connect('activate', () => this.feature.turnOffPhoneLink());
-            for (const item of [settings, off])
-                this._phoneMenu.addMenuItem(item);
-            new GroupedMenu(this._phoneMenu).setGroups([[settings, off]]);
-            this._phoneMenu.connectObject('open-state-changed', (_menu, open) => {
-                if (open)
-                    this._stopPhoneAlert();
-                this.feature.menuOpenChanged(open);
-            }, this);
-        }
-        this._phoneMenu.actor[wantsLightClass()
-            ? 'add_style_class_name' : 'remove_style_class_name']('andromeda-taskbar-light');
-        this._phoneMenu.open();
+    _addonButtonAt(actor) {
+        return Boolean(actor && this.addonButton?.button.contains(actor));
     }
 
     _addMenuSwitch(label, icon, key, value) {
@@ -4734,16 +4573,17 @@ class Taskbar extends St.Widget {
     }
 
     get menuOpen() {
-        return this._menu?.isOpen || this._phoneMenu?.isOpen || this._overflowMenu?.isOpen || this.deskPill?.menuOpen ||
+        return this._menu?.isOpen || this.addonButton?.menu?.isOpen || this._overflowMenu?.isOpen || this.deskPill?.menuOpen ||
             [...this._allButtons()].some(button => button._menu?.isOpen);
     }
 
     _destroyPopupMenus() {
         this._deskAlwaysShowItem?.disconnectObject(this);
         this._deskShowNameItem?.disconnectObject(this);
-        for (const name of ['_menu', '_phoneMenu']) {
-            const menu = this[name];
-            this[name] = null;
+        for (const [owner, name] of [[this, '_menu'], [this.addonButton, 'menu']]) {
+            const menu = owner?.[name];
+            if (owner)
+                owner[name] = null;
             if (!menu)
                 continue;
             menu.disconnectObject(this);
@@ -4753,49 +4593,25 @@ class Taskbar extends St.Widget {
         }
     }
 
-    syncPhone() {
+    // Built once the addon is on. Turned off later, it stays in the row, hidden.
+    syncAddonButton() {
         if (this._destroying)
             return;
-        const feature = this.feature._extension._features.get('phone');
-        const visible = Boolean(feature?._enabled && isUserSession(Main.sessionMode));
-        const changed = this.phoneSlot.visible !== visible;
-        if (visible) {
-            const view = feature.view;
-            this.phone.phoneName = view.name;
-            const previousGlyph = this._phoneIcon;
-            const glyphChanged = previousGlyph !== view.glyph;
-            const pairingArrival = !glyphChanged && view.glyph === 'add-to-home-screen' &&
-                view.state === 'pairing' && this._phoneViewState !== 'pairing';
-            this._phoneViewState = view.state;
-            const checked = feature.panelOpen && feature._panel.button === this.phone;
-            const checkedChanged = this.phone.checked !== checked;
-            this.phone.checked = checked;
-
-            // Resolve both changes together so a checked change cannot interrupt a glyph transition.
-            if (changed || !previousGlyph) {
-                this._setPhoneGlyph(view.glyph);
-            } else if (glyphChanged || pairingArrival) {
-                let key;
-                if (view.glyph === 'add-to-home-screen')
-                    key = 'arrive';
-                else if (view.glyph === 'phone')
-                    key = previousGlyph === 'mobile-off' ? 'connect' : 'paired';
-                else if (previousGlyph === 'phone' && view.glyph === 'mobile-off')
-                    key = 'disconnect';
-                if (key) {
-                    this.playPhoneMotion(key, view.glyph);
-                } else {
-                    if (this.phone.mapped)
-                        this._phoneMotion.stop();
-                    this._setPhoneGlyph(view.glyph);
-                }
-            } else if (checkedChanged) {
-                this.playPhoneMotion(checked ? 'open' : 'close');
-            }
+        if (!this.addonButton) {
+            this.addonButton = addonSlot(this.feature._extension._features, 'taskbar-button')
+                ?.createTaskbarButton(this, addonButtonKit) ?? null;
+            if (!this.addonButton)
+                return;
+            const launcherIndex = this._side ? -1 : this.row.get_children().indexOf(this.launcher);
+            this.row.insert_child_at_index(this.addonButton.slot, launcherIndex + 1);
+            setReactiveQuiet(this.addonButton.button, this.reactive);
+            this.addonButton.button.can_focus = this.can_focus;
+            this.addonButton.sync();
+            if (this._overflow)
+                this._syncOverflow();
+            return;
         }
-        this.phoneSlot.visible = visible;
-        if (changed && this._overflow)
-            this._syncOverflow();
+        this.addonButton.sync();
     }
 
     syncDeskPill(measure = false) {
@@ -4815,90 +4631,8 @@ class Taskbar extends St.Widget {
     }
 
     _itemHovered() {
-        return this.launcher.hover || this.phone.hover || this._overflow.hover ||
+        return this.launcher.hover || this.addonButton?.button.hover || this._overflow.hover ||
             [...this._allButtons()].some(button => button.hover);
-    }
-
-    _setPhoneGlyph(glyph) {
-        if (this._phoneIcon === glyph)
-            return;
-        this._phoneIcon = glyph;
-        this._phoneGlyph.gicon = new Gio.FileIcon({file: Gio.File.new_for_path(
-            `${this.feature._extension.path}/icons/${glyph}-symbolic.svg`)});
-    }
-
-    playPhoneMotion(key, glyph) {
-        const id = PHONE_MOTION_IDS[key];
-        const motion = PILL_ICON_MOTIONS[id]?.[key];
-        if (!motion || this._destroying || !this._phoneIcon || !isUserSession(Main.sessionMode) ||
-            (key === 'note' && this._phoneIcon !== 'phone'))
-            return false;
-        const from = this._phoneIcon;
-        glyph ??= motion.to ?? from;
-        this._setPhoneGlyph(glyph);
-        return this.mapped && this._phoneMotion.play(id, key, from, glyph);
-    }
-
-    buzzPhone() {
-        if (!this.playPhoneMotion('note'))
-            return false;
-        const settings = St.Settings.get();
-        if (taskbarPhoneGlowAllowed({
-            mapped: this.phone.mapped,
-            barShown: this.visible && this.mapped && !this._hidden,
-            menuOpen: this._phoneMenu?.isOpen === true,
-            animations: settings.enable_animations,
-            reducedMotion: settings.reducedMotion === St.ReducedMotion.REDUCE,
-            highContrast: settings.high_contrast,
-        })) {
-            startNotificationGlow(this._phoneGlow);
-            this._startPhoneAlert();
-        }
-        return true;
-    }
-
-    _startPhoneAlert() {
-        const fill = this._phoneAlertFill;
-        fill.remove_all_transitions();
-        this._cancelPhoneAlertTimeout();
-        fill.show();
-        this.phone.add_style_class_name('andromeda-taskbar-phone-alert');
-        // Start the fade on the same schedule even when the fill is already fully opaque.
-        this._phoneAlertTimeout = GLib.timeout_add(GLib.PRIORITY_DEFAULT, Math.round(adjustAnimationTime(1200)), () => {
-            this._phoneAlertTimeout = 0;
-            let fade;
-            const clearGlyph = () => {
-                fade?.disconnectObject(this);
-                fade = null;
-                if (!this._destroying)
-                    this.phone.remove_style_class_name('andromeda-taskbar-phone-alert');
-            };
-            fill.ease({opacity: 0, duration: PHONE_ALERT_OUT, mode: Clutter.AnimationMode.EASE_IN_OUT_QUAD,
-                onStopped: clearGlyph, onComplete: () => fill.hide()});
-            fade = fill.get_transition('opacity');
-            fade?.connectObject('new-frame', timeline => {
-                if (timeline.get_progress() >= 0.5)
-                    clearGlyph();
-            }, this);
-            return GLib.SOURCE_REMOVE;
-        });
-        if (fill.opacity !== 255)
-            fill.ease({opacity: 255, duration: 150, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
-    }
-
-    _cancelPhoneAlertTimeout() {
-        if (this._phoneAlertTimeout)
-            GLib.source_remove(this._phoneAlertTimeout);
-        this._phoneAlertTimeout = 0;
-    }
-
-    _stopPhoneAlert() {
-        this._cancelPhoneAlertTimeout();
-        this._phoneAlertFill.remove_all_transitions();
-        this._phoneAlertFill.opacity = 0;
-        this._phoneAlertFill.hide();
-        this.phone.remove_style_class_name('andromeda-taskbar-phone-alert');
-        stopNotificationGlow(this._phoneGlow);
     }
 
     _sideLauncherLead() {
@@ -4928,7 +4662,7 @@ class Taskbar extends St.Widget {
         const length = this._side ? this._restingRect.height
             : Math.min(this._monitor.width, Main.layoutManager.getWorkAreaForMonitor(this.monitorIndex).width);
         const fixedSlots = this._side ? this._launcherSlotLength + this._sizes.sideLauncherMargin * scale : this._sizes.rowStart * scale;
-        const reserved = lead + (this.phoneSlot.visible ? this._sizes.phoneReserve : 0) +
+        const reserved = lead + (this.addonButton?.slot.visible ? this.addonButton.reserve : 0) +
             (this.deskSlot.visible ? this.deskPill.reservedLength : 0) + dividerWidth;
         return length - fixedSlots - reserved * scale;
     }
@@ -5486,7 +5220,7 @@ class Taskbar extends St.Widget {
             window.located_on_workspace(workspace) && window.showing_on_its_workspace());
         if (shown.some(window => window.is_maximized()))
             return true;
-        const tiling = this.feature._extension._features.get('window-tiling');
+        const tiling = addonSlot(this.feature._extension._features, 'tiling');
         return tiling ? tilesFillArea(shown.map(window => tiling.getHeldTile(window)))
             : shown.some(window => shown.includes(window.get_tile_match()));
     }
@@ -5912,8 +5646,7 @@ class Taskbar extends St.Widget {
         const forced = (this._launchForced && !this._monitor.inFullscreen) ||
             this._shortcutNumberCount > 0 || Main.overview.visible || Main.overview.visibleTarget ||
             this.feature._launcherExpanded || drawerRevealsBars || this.feature._drawerTracking() ||
-            (this.feature._extension._features.get('phone')?.panelOpen &&
-                this.feature._extension._features.get('phone')._panel.button === this.phone) ||
+            this.addonButton?.panelOpen ||
             this.feature._dragging || this.menuOpen || pointerOver ||
             (focus && this.contains(focus)) ||
             (this.feature._tooltip.visible && this.feature._tooltipButton?._bar === this) ||
@@ -5970,7 +5703,7 @@ class Taskbar extends St.Widget {
             if (this._alignmentFrom || this._alignmentTimeline)
                 this._finishAlignmentSlide();
             this._stopNotificationGlows();
-            this._stopPhoneAlert();
+            this.addonButton?.stopAlert();
             this._finishAppAnimations();
         }
         this._updateInput();
@@ -6392,10 +6125,8 @@ class Taskbar extends St.Widget {
         this._destroying = true;
         this._finishAlignmentSlide();
         this.launcher.disconnectObject(this);
-        this.phone.disconnectObject(this);
         this._launcherMotion.stop();
-        this._phoneMotion.stop();
-        this._stopPhoneAlert();
+        this.addonButton?.stop();
         this.deskPill.stop();
         this._destroyPopupMenus();
         this.clearDrop(true);
@@ -6606,9 +6337,11 @@ class Taskbar extends St.Widget {
         this.can_focus = interactive;
         setButtonReactive(this.launcher, interactive);
         this.launcher.can_focus = interactive;
-        setButtonReactive(this.phone, interactive);
-        this.phone.can_focus = interactive;
-        this.syncPhone();
+        if (this.addonButton) {
+            setButtonReactive(this.addonButton.button, interactive);
+            this.addonButton.button.can_focus = interactive;
+        }
+        this.syncAddonButton();
         this.deskPill.setInteractive(interactive);
         setButtonReactive(this._overflow, interactive);
         this._overflow.can_focus = interactive;
@@ -7278,7 +7011,7 @@ export class TaskbarFeature {
         Main.layoutManager.connectObject('monitors-changed', () => {
             this._resetLaunchCard();
             // The rebuild syncs the new bars before later monitors-changed handlers run.
-            this._extension._features.get('burn-in-shift')?.monitorLayoutChanged();
+            addonSlot(this._extension._features, 'pixel-shift')?.monitorLayoutChanged();
             this._rebuild(null, true);
         },
             'startup-complete', () => {
@@ -8153,7 +7886,7 @@ export class TaskbarFeature {
 
     setLauncherExpanded(expanded) {
         if (expanded)
-            this._extension?._features.get('phone')?.close(false);
+            addonSlot(this._extension?._features, 'taskbar-button')?.close(false);
         this._launcherExpanded = Boolean(expanded);
         if (this._launcherExpanded && [this._tooltipButton, this._tooltipShownButton]
             .some(button => button && button === button._bar.launcher))
@@ -8166,7 +7899,7 @@ export class TaskbarFeature {
     syncVisibility() {
         if (!this._enabled || this._rebuilding)
             return;
-        this._extension._features.get('fullscreen-front')?.setRevealMonitors('taskbar', this.getRevealMonitors());
+        addonSlot(this._extension._features, 'fullscreen')?.setRevealMonitors('taskbar', this.getRevealMonitors());
         if (this.held && (this._launcherExpanded || this._drawerTracking()))
             this._extension._startupChrome.cancel();
         const launches = [...this._launchFeedback.values()];
@@ -8314,7 +8047,7 @@ export class TaskbarFeature {
         this._rebuilding = true;
         try {
             this._stopWindowTitleUpdates();
-            this._extension._features.get('fullscreen-front')?.setRevealMonitors('taskbar', []);
+            addonSlot(this._extension._features, 'fullscreen')?.setRevealMonitors('taskbar', []);
             if (this._rebuildLater)
                 global.compositor.get_laters().remove(this._rebuildLater);
             this._rebuildLater = 0;
@@ -8383,8 +8116,8 @@ export class TaskbarFeature {
             this._rebuilding = false;
         }
         this._extension._features.get('desks')?._overview?._geometryChanged();
-        this._extension._features.get('window-tiling')?.queueTaskbarFillets();
-        this._extension._features.get('burn-in-shift')?.syncActors();
+        addonSlot(this._extension._features, 'tiling')?.queueTaskbarFillets();
+        addonSlot(this._extension._features, 'pixel-shift')?.syncActors();
         this.syncVisibility();
     }
 
@@ -8466,7 +8199,7 @@ export class TaskbarFeature {
         const light = wantsLightClass();
         const actors = [...this._bars, this._tooltip, this._previews];
         for (const bar of this._bars) {
-            actors.push(bar._menu?.actor, bar._phoneMenu?.actor, bar._overflowMenu?.actor);
+            actors.push(bar._menu?.actor, bar.addonButton?.menu?.actor, bar._overflowMenu?.actor);
             for (const button of bar._allButtons())
                 actors.push(button._menu?.actor);
         }
@@ -9599,15 +9332,15 @@ export class TaskbarFeature {
             bar.clearDrop(immediate);
     }
 
-    // With a bar menu open, one right-click on another app or Phone Link closes it and opens that item's menu.
+    // With a bar menu open, one right-click on another app or an addon's button closes it and opens that item's menu.
     _switchMenuOnPress(event) {
         if (event.type() !== Clutter.EventType.BUTTON_PRESS || event.get_button() !== Clutter.BUTTON_SECONDARY ||
             !this._bars.some(bar => bar.menuManager.activeMenu?.isOpen))
             return Clutter.EVENT_PROPAGATE;
         const actor = global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, ...event.get_coords());
-        const phoneBar = this._bars.find(bar => bar._phoneAt(actor));
-        if (phoneBar && !phoneBar._phoneMenu?.isOpen) {
-            phoneBar._phonePopupMenu();
+        const addonBar = this._bars.find(bar => bar._addonButtonAt(actor));
+        if (addonBar && !addonBar.addonButton.menu?.isOpen) {
+            addonBar.addonButton.popupMenu();
             return Clutter.EVENT_STOP;
         }
         // Icons inside the overflow menu are within its grab and open their own menus.
@@ -9620,10 +9353,10 @@ export class TaskbarFeature {
     }
 
     closeMenus(keepOverflow = null) {
-        this._extension?._features.get('phone')?.close(false);
+        addonSlot(this._extension?._features, 'taskbar-button')?.close(false);
         for (const bar of this._bars) {
             bar._menu?.close({animate: false});
-            bar._phoneMenu?.close({animate: false});
+            bar.addonButton?.menu?.close({animate: false});
             if (bar._overflowMenu !== keepOverflow)
                 bar._overflowMenu?.close({animate: false});
             for (const button of bar._allButtons())
@@ -9865,7 +9598,7 @@ export class TaskbarFeature {
     _blocksTooltip(button) {
         if (this._launcherExpanded && button === button._bar.launcher)
             return true;
-        if (this._extension._features.get('phone')?.panelOpen)
+        if (addonSlot(this._extension._features, 'taskbar-button')?.panelOpen)
             return true;
         return this._bars.some(bar => bar.menuOpen &&
             !(button._inOverflow && button._bar === bar && bar._overflowMenu?.isOpen));
@@ -10008,28 +9741,28 @@ export class TaskbarFeature {
     }
 
     // Turned off from the pill's menu: say where to turn it back on. The taskbar owns
-    // this source, since turning Phone Link off destroys that feature's own one.
-    turnOffPhoneLink() {
-        this._settings.set_boolean('phone-enabled', false);
-        if (!this._phoneOffSource) {
-            const source = new MessageTray.Source({title: 'Phone Link',
-                icon: new Gio.FileIcon({file: Gio.File.new_for_path(`${this._extension.path}/icons/phone-symbolic.svg`)})});
+    // this source, since turning an addon off destroys that feature's own one.
+    turnOffAddon({key, page, name, icon}) {
+        this._settings.set_boolean(key, false);
+        if (!this._addonOffSource) {
+            const source = new MessageTray.Source({title: name,
+                icon: new Gio.FileIcon({file: Gio.File.new_for_path(`${this._extension.path}/icons/${icon}.svg`)})});
             source.connectObject('destroy', () => {
-                if (this._phoneOffSource === source)
-                    this._phoneOffSource = null;
+                if (this._addonOffSource === source)
+                    this._addonOffSource = null;
             }, this);
             Main.messageTray.add(source);
-            this._phoneOffSource = source;
+            this._addonOffSource = source;
         }
-        const source = this._phoneOffSource;
-        const notification = new MessageTray.Notification({source, title: 'Phone Link is off',
+        const source = this._addonOffSource;
+        const notification = new MessageTray.Notification({source, title: `${name} is off`,
             body: 'You can turn it back on in Andromeda settings.'});
-        // Clicking the card or its button opens settings on the Phone Link page,
+        // Clicking the card or its button opens settings on the addon's page,
         // whose first row is the switch.
         const openSettings = () => {
             if (!this._enabled)
                 return;
-            this._settings.set_string('prefs-initial-page', 'phone');
+            this._settings.set_string('prefs-initial-page', page);
             this._extension.openPreferences();
         };
         notification.connect('activated', openSettings);
@@ -10044,8 +9777,8 @@ export class TaskbarFeature {
         this._trashCancellable = null;
         this._trashRequest?.destroy();
         this._trashRequest = null;
-        this._phoneOffSource?.destroy();
-        this._phoneOffSource = null;
+        this._addonOffSource?.destroy();
+        this._addonOffSource = null;
         this._disconnectAttentionWindows();
         this._attentionApps.clear();
         this._attentionRequests = null;
@@ -10126,7 +9859,7 @@ export class TaskbarFeature {
         this._runRebuild = null;
         this._alignmentChangePending = false;
         this._sizeChangePending = false;
-        this._extension._features.get('fullscreen-front')?.setRevealMonitors('taskbar', []);
+        addonSlot(this._extension._features, 'fullscreen')?.setRevealMonitors('taskbar', []);
         this._endTooltipMorph();
         this.hideTooltip();
         this._cancelDrags();

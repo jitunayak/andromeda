@@ -366,7 +366,7 @@ async function taskbarPosition(ext, check) {
             const area = Main.layoutManager.getWorkAreaForMonitor(bar.monitorIndex);
             const length = side ? bar.height : Math.min(monitor.width, area.width);
             const capacity = Math.max(1, Math.floor((length / scale -
-                (side ? 8 + 73 : 76) - (bar.phoneSlot.visible ? 64 : 0) - divider) / 64));
+                (side ? 8 + 73 : 76) - (bar.addonButton.slot.visible ? 64 : 0) - divider) / 64));
             const actualCapacity = bar._rowCapacity(divider);
             check(`taskbarPosition: ${edge} overflow capacity`, actualCapacity === capacity, {capacity, actualCapacity});
             const expectedVisible = bar._orderedApps.length > capacity ? Math.max(0, capacity - 1) : bar._orderedApps.length;

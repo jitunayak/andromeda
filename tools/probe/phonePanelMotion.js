@@ -15,7 +15,7 @@ export async function phonePanelMotionProbe(ext, check, {paintFrame, poll, probe
     settings.set_boolean('taskbar-always-show', true);
     settings.set_string('taskbar-position', 'bottom');
     const [{PhonePanel}, {PhonePairing}] = await Promise.all([
-        import(`file://${extension.path}/features/phone/panel.js`),
+        import(`file://${extension.path}/addons/phone-link/panel.js`),
         import(`file://${extension.path}/lib/phoneState.js`),
     ]);
     await poll(() => extension._features.get('phone')?._panel, 10000);
@@ -71,8 +71,8 @@ export async function phonePanelMotionProbe(ext, check, {paintFrame, poll, probe
                 overlaps++;
             log(`motion ${label} t=${t} panel vis=${panel.visible} op=${panel.opacity} rect=${rect(panel)} ` +
                 `alloc=${panel.allocation.y1.toFixed(1)}..${panel.allocation.y2.toFixed(1)} ty=${panel.translation_y.toFixed(1)} ` +
-                `sc=${panel.scale_y.toFixed(3)} bar=${rect(b)} bty=${b.translation_y.toFixed(1)} pill=${rect(b.phone)} ` +
-                `checked=${b.phone.checked} gap=${gap.toFixed(1)}${overlap ? ' OVERLAP' : ''}`);
+                `sc=${panel.scale_y.toFixed(3)} bar=${rect(b)} bty=${b.translation_y.toFixed(1)} pill=${rect(b.addonButton.button)} ` +
+                `checked=${b.addonButton.button.checked} gap=${gap.toFixed(1)}${overlap ? ' OVERLAP' : ''}`);
         });
         const until = t0 + ms * 1000;
         try {
@@ -99,8 +99,8 @@ export async function phonePanelMotionProbe(ext, check, {paintFrame, poll, probe
                 for (const [edge, variant] of [['bottom', 'steady'], ['bottom', 'update'], ['left', 'steady'], ['right', 'steady']]) {
                     const name = `phone-panel-motion ${scale} ${edge} ${variant}`;
                     settings.set_string('taskbar-position', edge);
-                    const ready = await poll(() => bar()?._edgeName === edge && bar().phone?.mapped &&
-                        bar().phone.has_allocation() && !taskbar()._rebuilding && !taskbar()._rebuildLater, 5000);
+                    const ready = await poll(() => bar()?._edgeName === edge && bar().addonButton.button?.mapped &&
+                        bar().addonButton.button.has_allocation() && !taskbar()._rebuilding && !taskbar()._rebuildLater, 5000);
                     if (!ready)
                         throw new Error(`${name}: taskbar phone pill did not settle`);
                     devices = [{...pixel}];
@@ -109,7 +109,7 @@ export async function phonePanelMotionProbe(ext, check, {paintFrame, poll, probe
                     await wait(100);
                     await paintFrame();
                     overlaps = 0;
-                    const bounds = bar().phone.get_transformed_extents();
+                    const bounds = bar().addonButton.button.get_transformed_extents();
                     const center = [bounds.get_x() + bounds.get_width() / 2, bounds.get_y() + bounds.get_height() / 2];
                     const panel = fixture._panel.actor;
                     const openSettled = () => fixture.panelOpen && panel.mapped && panel.opacity === 255 &&

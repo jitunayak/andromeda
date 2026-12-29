@@ -17,9 +17,9 @@ function assert(condition, message) {
 }
 
 function checkPairingTriggers() {
-    const source = new TextDecoder().decode(root.resolve_relative_path('features/taskbar.js').load_contents(null)[1]);
-    const method = source.match(/^    syncPhone\(\) \{[\s\S]*?^    }/m)[0];
-    const {syncPhone} = new Function('isUserSession', 'Main', `return {${method}};`)(isUserSession, {sessionMode: {currentMode: 'user'}});
+    const source = new TextDecoder().decode(root.resolve_relative_path('addons/phone-link/taskbarButton.js').load_contents(null)[1]);
+    const method = source.match(/^    sync\(\) \{[\s\S]*?^    }/m)[0];
+    const {sync} = new Function('isUserSession', 'Main', `return {${method}};`)(isUserSession, {sessionMode: {currentMode: 'user'}});
     const cases = [
         ['phone', 'connected', 'phone', undefined],
         ['mobile-off', 'disconnected', 'mobile-off', undefined],
@@ -35,22 +35,23 @@ function checkPairingTriggers() {
     for (const [previousGlyph, previousState, glyph, key, state = 'pairing'] of cases) {
         const played = [];
         const phone = {_enabled: true, panelOpen: false, view: {name: 'Phone Link', glyph, state}};
-        const bar = {
-            feature: {_extension: {_features: new Map([['phone', phone]])}},
-            phone: {checked: false, mapped: true}, phoneSlot: {visible: true},
-            _phoneIcon: previousGlyph, _phoneViewState: previousState,
-            _phoneMotion: {stop() {}},
-            _setPhoneGlyph(value) { this._phoneIcon = value; },
-            playPhoneMotion(motion, value) { played.push(motion); this._setPhoneGlyph(value); },
+        const pill = {
+            _bar: {}, _phone: phone,
+            button: {checked: false, mapped: true}, slot: {visible: true},
+            glyphName: previousGlyph, _viewState: previousState,
+            _motion: {stop() {}},
+            _setGlyph(value) { this.glyphName = value; },
+            playMotion(motion, value) { played.push(motion); this._setGlyph(value); },
         };
-        syncPhone.call(bar);
-        assert(played.length === (key ? 1 : 0) && played[0] === key && bar._phoneIcon === glyph,
+        sync.call(pill);
+        assert(played.length === (key ? 1 : 0) && played[0] === key && pill.glyphName === glyph,
             `${previousState} → ${state}, ${previousGlyph} → ${glyph}: expected ${key ?? 'no motion'}, got ${played}`);
     }
 }
 
 function checkDeferredGlyphs() {
-    const source = new TextDecoder().decode(root.resolve_relative_path('features/taskbar.js').load_contents(null)[1]);
+    const source = ['features/taskbar.js', 'addons/phone-link/taskbarButton.js'].map(path =>
+        new TextDecoder().decode(root.resolve_relative_path(path).load_contents(null)[1])).join('');
     const glyphs = source.match(/new \w+\(\{style_class: 'andromeda-taskbar-launcher-glyph'/g);
     assert(glyphs?.length === 4 && glyphs.every(glyph => glyph.startsWith('new DeskIcon(')),
         'Apps, Phone Link and both types of desk glyph use the idle scale refresh');

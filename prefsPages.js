@@ -366,7 +366,7 @@ export class PreferencesPages {
 
     _createLiquidGlassGroup(settings) {
         const enabled = this._switch(settings, 'liquid-glass-enabled', 'Liquid glass',
-            "Quick Settings and the volume pop-up bend what's behind their edges");
+            "Panels, menus and pop-ups bend what's behind their edges");
         const row = new Adw.ActionRow({title: 'Strength'});
         const scale = new Gtk.Scale({
             orientation: Gtk.Orientation.HORIZONTAL,

@@ -364,7 +364,7 @@ const nearbyRole = 'andromeda-quick-share-nearby';
 async function checkNearbyChip(ext, feature, check, {
     paintFrame, poll, pointer, keyboard, window, setBanners, shellLogOffset, shellErrorsSince, windowMotionDone,
 }) {
-    const {QuickShareNearbyChip} = await import(`file://${ext.path}/features/quickShareNearbyChip.js`);
+    const {QuickShareNearbyChip} = await import(`file://${ext.path}/addons/quick-share/quickShareNearbyChip.js`);
     const {canAnimateChip} = await import(`file://${ext.path}/features/quickSharePanelBase.js`);
     const service = feature._service;
     const {statusArea, _rightBox} = Main.panel;
@@ -531,7 +531,7 @@ export async function quickShareNearbyShots(ext, check, {paintFrame, poll, shot}
     check('Quick Share: nearby screenshot fixture has the feature enabled', Boolean(feature));
     if (!feature)
         return;
-    const {QuickShareNearbyChip} = await import(`file://${ext.path}/features/quickShareNearbyChip.js`);
+    const {QuickShareNearbyChip} = await import(`file://${ext.path}/addons/quick-share/quickShareNearbyChip.js`);
     const {_service: service, _notificationSettings: notifications} = feature;
     const getBoolean = notifications.get_boolean.bind(notifications);
     const settings = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
@@ -1028,7 +1028,7 @@ export async function quickShareProbe(ext, check, {
             }));
         check('Quick Share: Files D-Bus entry declines an empty selection', share.deep_unpack()[0] === false);
     }
-    const {QuickSharePanel} = await import(`file://${ext.path}/features/quickSharePanel.js`);
+    const {QuickSharePanel} = await import(`file://${ext.path}/addons/quick-share/quickSharePanel.js`);
     const {IconChip} = await import(`file://${ext.path}/features/iconChip.js`);
     const {updateQuickShareDevices, QUICK_SHARE_HINT} = await import(`file://${ext.path}/lib/quickShare.js`);
     const Adapter = GObject.registerClass({

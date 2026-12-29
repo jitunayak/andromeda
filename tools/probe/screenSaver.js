@@ -718,7 +718,7 @@ export async function screenSaverProbe(ext, verify, helpers) {
         keyboard.notify_keyval(now(), Clutter.KEY_d, Clutter.KeyState.PRESSED);
         await until('held gap key opens stock prompt', emptyPrompt);
         const keptForRelease = gapInput._filter !== 0;
-        const {stopScreenSaverBridge} = await import(`file://${ext.path}/features/screenSaver.js`);
+        const {stopScreenSaverBridge} = await import(`file://${ext.path}/addons/screen-saver/screenSaver.js`);
         stopScreenSaverBridge();
         check('turning Andromeda off with the wake key held removes the input filter',
             keptForRelease && gapInput._filter === 0);

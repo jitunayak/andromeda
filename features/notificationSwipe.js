@@ -49,7 +49,7 @@ export class NotificationSwipeFeature {
         const view = Main.panel.statusArea.dateMenu._messageList._messageView;
         for (const group of view._notificationSourceToGroup.values())
             this._watchGroup(group);
-        for (const message of this._extension._features.get('notifications')?._phoneSections?.messages.values() ?? [])
+        for (const message of this._extension._features.get('notifications')?._addonSections?.messages.values() ?? [])
             this._watchMessage(message, null, false, true);
         this._watchMessage(Main.messageTray._banner, null, true);
     }

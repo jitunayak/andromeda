@@ -942,3 +942,16 @@ favorites): matches mockup B3 with H1 in light and dark. Clock starts 7.5 px fro
 `AdwHeaderBar` with a start "Open" button and window buttons on the right: 36 px, button moved 5 px inward.
 
 **Owed by the user, after signing out and in:** Files › Set as Background in light and dark.
+
+## Rev 12 (2026-12-29): libhandy corners and wrapped header bars
+User report: GNOME Disks has black bottom corners. libhandy windows (`.unified`) clip their content on **all four** corners to the
+window's radius, but `gtk3WindowCss()` gave their `decoration` square bottom corners. GTK builds the Wayland opaque region from the
+decoration, so it declared the clipped, transparent corners opaque and Mutter painted them black.
+- Floating `window.csd.unified` windows get `border-radius: 16px` on the window, `decoration` and `decoration-overlay`. Other GTK 3
+  windows keep square bottom corners in CSS; spec 145 rounds those.
+- Measured (headless Mutter, `WAYLAND_DEBUG`, 900x600 Disks): the opaque region's last 16 rows went from full width to 16 px in on each side.
+- GTK 3 has no reload path: open apps keep the old corners until they are reopened.
+
+GNOME Connections showed a transparent strip on each side of its header bar. Its title bar is a `GtkStack` holding header bars, and GTK gives
+that wrapper the `titlebar` class. Themes reset `window.csd > .titlebar:not(headerbar)` to no padding and no background; our
+`padding: 0 8px` outranked the reset, so 8 px of unpainted wrapper showed. The sheet now repeats the padding reset.

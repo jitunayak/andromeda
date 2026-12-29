@@ -270,7 +270,7 @@ async function cursorShake(ext, check) {
         const checkpoint = trace.checkpoint();
         await shake(x, y, 9);
         await paintFrame();
-        const holds = trace.holdsSince(checkpoint, 'features/cursorShake.js');
+        const holds = trace.holdsSince(checkpoint, 'addons/conveniences/cursorShake.js');
         check('cursor-shake: fullscreen leaves the real cursor and unredirect alone', hidden() && holds.length === 0, {holds});
         trace.restore();
         trace = null;

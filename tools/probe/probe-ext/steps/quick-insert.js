@@ -973,7 +973,7 @@ async function quickInsert(ext, check) {
             before === clipboardFeature._items.map(item => item.hash).join('\n'),
         JSON.stringify({before, after: clipboardFeature?._items.map(item => item.hash).join('\n')}));
         const {insertText} = await import(`file://${ext.path}/lib/insertText.js`);
-        const {ignoreNextCopy} = await import(`file://${ext.path}/features/clipboard.js`);
+        const {ignoreNextCopy} = await import(`file://${ext.path}/addons/clipboard/clipboard.js`);
         const clipboard = St.Clipboard.get_default();
         const clipboardText = () => new Promise(resolve =>
             clipboard.get_text(St.ClipboardType.CLIPBOARD, (_clipboard, text) => resolve(text)));

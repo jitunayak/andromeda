@@ -772,14 +772,21 @@ notification" in H.4.
 1. **Groups.** In a phone section, two or more notifications from the same phone app (section I's app name) fold into one
    card, like a computer group (spec 03): the app's newest card with the count in its pill. The group sits where its newest
    card would. Notifications without an app name stay single, and so does an ongoing call.
-2. **Open.** The pill opens the group in place: a header (app icon, app name, counted pill) and every card as a row with
-   its full text, as one card. The header's pill folds it again. Same height motion as section J. Groups start folded and
+2. **Open.** The pill, or a click anywhere on the folded card, opens the group in place: a header (app icon, app name, counted pill) and every card as a row with
+   its full text, as one card. The header, or its pill, folds it again. Same height motion as section J. Groups start folded and
    stay as the user left them until fewer than two cards remain.
 3. **Dismiss.** Swiping a folded group, or its dismiss button, dismisses all of its notifications on the phone too. Open
    rows leave one at a time; the last one becomes a normal card.
-4. **Collapsed section** (J) is unchanged: the newest card counts the whole section.
+   Header, divider, time and pill positions follow spec 03 Rev 2026-12-29.
+4. **Collapsed section** (J): the newest card counts the whole section, and a click on it opens the section.
+   *(Rev 2026-12-29, user approved: a click on a folded card used to dismiss its newest notification, on the phone too.
+   Computer groups already open and fold this way. A click on a single card or an open row is unchanged.)*
 5. **Seen.** Showing a folded group marks all of its cards as seen, so the bell's dot clears.
 6. **Tests:** `tools/phone-notification-sections-test.js` (order and rows); probe `phone-notif-section`.
+
+7. **Found in a nested walkthrough (2026-12-29).** Phone buttons such as Like never reached the phone: the close sent after the
+   click overtook the action, and Connect no longer knew the notification. Both now go out on the same connection, in order.
+   The reply field fills the rest of its row and keeps its width while typing.
 
 **Known limits:**
 - Two apps with the same name (a personal and a work profile) share a group.

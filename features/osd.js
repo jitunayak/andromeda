@@ -996,7 +996,7 @@ export class OsdFeature {
 
     _registerGlass(update) {
         for (const {actor} of this._windows)
-            update(actor, () => ({sources: [{actor, liquid: true}]}));
+            update(actor, () => ({sources: [{actor}]}));
     }
 
     hideAll() {

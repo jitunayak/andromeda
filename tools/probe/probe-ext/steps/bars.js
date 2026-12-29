@@ -825,7 +825,7 @@ async function fullscreenGuard(ext, check) {
                 await moveTo(previewCard());
         }
         const closeReady = await poll(() => !previewsOpen() || previewCloseReady()) && previewCloseReady();
-        const previewHolds = trace.holdsSince(previewMark, 'features/fullscreenFront.js');
+        const previewHolds = trace.holdsSince(previewMark, 'addons/windows/fullscreenFront.js');
         const previewCloseFailure = () => previewsOpen()
             ? 'preview close button unavailable' : 'previews closed before the close button could be pressed';
         check('fullscreen-guard: the fullscreen hover preview takes one unredirect hold',

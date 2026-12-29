@@ -329,7 +329,7 @@ function fixture({borrow = true, deferred = false, failure = false} = {}) {
 }
 
 {
-    const registry = read('lib/desktopWidgets.js'), source = read('features/desktop.js');
+    const registry = read('lib/desktopWidgets.js'), source = read('addons/desktop/desktop.js');
     assert(registry.indexOf("{kind: 'network-monitor'") > registry.indexOf("{kind: 'system-monitor'") &&
         registry.slice(registry.indexOf("{kind: 'network-monitor'")).startsWith("{kind: 'network-monitor', app: 'System'"),
     'Network is registered next to System monitor in the existing System picker group');

@@ -169,7 +169,7 @@ equal(clipboardSelectionAfter(['a', 'b'], ['a'], null), null, 'no previous selec
 
 // Exercise the menu lifecycle without loading Shell widgets into the host tests.
 const root = Gio.File.new_for_uri(import.meta.url).get_parent().get_parent();
-const source = new TextDecoder().decode(root.resolve_relative_path('features/clipboard.js').load_contents(null)[1]);
+const source = new TextDecoder().decode(root.resolve_relative_path('addons/clipboard/clipboard.js').load_contents(null)[1]);
 const methods = ['_setupMenu', '_queueMenuLayout', '_clearMenuRows', '_menuKeyPress']
     .map(name => source.match(new RegExp(`^    ${name}\\(.*?^    }`, 'ms'))[0]);
 

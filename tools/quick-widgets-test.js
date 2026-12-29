@@ -1,6 +1,9 @@
 // gjs -m tools/quick-widgets-test.js — real quick widgets with fake stock tiles, no Shell.
 import {TILE_IDS} from '../lib/qsTiles.js';
 import {environment, read, Signals} from './widget-test-utils.js';
+import {addonSlot} from '../lib/slots.js';
+
+globalThis.addonSlot = addonSlot; // The sources below run without their imports.
 
 let checks = 0;
 function assert(value, message) {
@@ -321,7 +324,7 @@ source.destroy();
 grid.signals = [];
 
 assert(!e.timers.size && !e.fileReads.length && !e.laters.size && !e.idles.size, 'quick toggles have zero idle work');
-assert(read('features/desktop.js').includes("add('Choose toggles…'") && read('features/desktop.js').includes('actor._content.chooseToggles()'), 'desktop item menu exposes chooser');
+assert(read('addons/desktop/desktop.js').includes("add('Choose toggles…'") && read('addons/desktop/desktop.js').includes('actor._content.chooseToggles()'), 'desktop item menu exposes chooser');
 
 const {openQuickSettings, cancelQuickSettingsOpen} = qsOpener;
 const owner = {}, nextOwner = {};

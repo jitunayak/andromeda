@@ -39,7 +39,7 @@ for (const type of ['image/png', 'text/uri-list', 'x-special/gnome-copied-files'
 
 const main = {};
 const warnings = [];
-const {ClipboardEmptyPaste} = environment().load('features/clipboardEmptyPaste.js', 'ClipboardEmptyPaste', {
+const {ClipboardEmptyPaste} = environment().load('addons/clipboard/clipboardEmptyPaste.js', 'ClipboardEmptyPaste', {
     Main: main,
     observeInputMethodFocus,
     Meta: {SelectionType: {SELECTION_CLIPBOARD: 1}, KeyBindingAction: {NONE: 0}},

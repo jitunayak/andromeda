@@ -46,7 +46,7 @@ const {motionTime, EMPHASIZED_DECELERATE} = globalThis;
 Math.clamp ??= (value, low, high) => Math.min(high, Math.max(low, value));
 
 const root = Gio.File.new_for_uri(import.meta.url).get_parent().get_parent();
-const source = new TextDecoder().decode(root.get_child('features').get_child('desktop.js').load_contents(null)[1]);
+const source = new TextDecoder().decode(root.resolve_relative_path('addons/desktop/desktop.js').load_contents(null)[1]);
 const appMenuActions = new TextDecoder().decode(root.resolve_relative_path('lib/appMenuActions.js').load_contents(null)[1]);
 const windowEffectsSource = new TextDecoder().decode(root.resolve_relative_path('lib/windowEffects.js').load_contents(null)[1]);
 const pendingLaunchesSource = new TextDecoder().decode(root.resolve_relative_path('lib/pendingLaunches.js').load_contents(null)[1]);
@@ -625,7 +625,7 @@ const {DesktopFeature: Host, PROPERTIES_LAUNCH, setShellVariant} = new Function(
     'desktopCall', 'deleteTree', 'validName', 'nearestFreeCells', 'DesktopDropTarget', 'DesktopSnackbar', 'ShellMountOperation', 'widgetResize', 'groupDragCells', 'subtractBar', 'taskbarEdge', 'showClockFaces', 'showBadgeShapes', 'disposeSoundTheme', 'ShortcutChooser', 'syncDesktop', 'toDisplay', 'fromDisplay', 'appIcon', 'quickShareAvailable', 'shareWithQuickShare', 'DesktopDragSurface', 'MAX_WIDGET_COPIES', 'canAddWidget', 'widgetCount',
     'ABOUT_COMPUTER_DESKTOP_ID', 'aboutComputerDesktopEntry',
     'PendingLaunches', 'acquireWindowEffects', 'WindowIconMotion', 'monitorForIconRect', 'isIconMotionWindow', 'physicalPixelNudge',
-    'appLauncherName', 'planAppFiles', 'desktopComputerIcon', 'setReactiveQuiet', 'QuietFocusWidget',
+    'appLauncherName', 'planAppFiles', 'desktopComputerIcon', 'setReactiveQuiet', 'QuietFocusWidget', 'DeskIcon',
     shellStyleBindings + folderValues + '\n' + widgetGeometrySource + '\n' +
     launchValues + '\n' +
     source.slice(source.indexOf('export class DesktopFeature')).replace('export class', 'class') +
@@ -663,7 +663,7 @@ const {DesktopFeature: Host, PROPERTIES_LAUNCH, setShellVariant} = new Function(
     ABOUT_COMPUTER_DESKTOP_ID, aboutComputerDesktopEntry, PendingLaunches,
     () => ({hasMap: false, release() {}}),
     class { finishFullscreen() {} finishAll() {} }, monitorForIconRect, window => window.eligible !== false, physicalPixelNudge,
-    appLauncherName, planAppFiles, desktopComputerIcon, (actor, reactive) => { actor.reactive = reactive; }, st.Widget);
+    appLauncherName, planAppFiles, desktopComputerIcon, (actor, reactive) => { actor.reactive = reactive; }, st.Widget, st.Icon);
 const Item = new Function('GObject', 'St', 'Clutter', 'DND', 'global', 'accessible', 'unit', 'guardAppDrag', 'watchAppIdentity', 'addIconGrow',
     `${new TextDecoder().decode(root.resolve_relative_path('lib/widgetDrag.js').load_contents(null)[1])
         .replace(/^import[^;]+;\n/gmu, '').replaceAll('export ', '')}
@@ -5793,7 +5793,7 @@ try {
             'a failed folder-file trash preserves the folder and creates no Undo');
         feature.disable();
     }
-    const menuSource = new TextDecoder().decode(root.get_child('features').get_child('desktopMenu.js').load_contents(null)[1]);
+    const menuSource = new TextDecoder().decode(root.resolve_relative_path('addons/desktop/desktopMenu.js').load_contents(null)[1]);
     const wallpaperDirectory = targets.get_child('wallpapers');
     wallpaperDirectory.make_directory(null);
     const light = wallpaperDirectory.get_child('light.jpg');
@@ -9288,7 +9288,7 @@ try {
         const schema = Gio.SettingsSchemaSource.new_from_directory(schemaDirectory.get_path(), null, false)
             .lookup('org.gnome.shell.extensions.andromeda', false);
         const settings = new Gio.Settings({settings_schema: schema, backend: Gio.memory_settings_backend_new()});
-        const menuSource = new TextDecoder().decode(root.resolve_relative_path('features/desktopMenu.js').load_contents(null)[1]);
+        const menuSource = new TextDecoder().decode(root.resolve_relative_path('addons/desktop/desktopMenu.js').load_contents(null)[1]);
         const homeSwitches = new Function(`return ${menuSource.match(/for \(const \[key, label, icon\] of (\[\['desktop-icons-enabled'[\s\S]*?\]\])\)/)[1]};`)();
         assert(homeSwitches[0][0] === 'desktop-icons-enabled' && homeSwitches[1][0] === 'desktop-drives-enabled' &&
             homeSwitches[1][1] === 'Mounted drives' && homeSwitches[2][0] === 'taskbar-always-show',

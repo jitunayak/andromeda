@@ -1289,3 +1289,11 @@ released from a branch without the core and addons split (user: keep it out of t
 104 Rev 4 (cursor shake), 134 (Magic Lamp for low, wide windows) and the reverted battery icon change (01; no What's New item).
 **In, Dev only:** the core and addons split (no What's New item, nothing to see).
 Dev's What's New drops its oldest entry (cap 10). Checked with unit tests, lint and targeted probes; no full sweep.
+
+## *Rev 104* nightly-12292026-2, still version 74 (2026-12-29)
+Dev: `"version": 74` stays, `"version-name": "nightly-12292026-2"`. Public: a quiet update under the same name with new What's New items, as in Rev 98,
+released from `master` again: the user lifted Rev 103's hold on the core and addons split after running it ("the rearchitecture build is a success").
+**In:** the core and addons split (first public release), 136 Rev 10 (Liquid glass on every glass surface, still experimental and off by default),
+03 and 39 (open notification groups line up with their cards; phone notification buttons reach the phone; a click opens a folded phone group),
+82 Rev 12 (Disks corners, Connections header bar), 36 (Swoop Share glyph on the screenshot shelf), 03 (new cards go on top again after an urgent one; no gap after locking during Clear all) and 02 (a Microphone page in Quick Settings).
+Dev's What's New drops its oldest entry (cap 10). Checked with unit tests, lint and targeted probes; no full sweep (user's choice).

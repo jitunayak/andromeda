@@ -83,7 +83,7 @@ equal(storedFieldBounds(field, fieldsBox), null, 'skip scrolling before the fiel
 
 const root = Gio.File.new_for_uri(import.meta.url).get_parent().get_parent();
 const read = path => new TextDecoder().decode(root.resolve_relative_path(path).load_contents(null)[1]);
-const overlay = read('features/magicPointerOverlay.js');
+const overlay = read('addons/glint/magicPointerOverlay.js');
 const register = overlay.match(/^    _registerGlass\(update\) \{([\s\S]*?)^    \}/m)[1];
 const registerGlass = new Function('update', 'chipSources', 'roamingBounds', 'GLASS_SLACK', register);
 const chip = {};
@@ -110,7 +110,7 @@ for (const name of ['entry', 'add']) {
     assert(rule && /background-color\s*:/.test(rule[1]), `the insensitive ${name} has a distinct fill even without entry text`);
 }
 
-const feature = read('features/glintActions.js');
+const feature = read('addons/glint/glintActions.js');
 assert(/const entry = stable\(new St\.Entry\(/.test(feature) && /this\._add = stable\(new St\.Button\(/.test(feature) &&
     /const actor = stable\(new St\.Button\(/.test(feature), 'actors that change input state keep an accessibility state during teardown');
 assert(/\.connect\('after-update',/.test(feature) && !/ensureActorVisibleInScrollView|get_allocation_box/.test(feature),

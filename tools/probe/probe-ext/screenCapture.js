@@ -561,7 +561,7 @@ export async function screenCaptureProbe(ext, check, {wait, poll, paintFrame, sh
                 left + width <= monitor.x + monitor.width, {left, top, width, height, y});
             await shot(`capture-shelf-tooltip-${button.accessible_name.toLowerCase().replaceAll(' ', '-')}`, global.stage, 0);
         }
-        const {offerGradia} = await import(`${ext.dir.get_uri()}/features/screenCaptureShelf.js`);
+        const {offerGradia} = await import(`${ext.dir.get_uri()}/addons/screenshots/screenCaptureShelf.js`);
         // Logical sizes: the Pango layout itself is measured in physical pixels.
         const textRoom = bar => {
             const text = bar.get_first_child().clutter_text, layout = text.get_layout();

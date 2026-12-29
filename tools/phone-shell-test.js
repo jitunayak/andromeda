@@ -26,7 +26,7 @@ export async function phoneShellTests(root, assert, Signals) {
             idle_add(_priority, callback) { idles.set(++nextId, callback); return nextId; },
             source_remove(id) { assert(idles.delete(id), 'phone removes an owned source'); }};
         const sessionMode = {currentMode: 'user', disconnectObject() {}};
-        const Feature = load(root, 'features/phone.js', ['GObject', 'GLib', 'Main'],
+        const Feature = load(root, 'addons/phone-link/phone.js', ['GObject', 'GLib', 'Main'],
             [{registerClass: (_meta, klass) => klass, Object: class {}}, glib, {sessionMode}], 'PhoneFeature');
         const phone = Object.create(Feature.prototype);
         const devices = [{id: 'one', name: 'Phone', connected: true, paired: false,
@@ -35,7 +35,7 @@ export async function phoneShellTests(root, assert, Signals) {
         Object.assign(phone, {_enabled: true, devices: {get list() { return devices; }, disconnect() {}, disable() {}},
             _settings: {disconnectObject() {}},
             _pairing: new PhonePairing(),
-            _extension: {_features: new Map([['taskbar', {_bars: [{syncPhone() { pills++; }}], syncVisibility() { visibility++; }}]]),
+            _extension: {_features: new Map([['taskbar', {_bars: [{syncAddonButton() { pills++; }}], syncVisibility() { visibility++; }}]]),
                 _settings: {get_boolean: () => true}},
             _panel: {render() { renders++; }, close() {}, destroy() {}},
             emit() { notifications++; }, _pairingFinished(result) { completed.push(result); }});
@@ -100,7 +100,7 @@ export async function phoneShellTests(root, assert, Signals) {
             enable() { exports.push('enable'); }
             disable() { exports.push('disable'); }
         }
-        const Feature = load(root, 'features/phone.js',
+        const Feature = load(root, 'addons/phone-link/phone.js',
             ['GObject', 'GLib', 'Main', 'PhonePairing', 'PhonePanel', 'PhoneNotifications', 'PhoneService', 'PhoneDevices',
                 'PhoneDrives', 'setGlancePhones'],
             [{registerClass: (_meta, klass) => klass, Object: class extends ObjectSignals { _init() {} }}, GLib, {sessionMode},
@@ -313,7 +313,7 @@ export async function phoneShellTests(root, assert, Signals) {
         'lib/notificationOverflow.js', ['NotificationMessage', 'Clutter', 'St', 'global', 'holdStable', 'stable'],
         [Message, {Orientation: {VERTICAL: 1}, ActorAlign: {END: 1}}, st, shellGlobal, holdStable, actor => actor],
         '({wrapNotificationAddAction, addOverflowButton, removeEmptyNotificationButtonRow})');
-    const featureClass = load(root, 'features/phone/notifications.js',
+    const featureClass = load(root, 'addons/phone-link/notifications.js',
         ['Gio', 'GLib', 'Gly', 'GObject', 'St', 'Main', 'MessageTray', 'NotificationDaemon', 'global',
             'wrapNotificationAddAction', 'HIDDEN_PHONE_CODE_BODY', 'isHiddenPhoneNotification', 'phoneNotificationApp',
             'findPhoneNotificationLink', 'canOpenQuickShareLink', 'styleNotificationCardAction',
@@ -595,7 +595,7 @@ export async function phoneShellTests(root, assert, Signals) {
     };
     const stockLabels = view => view._buttonBox.children.map(button => button.label);
     const viewRows = view => view.area.children.map(row => row.children.map(button => button.label).join(','));
-    const copyClass = load(root, 'features/copyCode.js',
+    const copyClass = load(root, 'addons/clipboard/copyCode.js',
         ['St', 'Main', 'GLib', 'FdoNotificationDaemonSource', 'GtkNotificationDaemonAppSource', 'findCode',
             'wrapNotificationAddAction', 'addOverflowButton', 'removeEmptyNotificationButtonRow', 'holdStable',
             'styleNotificationCardAction', 'HIDDEN_PHONE_CODE_BODY', 'isHiddenPhoneNotification'],

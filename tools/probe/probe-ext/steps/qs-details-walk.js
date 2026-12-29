@@ -319,6 +319,7 @@ function gridCallbackDetail(callbacks, start, end, gap, heartbeat) {
 async function qsDetailsWalk(ext, qs, find, walk, check) {
     const pages = [['wifi', 'NMWirelessToggle'],
         ['bluetooth', 'BluetoothToggle'], ['audio', 'OutputStreamSlider'],
+        ['microphone', 'InputStreamSlider'],
         ['active-apps', 'BackgroundAppsToggle']];
     const details = () => ext.stateObj._features.get('quick-settings')._details;
     // Re-enabling after a lifecycle check queues wallpaper and theme work. Finish
@@ -369,6 +370,12 @@ async function qsDetailsWalk(ext, qs, find, walk, check) {
             if (!item._control.get_sink_inputs().some(stream =>
                 !stream.is_event_stream && !stream.is_virtual))
                 check('audio: app-volume-empty-hidden', !section.actor.visible);
+        }
+
+        if (name === 'microphone') {
+            const page = details()._pages.get(item);
+            check('microphone: only the Input section', page.Input === item && !page.Output && !page.appVolume &&
+                !item._deviceSection.actor.visible && !item.menu._header.visible);
         }
 
         // Exercise dynamic section updates without changing the host's NM devices.

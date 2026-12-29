@@ -39,7 +39,7 @@ function loginDialogStub(getter, user, selected = false) {
     return dialog;
 }
 
-const loginSource = read('features/loginScreen.js');
+const loginSource = read('addons/login-screen/loginScreen.js');
 const setLoginDialogUser = new Function(
     `${loginSource.slice(loginSource.indexOf('function setLoginDialogUser('),
         loginSource.indexOf('function setStyle('))}return setLoginDialogUser;`)();

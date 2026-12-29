@@ -6,7 +6,7 @@ const oldName = /\bquick\s+share\b/iu;
 const compatibility = 'Works with Quick Share on Android phones and Windows PCs, and with LocalSend on iPhone.';
 const allowedLines = {
     // Peer instructions, compatibility, and attribution.
-    'features/quickSharePanel.js': [
+    'addons/quick-share/quickSharePanel.js': [
         "const body = label('It only accepts files from its contacts. On the phone, open Quick Share and choose Everyone.',",
     ],
     'lib/quickShare.js': [
@@ -32,7 +32,7 @@ const allowedLines = {
     'setup/setupDialog.js': [`body: '${compatibility}',`],
     'lib/tipsCatalog.js': [`body: '${compatibility}',`],
     'tools/andromeda-test/setupDialog.js': [`'${compatibility}', true],`],
-    'features/quickShare.js': [
+    'addons/quick-share/quickShare.js': [
         "console.warn('Unable to install Quick Share in Files: a file with the same name already exists');",
         "console.warn('Unable to update Quick Share in Files');",
         'return; // No hostnamed: keep the Quick Share icon.',

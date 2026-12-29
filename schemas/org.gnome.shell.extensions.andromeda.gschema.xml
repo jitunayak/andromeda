@@ -669,7 +669,7 @@
     </key>
     <key name="liquid-glass-enabled" type="b">
       <default>false</default>
-      <summary>Bend what's behind Quick Settings and the volume pop-up (experimental)</summary>
+      <summary>Bend what's behind the edges of glass surfaces (experimental)</summary>
     </key>
     <key name="liquid-glass-strength" type="i">
       <range min="0" max="100"/>

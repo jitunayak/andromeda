@@ -21,6 +21,7 @@ import {wallpaperHints, wallpaperRegion} from './statusBar.js';
 import {BAR_FILL_EFFECT_NAME, BarFill} from '../lib/barFill.js';
 import {easeActor, motionTime, STANDARD_DECELERATE, STANDARD_ACCELERATE} from '../lib/motion.js';
 import {stopMotionTimeline} from '../lib/motionTimeline.js';
+import {addonSlot} from '../lib/slots.js';
 
 // Android 17 status bar behavior (android-17.0.0_r1):
 // - Over the wallpaper the bar is transparent, with Launcher3's SysUiScrim drawing a soft
@@ -259,7 +260,7 @@ export class StatusBarFeature {
             return false;
         const barBottom = bar.y + bar.height;
         const workspace = global.workspace_manager.get_active_workspace();
-        const tiling = this._extension._features.get('window-tiling');
+        const tiling = addonSlot(this._extension._features, 'tiling');
         const touches = rect => rect && rect.y <= barBottom && rect.x < monitor.x + monitor.width &&
             rect.x + rect.width > monitor.x && rect.y + rect.height > monitor.y;
         for (const window of this._windows) {

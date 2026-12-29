@@ -55,7 +55,7 @@ async function clipboardPasswords(ext, check) {
     await feature._pinsLoaded;
     const Feature = feature.constructor;
     const {copyClipboardEntry, copyPrivateText, getClipboardEntries, isClipboardSecret} =
-        await import(`file://${ext.path}/features/clipboard.js`);
+        await import(`file://${ext.path}/addons/clipboard/clipboard.js`);
     const {pressKey} = await import(`file://${ext.path}/lib/insertText.js`);
     const systemClipboard = St.Clipboard.get_default();
     const clipboardType = St.ClipboardType.CLIPBOARD;
@@ -566,7 +566,7 @@ async function clipboard(ext, check) {
         return;
     }
     const {pressKey} = await import(`file://${ext.path}/lib/insertText.js`);
-    const {ignoreNextCopy} = await import(`file://${ext.path}/features/clipboard.js`);
+    const {ignoreNextCopy} = await import(`file://${ext.path}/addons/clipboard/clipboard.js`);
     const {isLightShell} = await import(`file://${ext.path}/lib/shellStyle.js`);
     const seat = global.stage.context.get_backend().get_default_seat();
     const keyboard = seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
@@ -884,7 +884,7 @@ async function clipboardPins(ext, check) {
     const clipboardText = () => new Promise(resolve =>
         clipboard.get_text(St.ClipboardType.CLIPBOARD, (_clipboard, text) => resolve(text)));
     const savedClipboard = await clipboardText();
-    const {ignoreNextCopy} = await import(`file://${ext.path}/features/clipboard.js`);
+    const {ignoreNextCopy} = await import(`file://${ext.path}/addons/clipboard/clipboard.js`);
     const {pressKey} = await import(`file://${ext.path}/lib/insertText.js`);
     const keyboard = global.stage.context.get_backend().get_default_seat()
         .create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);

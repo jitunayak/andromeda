@@ -644,8 +644,8 @@ try {
     Gio.File.new_for_path(directory).delete(null);
 }
 
-const overlaySource = read('features/magicPointerOverlay.js');
-const windowSource = read('features/assistantWindows.js').replace(/^import .*;\n/gm, '').replace(/^export /gm, '');
+const overlaySource = read('addons/glint/magicPointerOverlay.js');
+const windowSource = read('addons/glint/assistantWindows.js').replace(/^import .*;\n/gm, '').replace(/^export /gm, '');
 const source = `${windowSource}
 ${overlaySource.slice(overlaySource.indexOf('export class ')).replace('export ', '')}
     return {AssistantWindows, MagicPointerOverlay, closeHelperStreams};`;

@@ -673,7 +673,7 @@ export async function widgetLargeText(ext, check, api) {
         // service or address book. Focus lives in a panel, outside the desktop grid.
         const {DeclarativeWidget} = await import(`file://${ext.path}/lib/widgets/declarative.js`);
         const {parseLayout} = await import(`file://${ext.path}/lib/widgets/declarativeModel.js`);
-        const {FocusPanel} = await import(`file://${ext.path}/features/focus/panel.js`);
+        const {FocusPanel} = await import(`file://${ext.path}/addons/focus/panel.js`);
         const sdk = {kind: 'x:com.andromeda.probe.LargeText', spans: [2, 2], minSpans: [2, 1], document: parseLayout({
             format: 1, layouts: {'2x1': {type: 'text', style: 'body', maxLines: 2,
                 text: 'SDK widget\nSecond line\nThird line\nFourth line'}},

@@ -9,7 +9,7 @@ async function powerExtras(ext, check) {
     await probeDesktop(ext, check, 'power extras');
     const {sessionExit} = await import(`file://${ext.path}/lib/sessionExit.js`);
     const {batteryModel} = await import(`file://${ext.path}/lib/batteryModel.js`);
-    const {batteryCare} = await import(`file://${ext.path}/features/batteryCare.js`);
+    const {batteryCare} = await import(`file://${ext.path}/addons/system-care/batteryCare.js`);
     const qs = Main.panel.statusArea.quickSettings.menu;
     const quickSettings = await featureReady(ext, 'quick-settings');
     const power = quickSettings._powerMenu;

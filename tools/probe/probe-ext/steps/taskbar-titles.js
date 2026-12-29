@@ -228,7 +228,7 @@ async function taskbarWindowTitles(ext, check, variant = 'shots') {
                         !child.get_transition('scale-x'));
             }));
         await paintFrame();
-        const buttons = [current.launcher, current.phone, current._overflow, ...current._allButtons()]
+        const buttons = [current.launcher, current.addonButton.button, current._overflow, ...current._allButtons()]
             .filter(item => item.mapped && item.has_allocation());
         const positions = () => buttons.map(item => allocatedBounds(item).x);
         const before = positions();
@@ -320,8 +320,8 @@ async function taskbarWindowTitles(ext, check, variant = 'shots') {
         const more = await launch(3, firstDesk);
         await until('six window labels settle before adding pins', () => ready(firstDesk, 'labeled', 6, 6));
         settings.set_boolean('phone-enabled', true);
-        await until('phone slot is visible and fit has settled', () => bar()?.phoneSlot.mapped &&
-            bar().phoneSlot.has_allocation() && ready(firstDesk, 'labeled', 6, 6));
+        await until('phone slot is visible and fit has settled', () => bar()?.addonButton?.slot.mapped &&
+            bar().addonButton.slot.has_allocation() && ready(firstDesk, 'labeled', 6, 6));
         const unpadded = fit();
         const pads = count => Array.from({length: count}, (_, i) => `${appId}Pad${i}.desktop`);
         const nearFullPins = pads(Math.floor((unpadded.budget - unpadded.sum) / unpadded.pitch));
@@ -362,7 +362,7 @@ async function taskbarWindowTitles(ext, check, variant = 'shots') {
                 const gap = current._dropSlot;
                 if (current._dropSource !== drawerSource || !gap?.has_allocation() || current._dropTimeline ||
                     !current._dropSqueeze?.has(windowButton._slot) || current._titleMode !== 'labeled' ||
-                    !current.row.has_allocation() || !current.phoneSlot.has_allocation())
+                    !current.row.has_allocation() || !current.addonButton.slot.has_allocation())
                     return false;
                 const ellipsized = [...current._dropSqueeze].some(([slot, length]) => {
                     const label = slot.child._titleLabel.clutter_text;
@@ -372,7 +372,7 @@ async function taskbarWindowTitles(ext, check, variant = 'shots') {
                 const appSlots = current.row.get_children().filter(slot => slot.visible && (slot === gap || slot.child?.app));
                 return gap.allocation.get_width() === 64 * scale && appSlots.every(slot => slot.has_allocation()) &&
                     appSlots.reduce((sum, slot) => sum + slot.allocation.get_width(), 0) === current._titleBudget() &&
-                    allocatedBounds(appSlots[0]).x >= allocatedBounds(current.phoneSlot).right &&
+                    allocatedBounds(appSlots[0]).x >= allocatedBounds(current.addonButton.slot).right &&
                     rowBounds().right <= workArea().x + workArea().width && ellipsized;
             });
             await taskbarMove(pointer, ...center(bar()._dropSlot));

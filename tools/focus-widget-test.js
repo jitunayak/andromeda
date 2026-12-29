@@ -2,6 +2,9 @@
 import * as model from '../lib/focusModel.js';
 import * as data from '../lib/widgets/focusData.js';
 import {environment, read, settle, Signals} from './widget-test-utils.js';
+import {addonSlot} from '../lib/slots.js';
+
+globalThis.addonSlot = addonSlot; // The sources below run without their imports.
 
 const {MINUTE, SECOND, FocusModel, timerSchedule} = model;
 let checks = 0;
@@ -54,7 +57,7 @@ const names = controls => controls.map(control => control.accessible_name).join(
 assert(!focusFeature(extension) && widget.accessible_name === 'Focus, 25 minutes' && names(actions()) === 'Start Focus' &&
     !actions()[0].reactive && !widget._dialButton.reactive, 'a missing Focus feature leaves the square ready controls insensitive');
 
-const method = read('features/focus.js').match(/^    _schedule\(\) \{[\s\S]*?^    \}/mu)[0];
+const method = read('addons/focus/focus.js').match(/^    _schedule\(\) \{[\s\S]*?^    \}/mu)[0];
 const schedule = new Function('timerSchedule', 'GLib', `return {${method}}._schedule;`)(timerSchedule, e.bindings.GLib);
 let now = 0, opens = 0;
 let formattedTime;

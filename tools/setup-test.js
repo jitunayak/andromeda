@@ -442,9 +442,9 @@ export async function setupTests() {
         ['lib/shaderEffect.js', /vfunc_get_static_shader_source/],
         ['lib/windowEffects.js', /signal_lookup\('transition-removed'/],
         ['features/taskbar.js', /signal_lookup\('transition-removed'|args\[1\]\.get_key_symbol/],
-        ['features/cursorShake.js', /\.list_devices\(/],
-        ['features/magicPointer.js', /get_last_input_device\?\./],
-        ['features/magicPointerSetup.js', /_lastDevice/],
+        ['addons/conveniences/cursorShake.js', /\.list_devices\(/],
+        ['addons/glint/magicPointer.js', /get_last_input_device\?\./],
+        ['addons/glint/magicPointerSetup.js', /_lastDevice/],
         ['features/appDrawer.js', /Main\.layoutManager\.keyboardBox/],
         ['features/desksOverview.js', /_controlsReactive|set_input_interceptor\?\.|args\[1\]\.get_key_symbol/],
         ['features/deskLabel.js', /_keyController\?\.set_enabled|addToStatusArea/],
@@ -455,9 +455,9 @@ export async function setupTests() {
         ['features/qsDetails.js', /menu\.emit\('open-state-changed', open\)/],
         ['features/notifications.js', /maybeCollapseMessageGroupForEvent/],
         ['lib/bouncer.js', /await import\('\.\/bouncerFingerprint\.js'\)|'_updateEntry'|if \(!prompt\._nextButton\)/],
-        ['features/loginScreen.js', /_sessionMenuButton|_loginOptionsButton|_dialogReactive|call_start_session_when_ready_sync/],
+        ['addons/login-screen/loginScreen.js', /_sessionMenuButton|_loginOptionsButton|_dialogReactive|call_start_session_when_ready_sync/],
         ['features/lockScreen.js', /_loginOptionsButton|'_progress' in this\._stack|if \(AuthPrompt\.prototype\._updateCancelButton/],
-        ['features/desktopMenu.js', /typeof slideshow\.load_finish|new Promise\(resolve => slideshow\.load_async/],
+        ['addons/desktop/desktopMenu.js', /typeof slideshow\.load_finish|new Promise\(resolve => slideshow\.load_async/],
     ];
     for (const [path, fallback] of retiredFallbacks)
         assert(!fallback.test(source(path)), `${path} uses GNOME 51 APIs directly`);

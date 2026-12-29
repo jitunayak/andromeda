@@ -42,7 +42,7 @@ async function desktopDragOut(ext) {
         {backend: GLib.getenv('GSETTINGS_BACKEND')});
     const feature = ext.stateObj._features.get('desktop');
     verify('desktop feature available', !!feature, {session: Main.sessionMode.currentMode});
-    const {setDesktopDirectory} = await import(`file://${ext.path}/features/desktop.js`);
+    const {setDesktopDirectory} = await import(`file://${ext.path}/addons/desktop/desktop.js`);
     const {io, enumerate, toDisplay, overlaps} = await import(`file://${ext.path}/lib/desktopStore.js`);
     await feature.ready;
     const settings = ext.stateObj._settings;

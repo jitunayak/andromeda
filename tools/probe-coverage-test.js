@@ -79,7 +79,7 @@ function validate() {
         if (!byStep.has(step))
             missing.push('add ' + JSON.stringify(step) + ' to the appropriate areas.<area>.steps and .secs');
     }
-    for (const file of featureFiles(root.get_child('features'))) {
+    for (const file of ['features', 'addons'].flatMap(name => [...featureFiles(root.get_child(name))])) {
         if (!globs.some(glob => GLib.pattern_match_simple(glob, file)))
             missing.push('add ' + JSON.stringify(file) + ' to the appropriate areas.<area>.globs');
     }

@@ -21,6 +21,7 @@ import {arrivalDelay, dropTranslation, outerSlotNeighbors, panelSlotProgress, sl
 import {panelOverflow, pillPlacement} from '../lib/panelOverflow.js';
 import {addSoftShadow, removeSoftShadow} from '../lib/softShadow.js';
 import {canAnimateChip} from './quickSharePanelBase.js';
+import {addonSlot} from '../lib/slots.js';
 
 // Leave room for items allocated beyond either side of the right box.
 const CLIP_EXTENT = 2 ** 24;
@@ -394,7 +395,7 @@ export class PanelOverflowFeature {
             // PanelMenu.ButtonBox can hide the button while its St.Bin stays visible.
             const child = item.get_first_child();
             const button = child?.container === item ? child : null;
-            const focus = this._extension._features?.get('focus');
+            const focus = addonSlot(this._extension._features, 'focus-mode');
             const isFocus = focus?._panel?.container === item;
             const focusIcon = isFocus ? focus._icon : null;
             record = {item, button, isFocus, focusIcon, attached: true, visible: item.visible && (!button || button.visible)};

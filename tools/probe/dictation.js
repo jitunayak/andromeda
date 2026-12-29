@@ -247,7 +247,7 @@ export async function dictationProbe(ext, check, kind, {featureReady, log, motio
             const history = await featureReady(ext, 'clipboard');
             await history._pinsLoaded;
             const {clipboardHistoryEnabled, getClipboardEntries, ignoreNextCopy} =
-                await import(`file://${ext.path}/features/clipboard.js`);
+                await import(`file://${ext.path}/addons/clipboard/clipboard.js`);
             check('dictation no-im: clipboard history is enabled', clipboardHistoryEnabled());
             const clipboard = St.Clipboard.get_default();
             const type = St.ClipboardType.CLIPBOARD;

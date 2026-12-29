@@ -148,7 +148,7 @@ const area = {x: 0, y: 0, width: 1000, height: 800};
 const Main = {layoutManager: {getWorkAreaForMonitor: () => area}};
 const global = {workspace_manager: {get_active_workspace: () => ({})}};
 const {WindowTilingFeature, minFrameSize} = new Function('Main', 'global', 'Mtk',
-    `${plain('lib/windowResize.js')}\n${plain('features/windowTiling.js')}\nreturn {WindowTilingFeature, minFrameSize};`)(
+    `${plain('lib/windowResize.js')}\n${plain('addons/windows/windowTiling.js')}\nreturn {WindowTilingFeature, minFrameSize};`)(
     Main, global, {Rectangle: class { constructor(rect) { Object.assign(this, rect); } }});
 const tiling = new WindowTilingFeature({}, {get_boolean: () => true});
 Object.assign(tiling, {_enabled: true, _canTile: () => true, _monitorExists: index => index === 0});

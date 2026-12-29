@@ -264,7 +264,7 @@ async function frostedGlass(ext, check) {
     }
     const restoreScale = await probeScale(check);
     const {glassStats} = await import(`file://${ext.path}/lib/glass.js`);
-    const {showWidgetPicker} = await import(`file://${ext.path}/features/widgetPicker.js`);
+    const {showWidgetPicker} = await import(`file://${ext.path}/addons/desktop/widgetPicker.js`);
     const {glassLuminance} = await import(`file://${ext.path}/lib/glassMath.js`);
     const {GLASS_CLASS, GLASS_INK_CLASS, glassFor} = await import(`file://${ext.path}/lib/glassRegistration.js`);
     const {getOffscreenRedirect} = await import(`file://${ext.path}/lib/offscreenRedirect.js`);
@@ -276,7 +276,7 @@ async function frostedGlass(ext, check) {
     const edgeKey = 'taskbar-position';
     const pinsKey = 'tote-pinned';
     const dynamicKey = 'dynamic-color-enabled';
-    const saved = [key, alwaysShow, edgeKey, pinsKey, dynamicKey]
+    const saved = [key, alwaysShow, edgeKey, pinsKey, dynamicKey, 'liquid-glass-enabled', 'liquid-glass-strength']
         .map(name => [name, settings.get_user_value(name)]);
     const input = new Gio.Settings({schema_id: 'org.gnome.desktop.input-sources'});
     const sources = input.get_user_value('sources');
@@ -317,6 +317,11 @@ async function frostedGlass(ext, check) {
     const menuOpen = menu => menu.open({animate: false});
     const describeMenu = menu => ({host: menu._boxPointer,
         settled: () => menu.isOpen && !getShadeReveal(menu)?.running});
+    const liquid = GLib.getenv('PROBE_LIQUID');
+    if (liquid) {
+        settings.set_int('liquid-glass-strength', Number(liquid));
+        settings.set_boolean('liquid-glass-enabled', true);
+    }
     let client, window, source, overflowButton;
     let scheme = 'dark';
     const backdrop = async actor => {
@@ -762,9 +767,9 @@ async function frostedGlass(ext, check) {
     };
     const createPhonePanel = async () => {
         const [{PhonePanel}, {PhonePairing}, {PhoneFeature}] = await Promise.all([
-            import(`file://${ext.path}/features/phone/panel.js`),
+            import(`file://${ext.path}/addons/phone-link/panel.js`),
             import(`file://${ext.path}/lib/phoneState.js`),
-            import(`file://${ext.path}/features/phone.js`),
+            import(`file://${ext.path}/addons/phone-link/phone.js`),
         ]);
         const fixture = new PhoneFeature(ext.stateObj);
         fixture._enabled = true;

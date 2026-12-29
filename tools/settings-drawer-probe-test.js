@@ -3,6 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const assert = require('assert/strict');
+globalThis.addonSlot = require('./slots-source.js').addonSlot;
 const {probeSource} = require('./probe-source.js');
 const {isUserSession} = require('../lib/sessionMode.js');
 const read = name => fs.readFileSync(path.join(__dirname, '..', name), 'utf8');

@@ -32,7 +32,7 @@ const moduleBody = path => read(path).replace(/^import .*;\n/gm, '').replace(/^e
         remove_style_class_name() { this.keyboard = false; this.restyles++; }
     }
     const {MagicPointerSetup, SetupCard} = new Function('Clutter', 'St', 'GObject', 'global', 'moduleUrl',
-        moduleBody('features/magicPointerSetup.js').replaceAll('import.meta.url', 'moduleUrl') +
+        moduleBody('addons/glint/magicPointerSetup.js').replaceAll('import.meta.url', 'moduleUrl') +
         '\nreturn {MagicPointerSetup, SetupCard};')(Clutter, {BoxLayout: Widget, DirectionType: {TAB_FORWARD, TAB_BACKWARD}},
         {registerClass: cls => cls}, {stage}, import.meta.url);
     const setup = new MagicPointerSetup();
@@ -93,7 +93,7 @@ const moduleBody = path => read(path).replace(/^import .*;\n/gm, '').replace(/^e
     let discovered;
     const Setup = new Function('Gio', 'St', 'Atk', 'Clutter', 'Main', 'GObject', 'moduleUrl',
         'ASSISTANTS', 'WEB_ASSISTANTS', 'assistantIcon', 'isUserSession', 'checkLocalModels', 'stableTree', 'magicPointerEngine',
-        moduleBody('features/magicPointerSetup.js').replaceAll('import.meta.url', 'moduleUrl') +
+        moduleBody('addons/glint/magicPointerSetup.js').replaceAll('import.meta.url', 'moduleUrl') +
         '\nreturn MagicPointerSetup;')(Gio, {Widget, BoxLayout: Widget, Icon: Widget, Label: Widget, Button: Widget},
         {StateType: {}, Role: {}}, {Orientation: {}, ActorAlign: {}, BinLayout: Widget},
         {sessionMode: {}}, {registerClass: cls => cls}, import.meta.url, ASSISTANTS, WEB_ASSISTANTS,
@@ -293,8 +293,8 @@ for (const hello of [{ready: 0}, {ready: false, reason: 17}, {ready: false, devi
 }
 print('Glint Vision processor subtitle precedence PASS');
 
-const overlaySource = read('features/magicPointerOverlay.js');
-const windowsSource = moduleBody('features/assistantWindows.js');
+const overlaySource = read('addons/glint/magicPointerOverlay.js');
+const windowsSource = moduleBody('addons/glint/assistantWindows.js');
 const closeHelperStreams = new Function('GLib', `${windowsSource}\nreturn closeHelperStreams;`)(GLib);
 const statusSource = read('lib/magicPointerVision.js');
 const scratch = GLib.dir_make_tmp('mp-setup-XXXXXX');

@@ -58,7 +58,7 @@ const Main = {
     },
 };
 const file = Gio.File.new_for_uri(import.meta.url).get_parent()
-    .resolve_relative_path('../features/readyNotificationsBlock.js');
+    .resolve_relative_path('../addons/conveniences/readyNotificationsBlock.js');
 const source = new TextDecoder().decode(file.load_contents(null)[1]);
 const Feature = new Function('Main', 'global',
     source.replace(/^import .*;\n/gm, '').replace('export class ', 'return class '))(Main, {display});

@@ -3,7 +3,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 
 async function driveHealth(ext, check) {
-    const {DriveHealthFeature} = await import(`file://${ext.path}/features/driveHealth.js`);
+    const {DriveHealthFeature} = await import(`file://${ext.path}/addons/system-care/driveHealth.js`);
     const feature = new DriveHealthFeature({});
     const drive = 'org.freedesktop.UDisks2.Drive';
     const properties = values => ({get_cached_property: name => values[name] ?? null});

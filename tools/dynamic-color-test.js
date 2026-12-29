@@ -4,6 +4,9 @@ import {buildScheme as createScheme, GOOGLE_BLUE, MIN_CHROMA, ROLES as schemeRol
 import {isUserSession} from '../lib/sessionMode.js';
 import {buttonSide} from '../lib/buttonLayout.js';
 import * as WallpaperPreview from '../lib/wallpaperPreview.js';
+import {addonSlot} from '../lib/slots.js';
+
+globalThis.addonSlot = addonSlot; // The sources below run without their imports.
 
 /* global process */
 if (typeof process !== 'undefined' && process.versions?.node) {

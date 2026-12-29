@@ -34,7 +34,7 @@ async function startupModules(ext, check) {
     };
     await visit('extension.js');
     for (const path of state._loadedFeatureModules)
-        await visit(`features/${path}`);
+        await visit(path.startsWith('addons/') ? path : `features/${path}`);
     const forbidden = ['appDrawer', 'clipboard', 'quickInsert', 'rewriteText', 'magicPointer', 'cursorShake', 'tote', 'notifications',
         'calendar', 'desktopMenu', 'taskbar', 'windowTiling', 'desks', 'desksOverview', 'osdPosition',
         'statusBarFeature', 'workspaceWall', 'workspaceCorners', 'lockScreen', 'boldText', 'deskLabel',

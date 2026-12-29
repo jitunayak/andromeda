@@ -20,7 +20,7 @@ const WiggleDetector = new Function('EventEmitter',
     source.replace(/^import [^\n]+\n/mu, '').replace(/^export /mu, '') + '\nreturn WiggleDetector;')(EventEmitter);
 
 {
-    const featureSource = readFileSync(new URL('../features/magicPointer.js', import.meta.url), 'utf8');
+    const featureSource = readFileSync(new URL('../addons/glint/magicPointer.js', import.meta.url), 'utf8');
     const pending = new Map();
     const samples = [];
     let now = 0, pointer = [0, 0], nextId = 0, enabled = true;

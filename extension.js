@@ -107,69 +107,69 @@ const FEATURES = [
     ['wifi-dialog', ['wifiDialog.js', 'WifiDialogFeature'], ['user']],
     // Power and sign-out confirmations also open on the lock and login screens.
     ['end-session-dialog', ['endSessionDialog.js', 'EndSessionDialogFeature'], ['user', 'unlock-dialog', 'gdm']],
-    ['clipboard', ['clipboard.js', 'ClipboardFeature'], ['user']],
-    ['system-tray', ['systemTray.js', 'SystemTrayFeature'], ['user']],
+    ['clipboard', ['addons/clipboard/clipboard.js', 'ClipboardFeature'], ['user']],
+    ['system-tray', ['addons/conveniences/systemTray.js', 'SystemTrayFeature'], ['user']],
     ['panel-overflow', ['panelOverflow.js', 'PanelOverflowFeature'], ['user']],
-    ['quick-insert', ['quickInsert.js', 'QuickInsertFeature'], ['user']],
-    ['rambler', ['rambler.js', 'RamblerFeature'], ['user']],
-    ['magic-pointer', ['magicPointer.js', 'MagicPointerFeature'], ['user']],
-    ['cursor-shake', ['cursorShake.js', 'CursorShakeFeature'], ['user', 'unlock-dialog']],
-    ['hot-corners', ['hotCorners.js', 'HotCornersFeature'], ['user']],
-    ['tote', ['tote.js', 'ToteFeature'], ['user']],
-    ['agents', ['agents.js', 'AgentsFeature'], ['user', 'unlock-dialog']],
-    ['agent-control', ['agentControl.js', 'AgentControlFeature'], ['user', 'unlock-dialog']],
+    ['quick-insert', ['addons/clipboard/quickInsert.js', 'QuickInsertFeature'], ['user']],
+    ['rambler', ['addons/dictation/rambler.js', 'RamblerFeature'], ['user']],
+    ['magic-pointer', ['addons/glint/magicPointer.js', 'MagicPointerFeature'], ['user']],
+    ['cursor-shake', ['addons/conveniences/cursorShake.js', 'CursorShakeFeature'], ['user', 'unlock-dialog']],
+    ['hot-corners', ['addons/windows/hotCorners.js', 'HotCornersFeature'], ['user']],
+    ['tote', ['addons/stash/tote.js', 'ToteFeature'], ['user']],
+    ['agents', ['addons/agents/agents.js', 'AgentsFeature'], ['user', 'unlock-dialog']],
+    ['agent-control', ['addons/agents/agentControl.js', 'AgentControlFeature'], ['user', 'unlock-dialog']],
     ['battery', ['battery.js', 'BatteryFeature'], ['user', 'unlock-dialog', 'gdm']],
     // Shell's fixed-file sounds follow event-sounds, without a switch.
     ['sound-theme', ['soundTheme.js', 'SoundThemeFeature'], ['user', 'unlock-dialog']],
     ['status-icons', ['statusIcons.js', 'StatusIconsFeature'], ['user', 'unlock-dialog', 'gdm']],
     ['keyboard-menu', ['keyboardMenu.js', 'KeyboardMenuFeature'], ['user', 'unlock-dialog', 'gdm']],
     ['accessibility-menu', ['accessibilityMenu.js', 'AccessibilityMenuFeature'], ['user', 'unlock-dialog']],
-    ['notification-retention', ['notificationRetention.js', 'NotificationRetentionFeature'], ['user', 'unlock-dialog']],
+    ['notification-retention', ['addons/conveniences/notificationRetention.js', 'NotificationRetentionFeature'], ['user', 'unlock-dialog']],
     ['notifications', ['notifications.js', 'NotificationsFeature'], ['user']],
     ['banner-edge', ['bannerEdge.js', 'BannerEdgeFeature'], ['unlock-dialog', 'gdm']],
-    ['notification-copy-code', ['copyCode.js', 'CopyCodeFeature'], ['user']],
-    ['drive-health-notifications', ['driveHealth.js', 'DriveHealthFeature'], ['user']],
-    ['battery-care', ['batteryCare.js', 'BatteryCareFeature'], ['user', 'unlock-dialog']],
-    ['peripheral-battery', ['peripheralBattery.js', 'PeripheralBatteryFeature'], ['user', 'unlock-dialog']],
-    ['firmware-updates', ['firmwareUpdates.js', 'FirmwareUpdatesFeature'], ['user', 'unlock-dialog']],
-    ['low-space-action', ['lowSpaceAction.js', 'LowSpaceActionFeature'], ['user']],
-    ['eject-help', ['ejectHelp.js', 'EjectHelpFeature'], ['user']],
-    ['alert-sounds', ['alertSounds.js', 'AlertSoundsFeature'], ['user', 'unlock-dialog']],
-    ['ready-notifications-block', ['readyNotificationsBlock.js', 'ReadyNotificationsBlockFeature'], ['user', 'unlock-dialog']],
-    ['focus', ['focus.js', 'FocusFeature'], ['user', 'unlock-dialog']],
+    ['notification-copy-code', ['addons/clipboard/copyCode.js', 'CopyCodeFeature'], ['user']],
+    ['drive-health-notifications', ['addons/system-care/driveHealth.js', 'DriveHealthFeature'], ['user']],
+    ['battery-care', ['addons/system-care/batteryCare.js', 'BatteryCareFeature'], ['user', 'unlock-dialog']],
+    ['peripheral-battery', ['addons/system-care/peripheralBattery.js', 'PeripheralBatteryFeature'], ['user', 'unlock-dialog']],
+    ['firmware-updates', ['addons/system-care/firmwareUpdates.js', 'FirmwareUpdatesFeature'], ['user', 'unlock-dialog']],
+    ['low-space-action', ['addons/system-care/lowSpaceAction.js', 'LowSpaceActionFeature'], ['user']],
+    ['eject-help', ['addons/system-care/ejectHelp.js', 'EjectHelpFeature'], ['user']],
+    ['alert-sounds', ['addons/conveniences/alertSounds.js', 'AlertSoundsFeature'], ['user', 'unlock-dialog']],
+    ['ready-notifications-block', ['addons/conveniences/readyNotificationsBlock.js', 'ReadyNotificationsBlockFeature'], ['user', 'unlock-dialog']],
+    ['focus', ['addons/focus/focus.js', 'FocusFeature'], ['user', 'unlock-dialog']],
     ['dark-theme', ['darkTheme.js', 'DarkThemeFeature'], ['user', 'unlock-dialog']],
-    ['keep-display-on', ['keepDisplayOn.js', 'KeepDisplayOnFeature'], ['user', 'unlock-dialog']],
-    ['ddc-brightness', ['ddcBrightness.js', 'DdcBrightnessFeature'], ['user']],
-    ['quick-share', ['quickShare.js', 'QuickShareFeature'], ['user']],
+    ['keep-display-on', ['addons/focus/keepDisplayOn.js', 'KeepDisplayOnFeature'], ['user', 'unlock-dialog']],
+    ['ddc-brightness', ['addons/system-care/ddcBrightness.js', 'DdcBrightnessFeature'], ['user']],
+    ['quick-share', ['addons/quick-share/quickShare.js', 'QuickShareFeature'], ['user']],
     ['updater', ['updater.js', 'UpdaterFeature'], ['user']],
-    ['os-updates', ['osUpdates.js', 'OsUpdatesFeature'], ['user']],
+    ['os-updates', ['addons/system-care/osUpdates.js', 'OsUpdatesFeature'], ['user']],
     ['update-notice', ['updateNotice.js', 'UpdateNoticeFeature'], ['user', 'unlock-dialog']],
-    ['phone', ['phone.js', 'PhoneFeature'], ['user', 'unlock-dialog']],
+    ['phone', ['addons/phone-link/phone.js', 'PhoneFeature'], ['user', 'unlock-dialog']],
     ['calendar', ['calendar.js', 'CalendarFeature'], ['user']],
-    ['desktop-menu', ['desktopMenu.js', 'DesktopMenuFeature'], ['user']],
-    ['desktop', ['desktop.js', 'DesktopFeature'], ['user', 'unlock-dialog']],
-    ['fullscreen-front', ['fullscreenFront.js', 'FullscreenFrontFeature'], ['user']],
+    ['desktop-menu', ['addons/desktop/desktopMenu.js', 'DesktopMenuFeature'], ['user']],
+    ['desktop', ['addons/desktop/desktop.js', 'DesktopFeature'], ['user', 'unlock-dialog']],
+    ['fullscreen-front', ['addons/windows/fullscreenFront.js', 'FullscreenFrontFeature'], ['user']],
     // Keep the shelf's struts allocated across lock/unlock.
     ['taskbar', ['taskbar.js', 'TaskbarFeature'], ['user', 'unlock-dialog']],
     ['fullscreen-bar-slide', ['fullscreenBars.js', 'FullscreenBarsFeature'], ['user']],
-    ['quick-switch', ['quickSwitch.js', 'QuickSwitchFeature'], ['user']],
+    ['quick-switch', ['addons/windows/quickSwitch.js', 'QuickSwitchFeature'], ['user']],
     ['stock-app-grid', ['stockAppGrid.js', 'StockAppGridFeature'], ['user', 'unlock-dialog']],
     ['app-drawer', ['appDrawer.js', 'AppDrawerFeature'], ['user']],
     ['settings-app', ['settingsApp.js', 'SettingsAppFeature'], ['user']],
-    ['app-uninstall', ['appUninstall.js', 'AppUninstallFeature'], ['user']],
-    ['redundant-apps', ['redundantApps.js', 'RedundantAppsFeature'], ['user']],
-    ['window-tiling', ['windowTiling.js', 'WindowTilingFeature'], ['user']],
+    ['app-uninstall', ['addons/system-care/appUninstall.js', 'AppUninstallFeature'], ['user']],
+    ['redundant-apps', ['addons/system-care/redundantApps.js', 'RedundantAppsFeature'], ['user']],
+    ['window-tiling', ['addons/windows/windowTiling.js', 'WindowTilingFeature'], ['user']],
     ['window-corners', ['windowCorners.js', 'WindowCornersFeature'], ['user']],
-    ['picture-in-picture', ['pictureInPicture.js', 'PictureInPictureFeature'], ['user', 'unlock-dialog']],
-    ['window-menu', ['windowMenu.js', 'WindowMenuFeature'], ['user']],
+    ['picture-in-picture', ['addons/windows/pictureInPicture.js', 'PictureInPictureFeature'], ['user', 'unlock-dialog']],
+    ['window-menu', ['addons/windows/windowMenu.js', 'WindowMenuFeature'], ['user']],
     ['desks', ['desks.js', 'DesksFeature'], ['user']],
     ['desk-switcher', ['deskSwitcher.js', 'DeskSwitcherFeature'], ['user']],
-    ['session-restore', ['sessionRestore.js', 'SessionRestoreFeature'], ['user', 'unlock-dialog']],
+    ['session-restore', ['addons/windows/sessionRestore.js', 'SessionRestoreFeature'], ['user', 'unlock-dialog']],
     ['osd', ['osd.js', 'OsdFeature'], ['user', 'unlock-dialog', 'gdm']],
     ['frosted-glass', ['frostedGlass.js', 'FrostedGlassFeature'], ['user', 'unlock-dialog']],
     ['osd-top-right', ['osdPosition.js', 'OsdPositionFeature'], ['user']],
-    ['screen-keyboard', ['screenKeyboard.js', 'ScreenKeyboardFeature'], ['user', 'unlock-dialog', 'gdm']],
-    ['screen-capture', ['screenCapture.js', 'ScreenCaptureFeature'], ['user']],
+    ['screen-keyboard', ['addons/conveniences/screenKeyboard.js', 'ScreenKeyboardFeature'], ['user', 'unlock-dialog', 'gdm']],
+    ['screen-capture', ['addons/screenshots/screenCapture.js', 'ScreenCaptureFeature'], ['user']],
     ['quick-settings', ['quickSettings.js', 'QuickSettingsFeature'], ['user', 'unlock-dialog', 'gdm']],
     // Tiles also animate on the lock and login screens; top-bar icons still play only in the user session.
     ['qs-icon-motion', ['qsIconMotion.js', 'QSIconMotionFeature'], ['user', 'unlock-dialog', 'gdm']],
@@ -182,24 +182,26 @@ const FEATURES = [
     // the workspace shortcuts, 20-55 ms in the lock curtain's first frames. Its bindings and
     // swipes are NORMAL/OVERVIEW only, so nothing of it acts on the lock screen.
     ['workspace-wall', ['workspaceWall.js', 'WorkspaceWallFeature'], ['user', 'unlock-dialog']],
-    ['wallpaper-parallax', ['wallpaperParallax.js', 'WallpaperParallaxFeature'], ['user']],
+    ['wallpaper-parallax', ['addons/desktop/wallpaperParallax.js', 'WallpaperParallaxFeature'], ['user']],
     ['workspace-corners', ['workspaceCorners.js', 'WorkspaceCornersFeature'], ['user']],
     // The display's own corners, so they stay round on the lock and login screens too.
     ['screen-corners', ['screenCorners.js', 'ScreenCornersFeature'], ['user', 'unlock-dialog', 'gdm']],
     // Also on in the user session, so the dialog made on locking is already patched.
     ['lock-screen', ['lockScreen.js', 'LockScreenFeature'], ['user', 'unlock-dialog']],
-    ['screen-saver', ['screenSaver.js', 'ScreenSaverFeature'], ['user', 'unlock-dialog']],
-    ['login-screen', ['loginScreen.js', 'LoginScreenFeature'], ['gdm']],
+    ['screen-saver', ['addons/screen-saver/screenSaver.js', 'ScreenSaverFeature'], ['user', 'unlock-dialog']],
+    ['login-screen', ['addons/login-screen/loginScreen.js', 'LoginScreenFeature'], ['gdm']],
     // Stays on while locked so apps' gtk.css isn't rewritten on every unlock.
     ['dynamic-color', ['dynamicColor.js', 'DynamicColorFeature'], ['user', 'unlock-dialog', 'gdm']],
     // Also stays on while locked, so locking doesn't rewrite the interface fonts.
-    ['bold-text', ['boldText.js', 'BoldTextFeature'], ['user', 'unlock-dialog']],
+    ['bold-text', ['addons/conveniences/boldText.js', 'BoldTextFeature'], ['user', 'unlock-dialog']],
     ['notification-swipe', ['notificationSwipe.js', 'NotificationSwipeFeature'], ['user']],
-    ['burn-in-shift', ['pixelShift.js', 'PixelShiftFeature'], ['user']],
+    ['burn-in-shift', ['addons/screen-saver/pixelShift.js', 'PixelShiftFeature'], ['user']],
     ['tips', ['tips.js', 'TipsFeature'], ['user']],
     ['nudges', ['nudges.js', 'NudgesFeature'], ['user']],
 ];
 const featureModules = new Map();
+// Core features live in features/, addons in addons/<name>/.
+const modulePath = path => path.startsWith('addons/') ? `./${path}` : `./features/${path}`;
 
 export default class Andromeda extends Extension {
     enable() {
@@ -904,7 +906,7 @@ export default class Andromeda extends Extension {
             if (!batch && this._featureTimingBatch)
                 this._featureTimingBatch.settingsImports.add(name);
             this._loadedFeatureModules.add(path);
-            const pending = import(`./features/${path}`).then(module => {
+            const pending = import(modulePath(path)).then(module => {
                 featureModules.set(path, module);
             }, error => {
                 if (this._loadGeneration !== generation)
@@ -1046,14 +1048,14 @@ export default class Andromeda extends Extension {
         const extension = Main.extensionManager.lookup(this.uuid);
         const disablingExtension = extension?.state === ExtensionState.DEACTIVATING;
         if (disablingExtension)
-            featureModules.get('screenSaver.js')?.stopScreenSaverBridge();
+            featureModules.get('addons/screen-saver/screenSaver.js')?.stopScreenSaverBridge();
         if (!this._features) {
             disableReducedMotionHold();
             return;
         }
         this.disablingExtension = disablingExtension;
         // The uninstall feature may already have been disabled by a lock.
-        const stopAppUninstall = featureModules.get('appUninstall.js')?.stopAppUninstall;
+        const stopAppUninstall = featureModules.get('addons/system-care/appUninstall.js')?.stopAppUninstall;
         if (this.disablingExtension && stopAppUninstall) {
             if (extension.enabled === false) {
                 stopAppUninstall();

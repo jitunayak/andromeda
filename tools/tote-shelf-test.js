@@ -11,7 +11,7 @@ function equal(actual, expected, title) {
 
 {
     // An open menu closes for a new work area, not for a late signal about the one it opened in.
-    const file = Gio.File.new_for_uri(import.meta.url).get_parent().resolve_relative_path('../features/tote.js');
+    const file = Gio.File.new_for_uri(import.meta.url).get_parent().resolve_relative_path('../addons/stash/tote.js');
     const source = new TextDecoder().decode(file.load_contents(null)[1]);
     const methods = source.slice(source.indexOf('    _workArea() {'), source.indexOf('    _disconnectGeometry() {'));
     let area = {x: 0, y: 36, width: 1536, height: 868}, later = null;

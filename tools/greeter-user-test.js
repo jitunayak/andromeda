@@ -182,7 +182,7 @@ try {
         decodeSize.width === 2 * primary.width && decodeSize.height === 2 * primary.height,
     'The startup texture uses the primary monitor’s logical bounds and physical crop');
 
-    const loginCode = text(repo.resolve_relative_path('features/loginScreen.js'));
+    const loginCode = text(repo.resolve_relative_path('addons/login-screen/loginScreen.js'));
     const login = {_enabled: true, _patch(target, name, wrap) { target[name] = wrap(target[name]); }};
     const dialog = {_user: {is_loaded: false, get_uid: () => 0xFFFFFFFF}, _findConflictingSession: id => id};
     let sessionQueries = 0;

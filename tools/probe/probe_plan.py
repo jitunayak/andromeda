@@ -551,7 +551,7 @@ def greeter_import_changed(changes):
         return False
     source = contents('extension.js', None)
     registry = source.partition('const FEATURES = [')[2].partition('\n];')[0]
-    pending = [f'features/{path}' for path, modes in FEATURE_ENTRY.findall(registry)
+    pending = [path if path.startswith('addons/') else f'features/{path}' for path, modes in FEATURE_ENTRY.findall(registry)
                if re.search(r'''['"]gdm['"]''', modes)]
     # Match the startup probe's graph: the entry point also loads runtime libs
     # lazily, while the registered GDM features contribute their static imports.

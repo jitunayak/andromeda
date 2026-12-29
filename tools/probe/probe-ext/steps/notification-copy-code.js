@@ -9,7 +9,7 @@ async function notificationCopyCode(ext, check) {
     const feature = await featureReady(ext, 'notification-copy-code');
     const history = await featureReady(ext, 'clipboard');
     await history._pinsLoaded;
-    const {getClipboardEntries, ignoreNextCopy} = await import(`file://${ext.path}/features/clipboard.js`);
+    const {getClipboardEntries, ignoreNextCopy} = await import(`file://${ext.path}/addons/clipboard/clipboard.js`);
     const clipboard = St.Clipboard.get_default();
     const clipboardText = () => new Promise(resolve =>
         clipboard.get_text(St.ClipboardType.CLIPBOARD, (_clipboard, text) => resolve(text)));

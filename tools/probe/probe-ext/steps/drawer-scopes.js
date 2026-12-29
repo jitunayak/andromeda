@@ -108,7 +108,7 @@ const clipboardText = () => new Promise(resolve =>
 async function withClipboard(ext, run) {
     const history = await featureReady(ext, 'clipboard');
     await history._pinsLoaded;
-    const {copyPrivateText} = await import(`file://${ext.path}/features/clipboard.js`);
+    const {copyPrivateText} = await import(`file://${ext.path}/addons/clipboard/clipboard.js`);
     const previous = await clipboardText();
     const items = history._items.splice(0);
     const newest = history._newestHash;
@@ -474,7 +474,7 @@ export async function drawerAnswers(ext, check) {
 
 export async function drawerAnswerCarousel(ext, check) {
     await withSearch(ext, check, 'drawerAnswerCarousel', async ({drawer, settings, iface, save, search, shots, until}) => {
-        const {DrawerAnswerCarousel} = await import(`file://${ext.path}/features/drawerAnswerCarousel.js`);
+        const {DrawerAnswerCarousel} = await import(`file://${ext.path}/addons/drawer-extras/drawerAnswerCarousel.js`);
         const state = drawer._answers;
         const originalWiki = state._wikipedia;
         const originalWeb = drawer._webSuggestionsClient;

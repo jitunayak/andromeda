@@ -77,7 +77,7 @@ def verify(root, stream=None):
     required_files = ('extension.js', 'metadata.json', 'stylesheet.css', 'prefs.js', 'schemas/gschemas.compiled',
                       'andromeda_pip.py', 'andromeda-model-server.py', 'data/model-server.json', 'lib/modelServer.js')
     # Login refresh can also verify an installed copy from before Dictation shipped.
-    if (root / 'features/rambler.js').is_file():
+    if (root / 'addons/dictation/rambler.js').is_file():
         required_files += ('andromeda-rambler.py', 'rambler_cleanup.py', 'data/rambler-requirements.txt')
     if (root / 'lib/translationVoice.js').is_file():
         required_files += ('andromeda-voice.py', 'data/voice-requirements.txt')

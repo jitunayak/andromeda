@@ -1,0 +1,112 @@
+{
+  "components": {
+    "core": {
+      "kind": "core",
+      "features": ["gc-pacing", "panel-menu-reveal", "wifi-dialog", "end-session-dialog", "panel-overflow", "battery", "sound-theme", "status-icons", "keyboard-menu", "accessibility-menu", "notifications", "banner-edge", "dark-theme", "calendar", "taskbar", "fullscreen-bar-slide", "stock-app-grid", "app-drawer", "window-corners", "desks", "desk-switcher", "osd", "frosted-glass", "osd-top-right", "quick-settings", "qs-icon-motion", "clock-left", "desk-label", "status-bar", "secondary-top-bar", "pressed-pill", "workspace-wall", "workspace-corners", "screen-corners", "lock-screen", "dynamic-color", "notification-swipe"]
+    },
+    "services": {
+      "kind": "service",
+      "features": ["extension-guard", "updater", "update-notice", "settings-app", "tips", "nudges"],
+      "files": ["features/updatePill.js"]
+    },
+    "stash": {
+      "kind": "addon",
+      "features": ["tote"],
+      "files": ["addons/stash/*"]
+    },
+    "clipboard": {
+      "kind": "addon",
+      "features": ["clipboard", "quick-insert", "notification-copy-code"],
+      "files": ["addons/clipboard/*"]
+    },
+    "phone-link": {
+      "kind": "addon",
+      "features": ["phone"],
+      "files": ["addons/phone-link/*"]
+    },
+    "quick-share": {
+      "kind": "addon",
+      "features": ["quick-share"],
+      "files": ["addons/quick-share/*"]
+    },
+    "focus": {
+      "kind": "addon",
+      "features": ["focus", "keep-display-on"],
+      "files": ["addons/focus/*"]
+    },
+    "windows": {
+      "kind": "addon",
+      "features": ["window-tiling", "window-menu", "quick-switch", "picture-in-picture", "session-restore", "fullscreen-front", "hot-corners"],
+      "files": ["addons/windows/*"]
+    },
+    "desktop": {
+      "kind": "addon",
+      "needs": ["clipboard"],
+      "features": ["desktop", "desktop-menu", "wallpaper-parallax"],
+      "files": ["addons/desktop/*"]
+    },
+    "screen-saver": {
+      "kind": "addon",
+      "features": ["screen-saver", "burn-in-shift"],
+      "files": ["addons/screen-saver/*"]
+    },
+    "screenshots": {
+      "kind": "addon",
+      "features": ["screen-capture"],
+      "files": ["addons/screenshots/*"]
+    },
+    "login-screen": {
+      "kind": "addon",
+      "features": ["login-screen"],
+      "files": ["addons/login-screen/*"]
+    },
+    "system-care": {
+      "kind": "addon",
+      "features": ["drive-health-notifications", "battery-care", "peripheral-battery", "firmware-updates", "low-space-action", "eject-help", "ddc-brightness", "os-updates", "app-uninstall", "redundant-apps"],
+      "files": ["addons/system-care/*"]
+    },
+    "conveniences": {
+      "kind": "addon",
+      "features": ["cursor-shake", "alert-sounds", "system-tray", "screen-keyboard", "bold-text", "notification-retention", "ready-notifications-block"],
+      "files": ["addons/conveniences/*"]
+    },
+    "drawer-extras": {
+      "kind": "addon",
+      "needs": ["clipboard"],
+      "features": [],
+      "files": ["addons/drawer-extras/*"]
+    },
+    "glint": {
+      "kind": "ai",
+      "needs": ["clipboard", "dictation"],
+      "features": ["magic-pointer"],
+      "files": ["addons/glint/*"]
+    },
+    "dictation": {
+      "kind": "ai",
+      "needs": ["clipboard"],
+      "features": ["rambler"],
+      "files": ["addons/dictation/*"]
+    },
+    "agents": {
+      "kind": "ai",
+      "needs": ["clipboard"],
+      "features": ["agents", "agent-control"],
+      "files": ["addons/agents/*"]
+    },
+    "desk-ai": {
+      "kind": "ai",
+      "features": [],
+      "files": ["addons/desk-ai/*"]
+    },
+    "drawer-translate": {
+      "kind": "ai",
+      "features": [],
+      "files": ["addons/drawer-translate/*"]
+    }
+  },
+  "editions": {
+    "andromeda": ["core", "service", "addon", "ai"],
+    "core": ["core"]
+  }
+}

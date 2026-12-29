@@ -358,7 +358,7 @@ function fixture() {
         now += end - monotonic;
         monotonic = end;
     };
-    const Feature = loadFeature('features/notificationRetention.js', {
+    const Feature = loadFeature('addons/conveniences/notificationRetention.js', {
         ...logic, GLib, Gio: {DBus: {session: bus}, BusNameWatcherFlags: {NONE: 0}},
         notificationExpiry(...args) {
             expiryReads++;

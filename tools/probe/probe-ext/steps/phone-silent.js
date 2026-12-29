@@ -48,10 +48,10 @@ async function phoneSilent(ext, check) {
         fixture.devices = {list: [device]};
         fixture._panel = new original._panel.constructor(fixture);
         extension._features.set('phone', fixture);
-        tray.setPhoneFeature(fixture);
+        tray.setSectionsAddon(fixture);
         fixture._syncPills();
 
-        const pill = () => taskbar._bars.find(bar => bar.monitorIndex === Main.layoutManager.primaryIndex)?.phone;
+        const pill = () => taskbar._bars.find(bar => bar.monitorIndex === Main.layoutManager.primaryIndex)?.addonButton?.button;
         const ready = await poll(() => pill()?.mapped && pill().has_allocation(), 5000);
         check('phone-silent: phone pill is allocated', ready);
         if (!ready)
@@ -87,7 +87,7 @@ async function phoneSilent(ext, check) {
         let shown = false;
         bannerSignal = shellTray._bannerBin.connect('child-added', (_bin, banner) => shown ||= banner.notification === notification);
         source.addNotification(notification);
-        const sections = tray._phoneSections;
+        const sections = tray._addonSections;
         const inTray = await poll(() => sections.messages.has(notification), 3000);
         check('phone-silent: phone card arrives unread without a banner', inTray &&
             sections.device(notification)?.id === device.id && !notification.acknowledged &&
@@ -105,7 +105,7 @@ async function phoneSilent(ext, check) {
         if (fixture) {
             fixture._panel.destroy();
             extension._features.set('phone', original);
-            tray.setPhoneFeature(original);
+            tray.setSectionsAddon(original);
             original._syncPills();
         }
         for (const [store, key, value] of saved) {

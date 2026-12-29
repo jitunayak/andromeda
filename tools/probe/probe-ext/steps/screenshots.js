@@ -23,6 +23,7 @@ async function shots(qs, find, check) {
     }
     for (const [name, type] of [['qs-wifi', 'NMWirelessToggle'],
         ['qs-bluetooth', 'BluetoothToggle'], ['qs-audio', 'OutputStreamSlider'],
+        ['qs-microphone', 'InputStreamSlider'],
         ['qs-active-apps', 'BackgroundAppsToggle']]) {
         const item = find(qs._grid, type);
         if (!item) {

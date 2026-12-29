@@ -742,7 +742,7 @@ class VMKitTest(unittest.TestCase):
     def test_guest_partial_start_and_journal(self):
         self.guest()
         report = self.kit / 'andromeda-ubuntu-26.10.md'
-        named = "Andromeda feature desktop didn't start:\nError: unavailable\n@andromeda@kent/features/desktop.js"
+        named = "Andromeda feature desktop didn't start:\nError: unavailable\n@andromeda@kent/addons/desktop/desktop.js"
         unnamed = "JS ERROR: missing method\n@andromeda@kent/lib/roundedClip.js:19"
         for features, records, extension, journal, evidence in [
             ('failed=taskbar,phone', [], 'FAIL', 'PASS', "didn't start: taskbar, phone"),

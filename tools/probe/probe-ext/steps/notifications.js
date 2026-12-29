@@ -108,7 +108,7 @@ async function popupResizeSamples(name, feature, box, change, report, minInterme
         box.clip_to_allocation === clip && Math.abs(end - natural) <= 2, detail);
 }
 
-function notificationActionGeometry(name, message, report, next = null) {
+function notificationActionGeometry(name, message, report, next = null, inset = 16) {
     const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
     const card = notificationRect(message), row = notificationRect(message._buttonBox);
     const boundary = next ? notificationRect(next).y : card.bottom;
@@ -116,10 +116,10 @@ function notificationActionGeometry(name, message, report, next = null) {
     const gaps = buttons.map(button => (boundary - button.bottom) / scale);
     report(`${name}: action bottom to ${next ? 'next divider' : 'card bottom'} 10px: ${JSON.stringify(gaps)}`,
         buttons.length > 0 && gaps.every(gap => Math.abs(gap - 10) <= 1));
-    report(`${name}: 48px row, 40px pills centered, 16px left inset`,
+    report(`${name}: 48px row, 40px pills centered, ${inset}px left inset`,
         Math.abs(row.height / scale - 48) <= 1 && buttons.every(button =>
             Math.abs(button.height / scale - 40) <= 1 && Math.abs((button.y - row.y) / scale - 4) <= 1) &&
-        Math.abs((buttons[0].x - card.x) / scale - 16) <= 1);
+        Math.abs((buttons[0].x - card.x) / scale - inset) <= 1);
 }
 
 // Run the revision's geometry checks and shots at both requested scales. A
@@ -194,15 +194,7 @@ async function notificationsAtScale(ext, shotSuffix) {
         item.addNotification(notification);
         return notification;
     };
-    const expireSource = item => {
-        // Shell clears hasUrgent on the group before removing the source, without
-        // notifying the view. Demote fixtures while the view still tracks them.
-        for (const notification of item.notifications) {
-            if (notification.urgency === MessageTray.Urgency.CRITICAL)
-                notification.urgency = MessageTray.Urgency.LOW;
-        }
-        item.destroy(MessageTray.NotificationDestroyedReason.EXPIRED);
-    };
+    const expireSource = item => item.destroy(MessageTray.NotificationDestroyedReason.EXPIRED);
     const report = (name, passed, detail) => log(`notifications: ${name}: ${passed ? 'PASS' : 'ERROR'}` +
         (!passed && detail ? ` ${JSON.stringify(detail)}` : ''));
     const reportInlineTime = (message, expectedTitleRtl) => {
@@ -508,7 +500,7 @@ async function notificationsAtScale(ext, shotSuffix) {
             const firstRow = newest.get_parent().get_allocation_box();
             const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
             report('group header clear of rows', !group._cover.visible &&
-                Math.abs((header.y2 - header.y1) / scale - 56) <= 1 && firstRow.y1 >= header.y2 - 1);
+                Math.abs((header.y2 - header.y1) / scale - 60) <= 1 && firstRow.y1 >= header.y2 - 1);
             report('expanded rows and header own their backgrounds', group.get_theme_node().get_background_color().alpha === 0 &&
                 group._headerBox.get_theme_node().get_background_color().alpha === 255 &&
                 [...group._notificationToMessage.values()].every(message =>
@@ -538,7 +530,7 @@ async function notificationsAtScale(ext, shotSuffix) {
             await wait(Math.max(300, adjustAnimationTime(motionTime(300))));
             const messages = [...groupActions.notifications].reverse().map(n => group._notificationToMessage.get(n));
             for (let i = 0; i < messages.length; i++)
-                notificationActionGeometry(`group action row ${i}`, messages[i], report, messages[i + 1] ?? null);
+                notificationActionGeometry(`group action row ${i}`, messages[i], report, messages[i + 1] ?? null, 72);
             // The preferred height includes the 2 px gap below every card but the last.
             report('group with actions reaches natural height', group.height > collapsed &&
                 Math.abs(group.height + group.margin_top + group.margin_bottom -

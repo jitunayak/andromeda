@@ -1123,7 +1123,7 @@ User request 2026-12-21. The user lifted the feature freeze for the Swoop Share 
 - The shelf pill holds **Copy → Swoop Share → Edit → Save to note → Delete**, all icon-only chips from the same `action()` helper.
 - Share screenshot and its sheet are gone, with the sheet's app list and Show in Files (user's choice).
 - **Copy** (`edit-copy-symbolic`, "Copy screenshot") puts the PNG on the clipboard, dismisses the shelf and shows "Screenshot copied".
-- **Swoop Share** (`andromeda-quick-share-symbolic`, "Send with Swoop Share") hands the file to `shareWithQuickShare()`, as Stash and the desktop
+- **Swoop Share** (`andromeda-quick-share-bold-symbolic`, the 16 px grid redraw that matches its neighbors' size and stroke since 2026-12-29, "Send with Swoop Share") hands the file to `shareWithQuickShare()`, as Stash and the desktop
   do. It shows only in the unlocked user session while Swoop Share is on and the primary monitor isn't in fullscreen. The shelf dismisses once the send panel is on its way. When Swoop Share
   refuses (overview, another send open), the shelf stays and the snackbar says "Swoop Share can't send this right now".
 - Every chip has a tooltip with its accessible name, above the chip. Moving between chips morphs it, as in the top bar.

@@ -96,10 +96,7 @@ const main = {layoutManager: {uiGroup: group, panelBox}, panel: {contains: () =>
     popModal(grab) { assert(!!grab, 'only pop an owned grab'); },
     wm: {_windowMenuManager: {showWindowMenuForWindow() {}}}, sessionMode: {hasWmMenus: true}};
 let disabled = false;
-const extension = {_features: new Map([['quick-insert', {close(animate) {
-    assert(!animate, 'handoff must release input synchronously');
-    open = false;
-}}], ['desks', {_overview: {_cards: new Map([[0, {menu: {close() { deskOpen = false; }}}]])}}],
+const extension = {_features: new Map([['quick-insert', {releaseActions: [() => { open = false; }]}], ['desks', {_overview: {_cards: new Map([[0, {menu: {close() { deskOpen = false; }}}]])}}],
 ['quick-settings', {_powerMenu: {close() { powerOpen = false; }}}]]), disable() {
     assert(stage.children.length === 1 && exit.shuttingDown,
         'the opaque stage cover and shutdown restore must precede feature disable');

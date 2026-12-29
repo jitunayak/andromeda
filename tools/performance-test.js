@@ -39,6 +39,9 @@ import {getAppMotionSettings, repairMotionJournal} from '../lib/motionJournal.js
 import {parseShellManifest, SHELL_SNAPSHOT_VERSION, EVENT_DOT_NAME} from '../lib/dynamicColorManifest.js';
 import {isUserSession, normalizeSessionMode} from '../lib/sessionMode.js';
 import * as WallpaperPreview from '../lib/wallpaperPreview.js';
+import {addonSlot} from '../lib/slots.js';
+
+globalThis.addonSlot = addonSlot; // The sources below run without their imports.
 
 const testFavorites = {getAppFavorites: () => ({connectObject() {}, disconnectObject() {}, getFavorites: () => []})};
 
@@ -143,7 +146,7 @@ const loaderSource = extensionSource.replace(/^import[\s\S]*?;\n/gmu, '')
         'setAppColorIconSessionCheck() {}, trackStockSlideshow: () => () => {}, ' +
         'queueStockAppColorIcons: async () => {}, reloadAppColorIcons, IconThemeReload, removeReloadIconTheme};\n')
     .replace('export default class Andromeda', 'return class Andromeda')
-    .replace('import(`./features/${path}`)', 'loadFeature(path)');
+    .replace('import(modulePath(path))', 'loadFeature(path)');
 function loaderFixture(mode, cover = null, IconThemeReload = null) {
     const requests = [];
     const enabled = [];
@@ -341,7 +344,7 @@ assert(cancelled.motionRepairs.join() === 'true', 'a cold user enable hands the 
 const cancelledReady = cancelled.extension.featureReady('taskbar').then(() => {
     throw new Error('a canceled enable must not report readiness');
 }, error => assert(error.message.includes('disabled'), 'a canceled readiness request must reject'));
-assert(!cancelled.requests.some(request => request.path === 'magicPointer.js'), 'disabled keys must not import');
+assert(!cancelled.requests.some(request => request.path === 'addons/glint/magicPointer.js'), 'disabled keys must not import');
 const old = [...cancelled.requests];
 cancelled.extension.disable();
 assert(!cancelled.environment.has('MALLOC_MMAP_THRESHOLD_'), 'Disable leaves the allocator variable unset');
@@ -391,7 +394,7 @@ const loading = coldLock.extension._loadingFeatures;
 await until(() => loading.size === 1 && loading.has(colors.path));
 assert(coldLock.extension._features.has('phone'), 'Phone Link is enabled before locking');
 coldLock.setBoolean('rambler-enabled', true);
-const dictation = coldLock.requests.find(request => request.path === 'rambler.js');
+const dictation = coldLock.requests.find(request => request.path === 'addons/dictation/rambler.js');
 coldLock.setMode('unlock-dialog');
 assert(coldLock.extension._featureTimingBatch?.reason === 'lock' && loading.has(dictation.path),
     'a lock-relevant import keeps the lock batch open');
@@ -399,7 +402,7 @@ coldLock.resolve(coldLock.requests.find(request => request.path === 'bannerEdge.
 coldLock.setBoolean('phone-enabled', false);
 coldLock.setBoolean('peripheral-battery-enabled', true);
 assert(!coldLock.extension._features.has('phone'), 'the settings signal disables Phone Link while locked');
-coldLock.resolve(coldLock.requests.find(request => request.path === 'peripheralBattery.js'));
+coldLock.resolve(coldLock.requests.find(request => request.path === 'addons/system-care/peripheralBattery.js'));
 await until(() => coldLock.extension._features.has('peripheral-battery'));
 coldLock.resolve(colors);
 await until(() => !loading.has(colors.path));
@@ -1941,7 +1944,7 @@ const device = greeter.main.greeterTheme = {seed: 3, light: false, style: 'stand
 const violet = {...device, seed: 4, light: true};
 const green = {...device, seed: 5};
 const dialog = {};
-const loginCode = read('features/loginScreen.js');
+const loginCode = read('addons/login-screen/loginScreen.js');
 const scenePrefetch = loginCode.slice(loginCode.indexOf('    get greeterThemePrefetch()'),
     loginCode.indexOf('    get greeterThemeMotion()'));
 const loginState = {_enabled: true, page: 'users', greeterShellTheme: null, greeterThemeMotion: false,
@@ -5376,7 +5379,7 @@ class ResultActor {
     emit(name) { this.handlers.get(name)?.(); }
 }
 const fileRequests = [];
-const quickInsertSource = read('features/quickInsert.js');
+const quickInsertSource = read('addons/clipboard/quickInsert.js');
 const QuickInsertFeature = new Function('Gio', 'GLib', 'fold', 'rank', 'searchFiles', 'St', 'box', 'Clutter', 'Pango', 'markup',
     quickInsertSource.slice(quickInsertSource.indexOf('export class QuickInsertFeature')).replace('export class', 'return class'))(
     Gio, GLib, fold, rank,
@@ -5850,7 +5853,7 @@ assert(!battery._system && !battery._icon.parent && !battery._toggleIcon.parent,
 print('battery attachment: PASS (late child, charging chip, destruction, replacement, zero polling)');
 
 // Run the real Stash settings wiring and deferred save with memory-only settings.
-const toteSource = read('features/tote.js');
+const toteSource = read('addons/stash/tote.js');
 class ToteMenu {
     constructor() {
         this.rows = [];

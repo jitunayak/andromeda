@@ -2,7 +2,7 @@
 import GLib from 'gi://GLib';
 
 import {GLASS_SIGMA, GlassChainPool, captureRectangle, damageRectangle,
-    kawaseMargin, kawaseParams, liquidKawase, liquidParams, reserveCaptureHeight, roamingBounds, roundCaptureSize} from '../lib/glassMath.js';
+    kawaseMargin, kawaseParams, liquidKawase, liquidLens, liquidParams, reserveCaptureHeight, roamingBounds, roundCaptureSize} from '../lib/glassMath.js';
 import {registerGlassProvider, setGlassRegistry, unregisterGlassProvider} from '../lib/glassRegistration.js';
 import {getOffscreenRedirect, redirectGlassHost, setOffscreenRedirect} from '../lib/offscreenRedirect.js';
 
@@ -32,6 +32,12 @@ for (const [dark, tint] of [[true, 0.52], [false, 0.58]]) {
 near(liquidParams(0.5, true).sigma, 5, 'the default strength keeps shapes behind the glass visible');
 near(liquidParams(0.5, true).tint, 0.3, 'the default strength tints lightly');
 equal(liquidKawase(GLASS_SIGMA), kawaseParams(GLASS_SIGMA), 'heavy blurs keep the frosted passes');
+const lens = {...liquidParams(0.5, true), scale: 1};
+equal(liquidLens(lens, {width: 400, height: 600}, [16, 16, 16, 16], false), {bend: 45, rim: 22, radii: [16, 16, 16, 16]},
+    'a panel bends round its own corners');
+equal(liquidLens(lens, {width: 1536, height: 40}, [0, 0, 0, 0], true), {bend: 20, rim: 20, radii: [20, 20, 20, 20]},
+    'the rim of a surface with corner pieces turns round its square corners');
+equal(liquidLens({...lens, bend: 0}, {width: 1536, height: 40}, [0, 0, 0, 0], true).bend, 0, 'no strength, no bend');
 for (let strength = 0; strength <= 1; strength += 0.05) {
     const {sigma, tint} = liquidParams(strength, true);
     equal(sigma >= 3 && tint >= 0.2 && liquidKawase(sigma).levels >= 2, true, `liquid limits at ${strength}`);
@@ -112,7 +118,7 @@ for (const [scale, width, height] of [[1, 1366, 768], [Math.fround(5 / 3), 2560,
     const view = {get_scale: () => scale, connect: () => 1, disconnect() {}};
     const tracked = {view, framebuffer: {get_width: () => width, get_height: () => height}, target: {}};
     const pool = new GlassChainPool();
-    const effect = new GlassEffect({pool}, {sources: []});
+    const effect = new GlassEffect({pool, liquid: null}, {sources: []});
     // A 216 dp drawer app menu (four 52 dp rows and one group gap) below its icon.
     // A subpixel change in its settled bounds crosses a bucket with the blur clipped at the bottom of 1366×768.
     const rect = {x: Math.round((layout.width - 672) / 2) - 37, y: layout.height - 280, width: 216, height: 216};

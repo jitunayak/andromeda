@@ -70,7 +70,7 @@ function fixture() {
         }};
     const registry = new Signals({async rescan() {}});
     const prepared = [], errors = [];
-    const {WidgetPicker} = env.load('features/widgetPicker.js', 'WidgetPicker', {
+    const {WidgetPicker} = env.load('addons/desktop/widgetPicker.js', 'WidgetPicker', {
         Gio: {...bindings.Gio, SubprocessFlags: {STDOUT_PIPE: 1, STDERR_PIPE: 2},
             FileIcon: class { constructor(properties) { Object.assign(this, properties); } },
             Subprocess: {new(argv, flags) {

@@ -37,7 +37,7 @@ async function iconHoverGrow(ext, check) {
     const oldQuery = oldDrawer?.isOpen ? oldDrawer._entry.get_text() : null;
     const oldFolderId = oldDrawer?._folderView?.id;
     const savedPointer = global.get_pointer().slice(0, 2);
-    const {setDesktopDirectory} = await import(`file://${ext.path}/features/desktop.js`);
+    const {setDesktopDirectory} = await import(`file://${ext.path}/addons/desktop/desktop.js`);
     const {enumerate} = await import(`file://${ext.path}/lib/desktopStore.js`);
     const {isLightShell} = await import(`file://${ext.path}/lib/shellStyle.js`);
     const pointer = global.stage.context.get_backend().get_default_seat()

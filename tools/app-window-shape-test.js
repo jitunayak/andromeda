@@ -224,6 +224,7 @@ const gtk3 = gtk3WindowCss(false);
 const gtk3Rules = rules(gtk3, 'GTK 3');
 const gtk3Dark = gtk3WindowCss(true);
 const gtk3Window = `window.csd:not(.popup)${exclusions}`;
+const gtk3Unified = `window.csd.unified:not(.popup)${exclusions}`;
 const gtk3ShadowSelectors = [`${gtk3Window} > decoration`, `${gtk3Window}:backdrop > decoration`];
 const gtk3ButtonShadowSelectors = [
     'button.titlebutton:not(.appmenu), .default-decoration.titlebar:not(headerbar) button.titlebutton, ' +
@@ -316,8 +317,13 @@ assert(decorations.join() === [
     'window.csd:not(.popup) > decoration', 'window.csd.maximized > decoration',
     'window.csd.fullscreen > decoration', 'window.csd.tiled > decoration', 'window.csd.tiled-top > decoration',
     'window.csd.tiled-right > decoration', 'window.csd.tiled-bottom > decoration', 'window.csd.tiled-left > decoration',
-    'window.solid-csd > decoration',
+    'window.solid-csd > decoration', `${gtk3Unified} > decoration`,
 ].join(), 'GTK 3 scopes decoration rules to CSD windows');
+assert(gtk3Rules.some(([selectors, body]) => body === 'border-radius: 16px;' &&
+    selectors.join() === ['', ' > decoration', ' > decoration-overlay'].map(node => `${gtk3Unified}${node}`).join()),
+    'GTK 3 rounds all four corners of floating libhandy windows, frame included');
+assert(gtk3Rules.some(([selectors, body]) => selectors.join() === 'window.csd > .titlebar:not(headerbar)' && body === 'padding: 0;'),
+    'GTK 3 leaves no gap around a header bar wrapped in a title box');
 const headerCorners = gtk3Rules.slice(2, 9);
 assert(headerCorners.map(([selectors]) => selectors.length).join() === '14,2,14,4,2,4,64',
     'GTK 3 preserves the seven Adwaita header corner selector lists');

@@ -10,7 +10,7 @@ const assert = (passed, message) => {
 };
 const root = Gio.File.new_for_uri(import.meta.url).get_parent().get_parent();
 const read = path => new TextDecoder().decode(root.resolve_relative_path(path).load_contents(null)[1]);
-const overlaySource = read('features/magicPointerOverlay.js');
+const overlaySource = read('addons/glint/magicPointerOverlay.js');
 const monitor = {index: 0, x: 0, y: 0, width: 100, height: 100, inFullscreen: true};
 let captures = 0;
 let completeCapture;

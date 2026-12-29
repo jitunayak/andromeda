@@ -129,7 +129,7 @@ const shell = {AppSystem: {get_default: () => ({lookup_app(id) {
 }})}};
 const DriveHealthFeature = new Function('Gio', 'GLib', 'Shell', 'Main', 'MessageTray',
     'driveHealthState', 'driveName', 'kelvinToCelsius', 'newDriveHealthAlerts',
-    read('features/driveHealth.js').replace(/^import .*;\n/gm, '').replace('export class ', 'return class '))(
+    read('addons/system-care/driveHealth.js').replace(/^import .*;\n/gm, '').replace('export class ', 'return class '))(
     dbus, GLib, shell, main, tray, driveHealthState, driveName, kelvinToCelsius, newDriveHealthAlerts);
 
 assert(driveName('', ' SSD ', 'id') === 'SSD' && driveName('', '', ' id ') === 'id' &&
@@ -215,9 +215,9 @@ const entry = source.match(/^    \['drive-health-notifications', (.*)\],$/m)[0];
 const features = new Function(`return [${entry}];`)();
 const gates = source.slice(source.indexOf('    _featureKey('), source.indexOf('    _unlockFeatureNames('));
 const sync = source.slice(source.indexOf('    _syncFeatures('), source.indexOf('    _restoreDesksSettings()'));
-const modules = new Map([['driveHealth.js', {DriveHealthFeature}]]);
-const Extension = new Function('normalizeSessionMode', 'Main', 'FEATURES', 'featureModules', 'soundThemeWrapper', 'GLib',
-    `return class {${gates}${sync}};`)(normalizeSessionMode, main, features, modules, {sync() {}}, GLib);
+const modules = new Map([['addons/system-care/driveHealth.js', {DriveHealthFeature}]]);
+const Extension = new Function('normalizeSessionMode', 'Main', 'FEATURES', 'featureModules', 'soundThemeWrapper', 'GLib', 'modulePath',
+    `return class {${gates}${sync}};`)(normalizeSessionMode, main, features, modules, {sync() {}}, GLib, path => path);
 const extension = new Extension();
 let on = false;
 let changed;

@@ -462,7 +462,7 @@ export async function compactModeProbe(ext, check, {featureReady, taskbarInputRe
         for (const edge of ['left', 'right']) {
             settings.set_string('taskbar-position', edge);
             await barsAt(`${edge} bar is 36 dp thick`, 'compact', edge);
-            const pills = () => [bar().launcher.child, bar().phone.child.get_last_child()];
+            const pills = () => [bar().launcher.child, bar().addonButton.button.child.get_last_child()];
             const state = () => ({bar: allocatedBounds(bar()), pills: pills().map(allocatedBounds)});
             await until(`${edge} launcher and Phone Link pills fit inside the bar`, () => {
                 if (!pills().every(allocated))

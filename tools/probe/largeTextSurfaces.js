@@ -667,7 +667,7 @@ export async function largeTextSurfaces(ext, check, api) {
         });
 
         await runSurface('Quick Share send panel', async () => {
-            const {QuickSharePanel} = await import(`file://${ext.path}/features/quickSharePanel.js`);
+            const {QuickSharePanel} = await import(`file://${ext.path}/addons/quick-share/quickSharePanel.js`);
             const device = {path: '/probe/phone', name: 'The design team’s test phone',
                 icon: 'phone-symbolic', typeLabel: 'Phone'};
             const service = {
@@ -699,7 +699,7 @@ export async function largeTextSurfaces(ext, check, api) {
         });
 
         await runSurface('Glint setup', async () => {
-            const {MagicPointerSetup} = await import(`file://${ext.path}/features/magicPointerSetup.js`);
+            const {MagicPointerSetup} = await import(`file://${ext.path}/addons/glint/magicPointerSetup.js`);
             const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
             const glint = new MagicPointerSetup(settings, monitor, scale, () => {});
             try {
@@ -713,12 +713,12 @@ export async function largeTextSurfaces(ext, check, api) {
 
         await runSurface('Phone Link', async () => {
             const bar = taskbar?._bars.find(bar => bar.monitorIndex === Main.layoutManager.primaryIndex);
-            const anchor = bar?.phone.mapped ? bar.phone : [...(bar?.buttons.values() ?? [])].find(button => button.mapped);
+            const anchor = bar?.addonButton?.button.mapped ? bar.addonButton.button : [...(bar?.buttons.values() ?? [])].find(button => button.mapped);
             if (!anchor) {
                 skip('Phone Link', 'no mapped taskbar anchor in the headless session');
                 return;
             }
-            const {PhonePanel} = await import(`file://${ext.path}/features/phone/panel.js`);
+            const {PhonePanel} = await import(`file://${ext.path}/addons/phone-link/panel.js`);
             const phone = new PhonePanel({view: {state: 'discover', paired: [], discovered: []},
                 status: {checks: {soft: []}}, computerName: 'Andromeda large text test computer',
                 close: () => phone.close(false)});

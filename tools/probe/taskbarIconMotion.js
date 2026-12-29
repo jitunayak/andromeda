@@ -56,7 +56,7 @@ export async function taskbarIconMotionProbe(ext, check, {featureReady, taskbarI
         await until(`${label} returns to the static icon`, () => !area._timeline && !area.visible && glyph.opacity === 255);
     };
     const expectBuzz = (bar, label, trigger, duringMotion) =>
-        expectMotion(label, bar._phoneMotion, bar._phoneGlyph, 'note', trigger, () => bar._phoneIcon === 'phone', duringMotion);
+        expectMotion(label, bar.addonButton._motion, bar.addonButton._glyph, 'note', trigger, () => bar.addonButton.glyphName === 'phone', duringMotion);
     const effectHidden = actor => !actor.visible && actor.opacity === 0 && !actor.get_transition('opacity');
     const alertClass = 'andromeda-taskbar-phone-alert';
     const partialOpacity = opacity => opacity > 0 && opacity < 255;
@@ -97,7 +97,7 @@ export async function taskbarIconMotionProbe(ext, check, {featureReady, taskbarI
         original = await featureReady(ext, 'phone');
 
         const [{PhonePanel}, {PhonePairing}] = await Promise.all([
-            import(`file://${extension.path}/features/phone/panel.js`),
+            import(`file://${extension.path}/addons/phone-link/panel.js`),
             import(`file://${extension.path}/lib/phoneState.js`),
         ]);
         const device = {id: 'probe-icon-pixel', name: 'Pixel', paired: true, connected: true, actions: {}};
@@ -133,7 +133,7 @@ export async function taskbarIconMotionProbe(ext, check, {featureReady, taskbarI
             settings.set_string('taskbar-position', edge);
             iface.set_string('color-scheme', scheme);
             await until(`${edge} pills mapped`, () => primary()?._edgeName === edge &&
-                primary().launcher.mapped && primary().phone.mapped);
+                primary().launcher.mapped && primary().addonButton.button.mapped);
             await dynamicColor()?.whenIdle();
             await until(`${edge} ${scheme} theme applied`, () => isLightShell() === (scheme === 'prefer-light') &&
                 primary()?.has_style_class_name('andromeda-taskbar-light') === wantsLightClass());
@@ -142,14 +142,14 @@ export async function taskbarIconMotionProbe(ext, check, {featureReady, taskbarI
                 () => st.enable_animations && st.reducedMotion !== St.ReducedMotion.REDUCE && !st.high_contrast);
             await taskbarInputReady(check, 'taskbar icon motion');
             const bar = primary();
-            bar.syncPhone();
-            await until(`${edge} initial icons at rest`, () => bar._phoneIcon === 'phone' && !bar._phoneMotion._timeline);
+            bar.syncAddonButton();
+            await until(`${edge} initial icons at rest`, () => bar.addonButton.glyphName === 'phone' && !bar.addonButton._motion._timeline);
             await paintFrame();
 
-            const stack = bar.phone.child;
+            const stack = bar.addonButton.button.child;
             const pill = stack.get_last_child();
             const backgroundColor = actor => actor.get_theme_node().get_background_color().to_string();
-            const glyphColor = () => bar._phoneGlyph.get_theme_node().get_foreground_color().to_string();
+            const glyphColor = () => bar.addonButton._glyph.get_theme_node().get_foreground_color().to_string();
             const phoneColors = () => ({
                 fill: backgroundColor(pill),
                 glyph: glyphColor(),
@@ -157,25 +157,25 @@ export async function taskbarIconMotionProbe(ext, check, {featureReady, taskbarI
             let checkedColors;
             for (const [name, button, area, glyph, isOpen] of [
                 ['drawer', bar.launcher, bar._launcherMotion, bar._launcherGlyph, () => drawer.isOpen],
-                ['phone panel', bar.phone, bar._phoneMotion, bar._phoneGlyph, () => fixture.panelOpen],
+                ['phone panel', bar.addonButton.button, bar.addonButton._motion, bar.addonButton._glyph, () => fixture.panelOpen],
             ]) {
                 for (const key of ['open', 'close']) {
                     await expectMotion(`${edge} ${name} ${key}`, area, glyph, key, () => click(button),
                         () => button.checked === (key === 'open') && isOpen() === button.checked);
-                    if (button === bar.phone && key === 'open')
+                    if (button === bar.addonButton.button && key === 'open')
                         checkedColors = phoneColors();
                 }
             }
 
             for (const [key, glyph] of [['disconnect', 'mobile-off'], ['connect', 'phone'],
                 ['arrive', 'add-to-home-screen'], ['paired', 'phone']]) {
-                await expectMotion(`${edge} ${key}`, bar._phoneMotion, bar._phoneGlyph, key,
-                    () => bar.playPhoneMotion(key), () => bar._phoneIcon === glyph);
+                await expectMotion(`${edge} ${key}`, bar.addonButton._motion, bar.addonButton._glyph, key,
+                    () => bar.addonButton.playMotion(key), () => bar.addonButton.glyphName === glyph);
             }
 
-            const glow = bar._phoneGlow;
-            const fill = bar._phoneAlertFill;
-            const hasAlertGlyph = () => bar.phone.has_style_class_name(alertClass);
+            const glow = bar.addonButton._glow;
+            const fill = bar.addonButton._alertFill;
+            const hasAlertGlyph = () => bar.addonButton.button.has_style_class_name(alertClass);
             const alertClear = () => effectHidden(fill) && !hasAlertGlyph();
             check(`taskbar icon motion: ${edge} glow starts hidden`, effectHidden(glow));
             check(`taskbar icon motion: ${edge} fill starts hidden`, alertClear());
@@ -189,7 +189,7 @@ export async function taskbarIconMotionProbe(ext, check, {featureReady, taskbarI
             });
             // The glyph switches back when the fade is halfway: record the fill's opacity at that moment.
             let glyphClearedOpacity;
-            const glyphClearedId = bar.phone.connect('notify::style-class', () => {
+            const glyphClearedId = bar.addonButton.button.connect('notify::style-class', () => {
                 if (arrival !== undefined && !hasAlertGlyph() && fill.visible)
                     glyphClearedOpacity ??= fill.opacity;
             });
@@ -223,7 +223,7 @@ export async function taskbarIconMotionProbe(ext, check, {featureReady, taskbarI
                     await poll(() => arrivalAge() >= 600);
                     const alertColors = {fill: backgroundColor(fill), glyph: glyphColor()};
                     check(`taskbar icon motion: ${edge} phone fill and glyph match the checked colors during the hold`,
-                        fill.visible && fill.opacity === 255 && hasAlertGlyph() && !bar.phone.checked &&
+                        fill.visible && fill.opacity === 255 && hasAlertGlyph() && !bar.addonButton.button.checked &&
                         !bar.launcher.has_style_class_name(alertClass) && sameColor(alertColors.fill, checkedColors.fill) &&
                         sameColor(alertColors.glyph, checkedColors.glyph), {alertColors, checkedColors, opacity: fill.opacity});
                 });
@@ -246,7 +246,7 @@ export async function taskbarIconMotionProbe(ext, check, {featureReady, taskbarI
                     {glyphClearedOpacity});
             } finally {
                 glow.disconnect(glowHiddenId);
-                bar.phone.disconnect(glyphClearedId);
+                bar.addonButton.button.disconnect(glyphClearedId);
             }
             check(`taskbar icon motion: ${edge} phone fill returns to rest by 2 s`,
                 await poll(alertClear, Math.max(1, 2000 - arrivalAge())) && arrivalAge() <= 2000);
@@ -275,12 +275,12 @@ export async function taskbarIconMotionProbe(ext, check, {featureReady, taskbarI
             }
 
             const holding = fill.visible && fill.opacity === 255 && hasAlertGlyph();
-            bar._phonePopupMenu();
+            bar.addonButton.popupMenu();
             try {
                 check(`taskbar icon motion: ${edge} opening the phone menu clears the fill immediately`,
-                    holding && bar._phoneMenu?.isOpen && alertClear());
+                    holding && bar.addonButton.menu?.isOpen && alertClear());
             } finally {
-                bar._phoneMenu?.close({animate: false});
+                bar.addonButton.menu?.close({animate: false});
             }
 
             // Spec 36 Rev 12: both menus are cached here, the case that used to switch on hover.
@@ -302,15 +302,15 @@ export async function taskbarIconMotionProbe(ext, check, {featureReady, taskbarI
             const onlyOpen = (open, closed) => open?.isOpen && !closed?.isOpen && bar.menuManager.activeMenu === open;
             try {
                 appButton.popupMenu();
-                await pointAt(bar.phone);
-                check(`taskbar icon motion: ${edge} hovering Phone Link keeps the app menu`, onlyOpen(appButton._menu, bar._phoneMenu));
+                await pointAt(bar.addonButton.button);
+                check(`taskbar icon motion: ${edge} hovering Phone Link keeps the app menu`, onlyOpen(appButton._menu, bar.addonButton.menu));
                 await rightClick();
                 check(`taskbar icon motion: ${edge} one right-click on Phone Link switches to its menu`,
-                    onlyOpen(bar._phoneMenu, appButton._menu));
+                    onlyOpen(bar.addonButton.menu, appButton._menu));
                 await pointAt(appButton);
-                check(`taskbar icon motion: ${edge} hovering an app keeps the Phone Link menu`, onlyOpen(bar._phoneMenu, appButton._menu));
+                check(`taskbar icon motion: ${edge} hovering an app keeps the Phone Link menu`, onlyOpen(bar.addonButton.menu, appButton._menu));
                 await rightClick();
-                check(`taskbar icon motion: ${edge} one right-click on the app switches back`, onlyOpen(appButton._menu, bar._phoneMenu));
+                check(`taskbar icon motion: ${edge} one right-click on the app switches back`, onlyOpen(appButton._menu, bar.addonButton.menu));
             } finally {
                 taskbar.closeMenus();
                 pointer.notify_absolute_motion(GLib.get_monotonic_time(), global.stage.width / 2, global.stage.height / 2);
@@ -322,14 +322,14 @@ export async function taskbarIconMotionProbe(ext, check, {featureReady, taskbarI
             await dynamicColor()?.whenIdle();
             await motionPreferenceSettled(ext);
             await until(`${edge} High Contrast phone buzz ready`,
-                () => bar.phone.mapped && bar._phoneIcon === 'phone' && buzzReady());
+                () => bar.addonButton.button.mapped && bar.addonButton.glyphName === 'phone' && buzzReady());
             let stayedHidden = effectHidden(glow);
             let stayedClear = alertClear();
             const trackGlow = () => { stayedHidden &&= !glow.visible && glow.opacity === 0; };
             const visibleId = glow.connect('notify::visible', trackGlow);
             const opacityId = glow.connect('notify::opacity', trackGlow);
             const fillVisibleId = fill.connect('notify::visible', () => { stayedClear &&= !fill.visible; });
-            const styleId = bar.phone.connect('notify::style-class', () => { stayedClear &&= !hasAlertGlyph(); });
+            const styleId = bar.addonButton.button.connect('notify::style-class', () => { stayedClear &&= !hasAlertGlyph(); });
             try {
                 await expectBuzz(bar, `${edge} High Contrast notification buzz`, () => postPhoneNotification(`${edge}-high-contrast`));
                 check(`taskbar icon motion: ${edge} High Contrast buzz keeps the glow hidden`, stayedHidden && effectHidden(glow));
@@ -338,7 +338,7 @@ export async function taskbarIconMotionProbe(ext, check, {featureReady, taskbarI
                 glow.disconnect(visibleId);
                 glow.disconnect(opacityId);
                 fill.disconnect(fillVisibleId);
-                bar.phone.disconnect(styleId);
+                bar.addonButton.button.disconnect(styleId);
             }
         }
     } finally {

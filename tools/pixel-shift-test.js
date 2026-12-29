@@ -63,7 +63,7 @@ assert(pairs.size === 25, `the joint period visits all 25 offset pairs, got ${pa
 print('Pixel shift schedule: equal dwell, all 25 pairs, threshold timing and minimum delay PASS');
 
 // Exercise the source and the D-Bus property reply without a Shell or session bus.
-const file = Gio.File.new_for_uri(import.meta.url).get_parent().get_parent().resolve_relative_path('features/pixelShift.js');
+const file = Gio.File.new_for_uri(import.meta.url).get_parent().get_parent().resolve_relative_path('addons/screen-saver/pixelShift.js');
 const source = new TextDecoder().decode(file.load_contents(null)[1])
     .replace(/^import[^;]+;\n/gmu, '').replace('export class ', 'class ');
 const monitor = {index: 0, fullscreen: false};

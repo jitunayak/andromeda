@@ -67,33 +67,33 @@ HELPERS = {
     'features/qsDetails.js': {'hook': None},
     'features/quickSettings.js': {'trace.hook': None},
     'features/notificationBanner.js': {'override': 'Main.messageTray'},
-    'features/notificationRetention.js': {'override': None},
+    'addons/conveniences/notificationRetention.js': {'override': None},
     'features/workspaceCorners.js': {'this._override': None},
     'lib/bouncerFingerprint.js': {'this._override': None},
     'lib/shadeReveal.js': {'this._hook': 'menu'},
 }
 # These _patch helpers receive the callback directly instead of a factory.
-DIRECT_PATCH_HELPERS = {'features/extensionGuard.js', 'features/screenCapture.js', 'lib/sessionExit.js'}
+DIRECT_PATCH_HELPERS = {'features/extensionGuard.js', 'addons/screenshots/screenCapture.js', 'lib/sessionExit.js'}
 # Direct instance patches do not have the distinctive ".prototype" syntax.
 # These selectors are receivers and methods audited in the checkout. A stock
 # annotation also opts any new direct instance patch into the same check.
 INSTANCE_PATCHES = {
-    'features/agents.js': r'daemon\.RemoveNotificationAsync',
+    'addons/agents/agents.js': r'daemon\.RemoveNotificationAsync',
     'features/calendar.js': r'calendar\.setDate',
-    'features/desktop.js': r'menu\._boxPointer\._reposition',
-    'features/desktopMenu.js': r'menu\._boxPointer\.(?:_reposition|_updateFlip)',
+    'addons/desktop/desktop.js': r'menu\._boxPointer\._reposition',
+    'addons/desktop/desktopMenu.js': r'menu\._boxPointer\.(?:_reposition|_updateFlip)',
     'features/keyboardMenu.js': r'indicator\.(?:_addSourceIndicators|_buildPropSection)',
-    'features/lowSpaceAction.js': r'daemon\.NotifyAsync',
+    'addons/system-care/lowSpaceAction.js': r'daemon\.NotifyAsync',
     'features/osd.js': r'manager\.(?:show|showAll|hideAll)',
     'features/qsEdit.js': r'(?:layout\._getMaxChildWidth|this\._menu\._completeAddItem)',
     'features/quickSettings.js': r'(?:layoutManager\.modalEnded|pointer\._reposition|item\.(?:_addDevice|_notifyVolumeChange))',
-    'features/quickShare.js': r'toggle\._shouldShowDevice',
-    'features/screenCapture.js': r'(?:global\.get_window_actors|stream\.steal_as_bytes)',
+    'addons/quick-share/quickShare.js': r'toggle\._shouldShowDevice',
+    'addons/screenshots/screenCapture.js': r'(?:global\.get_window_actors|stream\.steal_as_bytes)',
     'features/settingsApp.js': r'manager\.openExtensionPrefs',
     'features/statusIcons.js': r'network\._updateIcon',
     'features/taskbar.js': r'(?:dash\.get_preferred_height|pointer\._reposition)',
-    'features/windowMenu.js': r'pointer\._reposition',
-    'features/windowTiling.js': r'(?:Main\.wm\._(?:show|hide)TilePreview|layout\._updateRegions)',
+    'addons/windows/windowMenu.js': r'pointer\._reposition',
+    'addons/windows/windowTiling.js': r'(?:Main\.wm\._(?:show|hide)TilePreview|layout\._updateRegions)',
     'features/workspaceWall.js': r'(?:\w*[Tt]racker\._(?:updateGesture|endGesture|interrupt)|animation\.animateSwitch)',
     'lib/appDrag.js': r'draggable\._onEvent',
     'lib/bluetoothQuiet.js': r'client\.emit',
@@ -107,20 +107,20 @@ INSTANCE_PATCHES = {
 # These sites require their explicit stock annotation even for a known Main receiver.
 ANNOTATED_INSTANCE_PATCHES = {
     'features/desksOverview.js': {'card.set_scale', 'display.prepareToEnterOverview', 'draggable._updateCursor'},
-    'features/fullscreenFront.js': {'display.get_monitor_in_fullscreen'},
+    'addons/windows/fullscreenFront.js': {'display.get_monitor_in_fullscreen'},
     'features/keyboardMenu.js': {'item.setOrnament'},
     'features/notificationBanner.js': {'bin.ease'},
     'features/notifications.js': {'pointer._reposition'},
     'features/osd.js': {'this.slider._moveHandle'},
-    'features/phone/notifications.js': {'notification.activate'},
+    'addons/phone-link/notifications.js': {'notification.activate'},
     'features/qsDetails.js': {'layout._getRows', 'layout._getRowHeight', 'menu._setDimmed', 'menu.open',
                               'menu.close', 'menu._setSettingsVisibility', 'menu._updateSeparatorVisibility',
                               'page.item._syncVisibility', 'source.moveMenuItem'},
     'features/qsEdit.js': {'indicator._sync'},
     'features/statusIcons.js': {'pointer._reposition'},
     'features/taskbar.js': {'this._overflowMenu._boxPointer._reposition'},
-    'features/windowMenu.js': {'item.menu._needsScrollbar', 'menu.destroy'},
-    'features/windowTiling.js': {'this._preview.open', 'this._preview.close'},
+    'addons/windows/windowMenu.js': {'item.menu._needsScrollbar', 'menu.destroy'},
+    'addons/windows/windowTiling.js': {'this._preview.open', 'this._preview.close'},
     'lib/notificationMotion.js': {'item.ease'},
     'lib/sessionCleanup.js': {'this._group.destroy'},
     'lib/shellSounds.js': {'prototype.play_from_file'},
@@ -137,8 +137,8 @@ INDEXED_PATCHES = {
 }
 INSTANCE_DESCRIPTORS = {
     'features/notifications.js': ('processNotification', 'showBanners', 'expanded'),
-    'features/quickShare.js': ('enableSound',),
-    'features/screenCapture.js': ('close',),
+    'addons/quick-share/quickShare.js': ('enableSound',),
+    'addons/screenshots/screenCapture.js': ('close',),
     'features/taskbar.js': ('_queueRedisplay',),
     'lib/shellStyle.js': ('colorScheme',),
     'lib/sliderDrag.js': ('value',),
@@ -150,22 +150,22 @@ INSTANCE_DESCRIPTORS = {
 FORWARDERS = {
     'features/desksOverview.js': ('target', 'name'),
     'features/desksWindows.js': ('target', 'name'),
-    'features/loginScreen.js': ('target', 'name'),
+    'addons/login-screen/loginScreen.js': ('target', 'name'),
     'features/notificationBanner.js': ('Object.getPrototypeOf(tray)', 'name'),
-    'features/notificationRetention.js': ('prototype', 'name'),
+    'addons/conveniences/notificationRetention.js': ('prototype', 'name'),
     'features/workspaceCorners.js': ('target', 'name'),
     'lib/desktopStartup.js': ('target', 'name'),
 }
 # Cross-method restores whose stored data is tied to the installation below.
 STORED_RESTORES = {
     ('features/endSessionDialog.js', 'EndSessionDialog.prototype', '?name'): 'original',
-    ('features/lowSpaceAction.js', 'daemon', 'NotifyAsync'): 'original',
-    ('features/desktopMenu.js', 'menu._boxPointer', '_reposition'): 'state.reposition',
-    ('features/desktopMenu.js', 'menu._boxPointer', '_updateFlip'): 'state.updateFlip',
-    ('features/windowMenu.js', 'pointer', '_reposition'): 'saved.original',
+    ('addons/system-care/lowSpaceAction.js', 'daemon', 'NotifyAsync'): 'original',
+    ('addons/desktop/desktopMenu.js', 'menu._boxPointer', '_reposition'): 'state.reposition',
+    ('addons/desktop/desktopMenu.js', 'menu._boxPointer', '_updateFlip'): 'state.updateFlip',
+    ('addons/windows/windowMenu.js', 'pointer', '_reposition'): 'saved.original',
     ('features/dynamicColor.js', 'St.ThemeContext.prototype', 'set_theme'): 'patch.original',
-    ('features/windowTiling.js', 'this._preview', 'open'): 'this._originalOpen',
-    ('features/windowTiling.js', 'this._preview', 'close'): 'this._originalClose',
+    ('addons/windows/windowTiling.js', 'this._preview', 'open'): 'this._originalOpen',
+    ('addons/windows/windowTiling.js', 'this._preview', 'close'): 'this._originalClose',
     ('lib/notificationOverflow.js', 'NotificationMessage.prototype', '_addAction'): 'hook.original',
     ('lib/widgets/calendar.js', 'source', 'requestRange'): 'shared.original',
 }
@@ -176,11 +176,11 @@ ENVIRONMENT_METHODS = {
 # Fields that carry an installed function or its saved original/descriptor across methods.
 PATCH_FIELDS = {
     'features/endSessionDialog.js': {'_originalOpen', '_originalInitDialog'},
-    'features/screenKeyboard.js': {'_original'},
+    'addons/conveniences/screenKeyboard.js': {'_original'},
     'features/settingsApp.js': {'_original'},
-    'features/windowTiling.js': {'_originalShow', '_originalHide'},
+    'addons/windows/windowTiling.js': {'_originalShow', '_originalHide'},
     'features/wifiDialog.js': {'_original'},
-    'features/windowMenu.js': {'_buildMenu', '_original'},
+    'addons/windows/windowMenu.js': {'_buildMenu', '_original'},
     'features/workspaceWall.js': {'_baseDistanceDescriptor'},
     'lib/touchSwipe.js': {'_hideOverride'},
     'lib/sessionCleanup.js': {'_destroy'},
@@ -2072,7 +2072,7 @@ def own_sources(root, files):
                'magic-pointer-local.js', 'magic-pointer-web.js', 'prefs.js', 'prefsGalaxy.js', 'prefsPages.js',
                'prefsShortcuts.js', 'tote-drag.js', 'uninstall-cli.js')
         paths = [root / file for file in top if (root / file).is_file()]
-        paths.extend(path for folder in ('features', 'lib') for path in (root / folder).rglob('*.js'))
+        paths.extend(path for folder in ('features', 'addons', 'lib') for path in (root / folder).rglob('*.js'))
     sources = {}
     for path in sorted(set(paths)):
         relative = path.relative_to(root).as_posix()

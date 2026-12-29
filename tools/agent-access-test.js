@@ -133,7 +133,7 @@ same(pictureSize(1, 8000), [1, IMAGE_LIMIT], 'never creates a zero-pixel side');
 
 // Exercise the real asynchronous file checks without loading Shell or launching an app.
 const source = new TextDecoder().decode(Gio.File.new_for_uri(import.meta.url).get_parent().get_parent()
-    .resolve_relative_path('features/agentAccess.js').load_contents(null)[1]);
+    .resolve_relative_path('addons/agents/agentAccess.js').load_contents(null)[1]);
 const start = source.indexOf('async function resolveFile(');
 const resolveFile = new Function('Gio', 'GLib', 'io', 'filePath', 'fileAllowed', 'executableType',
     `${source.slice(start, source.indexOf('\n}', start) + 2)}\nreturn resolveFile;`)(

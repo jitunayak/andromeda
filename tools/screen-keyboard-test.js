@@ -36,7 +36,7 @@ class Keyboard {
 const keyboard = new Keyboard();
 const Main = {keyboard: {_keyboard: keyboard}};
 const root = Gio.File.new_for_uri(import.meta.url).get_parent().get_parent();
-const file = root.resolve_relative_path('features/screenKeyboard.js');
+const file = root.resolve_relative_path('addons/conveniences/screenKeyboard.js');
 const source = new TextDecoder().decode(file.load_contents(null)[1]).replace(/^import .*;\n/gm, '').replace(/^export /gm, '');
 const Feature = new Function('Main', 'Keyboard', 'isDisposed', `${source}\nreturn ScreenKeyboardFeature;`)(Main, Keyboard, isDisposed);
 const feature = new Feature();

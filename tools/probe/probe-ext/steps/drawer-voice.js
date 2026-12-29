@@ -195,7 +195,7 @@ export async function drawerMic(ext, check) {
 }
 
 export async function dictationIntro(ext, check) {
-    const {RamblerFeature} = await import(`file://${ext.path}/features/rambler.js`);
+    const {RamblerFeature} = await import(`file://${ext.path}/addons/dictation/rambler.js`);
     const {DICTATION_LANGUAGE_CHOICES} = await import(`file://${ext.path}/lib/ramblerHelper.js`);
     await withDrawer(ext, check, 'dictation intro', async ({settings, iface, drawer, openIntro, until, focused, monitor, suffix}) => {
         const prepare = RamblerFeature.prototype._prepare;
@@ -304,7 +304,7 @@ function labels(actor) {
 }
 
 async function withTranslation(ext, settings, translate, run) {
-    const {DrawerTranslate} = await import(`file://${ext.path}/features/drawerTranslate.js`);
+    const {DrawerTranslate} = await import(`file://${ext.path}/addons/drawer-translate/drawerTranslate.js`);
     const original = DrawerTranslate.prototype._translate;
     DrawerTranslate.prototype._translate = translate;
     try {

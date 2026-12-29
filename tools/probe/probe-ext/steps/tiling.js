@@ -24,7 +24,7 @@ import {
 // PROBE_MODE=window-tiling, also exercised by the full run.
 async function windowTiling(ext, check) {
     check('window-tiling: isolated settings backend', GLib.getenv('GSETTINGS_BACKEND') === 'keyfile');
-    const {cornerAt} = await import(`file://${ext.path}/features/windowTiling.js`);
+    const {cornerAt} = await import(`file://${ext.path}/addons/windows/windowTiling.js`);
     const {tileRect, matches, copyRect} = await import(`file://${ext.path}/lib/windowResize.js`);
     const sides = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
     // Exercise both the 96px minimum and the one-sixth limit, with translated monitors.

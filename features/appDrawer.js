@@ -61,17 +61,6 @@ import {smoothWheelScroll} from '../lib/smoothScroll.js';
 import {TouchSwipe} from '../lib/touchSwipe.js';
 import {calculate} from '../lib/drawerCalculator.js';
 import {commandEnter} from '../lib/drawerCommands.js';
-import {DrawerAnswerCarousel} from './drawerAnswerCarousel.js';
-import {DrawerAnswers} from './drawerAnswers.js';
-import {DrawerCalculatorCard} from './drawerCalculator.js';
-import {DrawerDictionary} from './drawerDictionary.js';
-import {ClipboardScope, CommandScope, DesksScope, DownloadsScope, NotesScope, ShortcutsScope} from './drawerScopes.js';
-import {DrawerTranslate, DrawerTranslateCard} from './drawerTranslate.js';
-import {canRunLocalModel} from '../lib/localModelHardware.js';
-import {checkInstalledModelReady} from '../lib/modelServer.js';
-import {TranslationVoice} from '../lib/translationVoice.js';
-import {clearDictationField, dictationAvailable, dictationHasGrab, resumeFieldDictation,
-    setDictationField, startFieldDictation} from './rambler.js';
 import {parseDictionaryQuery} from '../lib/dictionary.js';
 import {TaskbarAppMenu, destroyMenuAfterPaint, flushPendingMenus} from './taskbar.js';
 import {DesktopSnackbar} from './desktopSnackbar.js';
@@ -81,6 +70,15 @@ import {topBarActor} from '../lib/topBars.js';
 import {wholeLineHeight} from '../lib/textLayout.js';
 import {motionTime, easeActor, STANDARD, EMPHASIZED_DECELERATE, EMPHASIZED_ACCELERATE,
     STANDARD_DECELERATE, STANDARD_ACCELERATE} from '../lib/motion.js';
+import {addonModule, addonReady, addonSlot} from '../lib/slots.js';
+import {NO_DICTATION, NO_DRAWER_EXTRAS, NO_DRAWER_TRANSLATE} from '../lib/standIns.js';
+
+const {DrawerAnswerCarousel, DrawerAnswers, DrawerCalculatorCard, DrawerDictionary, drawerScopes} =
+    await addonModule('drawer-extras', NO_DRAWER_EXTRAS);
+const {DrawerTranslate, DrawerTranslateCard, TranslationVoice, canRunLocalModel, checkInstalledModelReady} =
+    await addonModule('drawer-translate', NO_DRAWER_TRANSLATE);
+const {RamblerFeature, clearDictationField, dictationAvailable, dictationHasGrab, resumeFieldDictation,
+    setDictationField, startFieldDictation} = await addonModule('dictation', NO_DICTATION);
 
 const CELL_SIZE = 96;
 const GUTTER = 12;
@@ -588,7 +586,7 @@ class DrawerAppButton extends St.Button {
             this._menu = this.folderId ? new PopupMenu.PopupMenu(this._iconPlate, 0.5, St.Side.TOP) :
                 new TaskbarAppMenu(this._iconPlate, St.Side.TOP,
                 {context: 'drawer', onEmptyTrash: () => drawer.confirmEmptyTrash(),
-                    getAppUninstall: () => drawer._extension._features.get('app-uninstall'),
+                    getAppUninstall: () => addonSlot(drawer._extension._features, 'uninstall'),
                     getDesks: () => drawer._extension._features.get('desks'),
                     isEnabled: () => drawer._enabled,
                     launchNewWindow: (app, activate) => {
@@ -815,14 +813,7 @@ export class AppDrawerFeature {
         this._calculation = null;
         const options = {settings: this._settings, changed: () => this._queueResultsRender(),
             openSetting: entry => this._openSetting(entry)};
-        this._scopes = [
-            {after: 'applications', key: 'command', title: 'Command', source: new CommandScope(options)},
-            {after: 'applications', key: 'desks', title: 'Desks', source: new DesksScope(options)},
-            {after: 'settings', key: 'shortcuts', title: 'Keyboard shortcuts', source: new ShortcutsScope(options)},
-            {after: 'web', key: 'clipboard', title: 'Clipboard', source: new ClipboardScope(options)},
-            {after: 'web', key: 'notes', title: 'Notes', source: new NotesScope(options)},
-            {after: 'web', key: 'downloads', title: 'Downloads', source: new DownloadsScope(options)},
-        ];
+        this._scopes = drawerScopes(options);
         for (const {source} of this._scopes)
             source.enable();
         this._translate = null;
@@ -3031,7 +3022,7 @@ export class AppDrawerFeature {
 
     _setLauncherMonitor(index) {
         this.launcherMonitor = index;
-        this._extension._features.get('fullscreen-front')?.setLauncherMonitor(index);
+        addonSlot(this._extension._features, 'fullscreen')?.setLauncherMonitor(index);
     }
 
     _hide() {
@@ -3473,7 +3464,7 @@ export class AppDrawerFeature {
     _syncSearchIcon() {
         const hasText = this._entry.get_text().length > 0;
         this._clearIcon.visible = hasText;
-        this._micIcon.visible = !hasText;
+        this._micIcon.visible = !hasText && Boolean(RamblerFeature);
     }
 
     _syncDictationField() {
@@ -3531,7 +3522,7 @@ export class AppDrawerFeature {
             setDictationField(field);
         } else {
             // Enabling Dictation from a search result can still be loading the feature.
-            this._extension.featureReady('rambler').then(() => {
+            addonReady(this._extension, 'dictation').then(() => {
                 if (this._dictationField === field)
                     setDictationField(field);
             }).catch(() => {});
@@ -3549,8 +3540,8 @@ export class AppDrawerFeature {
     }
 
     async _openDictationIntro(monitor) {
-        const {DictationIntro} = await import('./dictationIntro.js');
-        if (!this._enabled || this.isOpen || this._dictationIntro || !Main.layoutManager.monitors.includes(monitor))
+        const {DictationIntro} = await addonModule('dictation-intro') ?? {};
+        if (!DictationIntro || !this._enabled || this.isOpen || this._dictationIntro || !Main.layoutManager.monitors.includes(monitor))
             return;
         const intro = this._dictationIntro = new DictationIntro(this._extension, this._settings, monitor);
         intro.connectObject('destroy', () => { this._dictationIntro = null; },
@@ -3603,7 +3594,7 @@ export class AppDrawerFeature {
         }
         this._resetSearchScroll = true;
         if (this._terms.length) {
-            const enabled = this._settings.get_boolean('drawer-translate');
+            const enabled = Boolean(DrawerTranslate) && this._settings.get_boolean('drawer-translate');
             // "translate …" or a quoted phrase such as "'van' in chinese" (spec 155 B).
             const command = this._terms[0].toLowerCase() === 'translate' || /^["“']/u.test(this._terms[0]);
             if (translate) {
@@ -3618,7 +3609,7 @@ export class AppDrawerFeature {
             }
             // Keep even incomplete translation commands and "> …" terminal commands out of online suggestions.
             this._skipWebSuggestions = enabled && (command || this._translate !== null) || query.trimStart().startsWith('>');
-            if (!this._translate && this._settings.get_boolean('drawer-calculator'))
+            if (DrawerCalculatorCard && !this._translate && this._settings.get_boolean('drawer-calculator'))
                 this._calculation = calculate(query);
             if (!this._skipWebSuggestions && !this._calculation) {
                 this._answers.search(query);

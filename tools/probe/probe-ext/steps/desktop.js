@@ -101,7 +101,7 @@ async function desktopIcons(ext, check) {
                 !!restoreScale && Math.abs(restoreScale.scale - requestedScale) < 0.01,
                 {requested: requestedScale, applied: restoreScale?.scale});
     }
-    const {setDesktopDirectory} = await import(`file://${ext.path}/features/desktop.js`);
+    const {setDesktopDirectory} = await import(`file://${ext.path}/addons/desktop/desktop.js`);
     const {io, enumerate, toDisplay} = await import(`file://${ext.path}/lib/desktopStore.js`);
     const {hasNautilusPython} = await import(`file://${ext.path}/lib/toteScripts.js`);
     const directory = Gio.File.new_for_path(GLib.dir_make_tmp('andromeda-probe-desktop-XXXXXX'));
@@ -167,7 +167,12 @@ async function desktopIcons(ext, check) {
                 actor: String(global.stage.get_event_actor(event)), ...inputDetails()})}`);
         return Clutter.EVENT_PROPAGATE;
     });
+    // The host's real mounts reach the test shell: a plugged-in USB drive takes the top-right
+    // cell and new files start below it. Start with none; the drive check supplies its own.
+    const volumes = Gio.VolumeMonitor.get();
+    const hostMounts = Object.getOwnPropertyDescriptor(volumes, 'get_mounts');
     try {
+        volumes.get_mounts = () => [];
         for (const name of ['alpha.txt', 'bravo.txt'])
             await io(directory.get_child(name), 'replace_contents_bytes_async', 'replace_contents_finish',
                 new GLib.Bytes(new TextEncoder().encode(name)), null, false, Gio.FileCreateFlags.NONE, null);
@@ -257,7 +262,8 @@ async function desktopIcons(ext, check) {
         }
         // Spec 31 Rev 24/27: new files fill down the right column, stored as end anchors.
         check('desktop-icons: files occupy top-right column-major cells', files.length === 3 &&
-            files.every((item, i) => item.anchor === 'end' && item.col === 0 && item.row === i));
+            files.every((item, i) => item.anchor === 'end' && item.col === 0 && item.row === i),
+        feature._store.items);
         check('desktop-icons: 96dp cells and 20dp padding', files.every(item => {
             const actor = feature._actors.get(item);
             return actor && Math.abs(actor.width / g.scale - 96) <= 1 && Math.abs(actor.height / g.scale - 96) <= 1 &&
@@ -514,6 +520,10 @@ async function desktopIcons(ext, check) {
         await paintFrame();
         // Finish any stock snap-back and its modal grab before removing the device.
         feature.disable();
+        if (hostMounts)
+            Object.defineProperty(volumes, 'get_mounts', hostMounts);
+        else
+            delete volumes.get_mounts;
         pointer.run_dispose();
         keyboard.run_dispose();
         feature._store.items = savedItems;
@@ -893,7 +903,7 @@ async function desktopGroupDrag(ext, check) {
         log('desktop-group-drag: SKIP user feature unavailable');
         return;
     }
-    const {setDesktopDirectory, bandItems} = await import(`file://${ext.path}/features/desktop.js`);
+    const {setDesktopDirectory, bandItems} = await import(`file://${ext.path}/addons/desktop/desktop.js`);
     const {io, enumerate, overlaps, spans} = await import(`file://${ext.path}/lib/desktopStore.js`);
     const settings = ext.stateObj._settings;
     const keys = ['desktop-icons-enabled', 'desktop-widgets-enabled', 'desktop-drives-enabled'];
@@ -1190,7 +1200,7 @@ async function desktopAppDrop(ext, check) {
         return;
     }
     const logOffset = shellLogOffset();
-    const {setDesktopDirectory} = await import(`file://${ext.path}/features/desktop.js`);
+    const {setDesktopDirectory} = await import(`file://${ext.path}/addons/desktop/desktop.js`);
     const {io, enumerate} = await import(`file://${ext.path}/lib/desktopStore.js`);
     const {getShadeReveal} = await import(`file://${ext.path}/lib/shadeReveal.js`);
     const settings = ext.stateObj._settings;

@@ -27,7 +27,7 @@ async function clipboardEmptyPaste(ext, check) {
     await feature._pinsLoaded;
     const logStart = shellLogOffset();
     const {insertText, pressKey} = await import(`file://${ext.path}/lib/insertText.js`);
-    const {ignoreNextCopy} = await import(`file://${ext.path}/features/clipboard.js`);
+    const {ignoreNextCopy} = await import(`file://${ext.path}/addons/clipboard/clipboard.js`);
     const selection = global.display.get_selection();
     const type = Meta.SelectionType.SELECTION_CLIPBOARD;
     const clipboard = St.Clipboard.get_default();

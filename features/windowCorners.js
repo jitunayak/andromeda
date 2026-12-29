@@ -13,6 +13,7 @@ import {isPictureInPictureWindow} from '../lib/pictureInPicture.js';
 import {retainPaintInputs} from '../lib/softShadow.js';
 import {attachWindowCorners, cornerCandidate, cornerClip, coversWindow, detachWindowCorners,
     keepCornersInnermost, mutterShadow, readCorner, WindowCornersEffect, windowCornerViews, withoutWindowCorners} from '../lib/windowCorners.js';
+import {addonSlot} from '../lib/slots.js';
 
 const DELAY = 300;
 const UNSETTLED_READS = 5;
@@ -369,7 +370,7 @@ export class WindowCornersFeature {
         }
         const {actor, window, revision, focus} = state;
         const wm = Main.wm;
-        const tiling = this._extension._features.get('window-tiling');
+        const tiling = addonSlot(this._extension._features, 'tiling');
         if (this._grabbing || Main.overview.animationInProgress || Main.overview._inWindowDrag || this._switchGroups.size ||
             [wm._mapping, wm._minimizing, wm._unminimizing, wm._resizing, wm._resizePending, wm._destroying]
                 .some(actors => actors.size) || tiling?._resize.animations.size ||

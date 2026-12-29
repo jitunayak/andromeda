@@ -103,7 +103,7 @@ class TrayMenu {
     destroy() { assert(this._enabled, 'destroy each app menu once'); this._enabled = false; }
 }
 const source = new TextDecoder().decode(Gio.File.new_for_uri(import.meta.url).get_parent()
-    .get_parent().resolve_relative_path('features/systemTray.js').load_contents(null)[1]);
+    .get_parent().resolve_relative_path('addons/conveniences/systemTray.js').load_contents(null)[1]);
 const signals = new Actor();
 const bindings = {
     Gio: {FileIcon: class { constructor(params) { Object.assign(this, params); } }, File: {new_for_path: path => ({path})}},

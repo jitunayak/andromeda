@@ -913,7 +913,7 @@
 .andromeda-phone-notification-group-header.andromeda-notification-spaced { margin-top: 2px; }
 .andromeda-phone-notification-group-header {
     min-height: 40px;
-    padding: 8px 16px;
+    padding: 16px 16px 4px;
     spacing: 16px;
     background-color: #e2e2e2;
     color: #1F1F1F;
@@ -1132,9 +1132,10 @@
 .andromeda-notification-content-group .andromeda-notification-dismiss { margin-right: 10px; }
 .andromeda-notification-content-group .andromeda-notification-dismiss:rtl { margin: 0 0 0 10px; }
 
+/* 16px above the icon, as on a card, so it stays put when the group opens. */
 .andromeda-notification-group .message-group-header {
     min-height: 40px;
-    padding: 8px 16px;
+    padding: 16px 16px 4px;
     spacing: 16px;
     border-radius: 28px 28px 0 0;
 }
@@ -1148,16 +1149,26 @@
     min-height: 0;
     border-radius: 0;
 }
-/* Keep the divider inside the content so the dismiss button reaches the row's top edge. */
-.message.andromeda-notification-row .andromeda-notification-content { border-top: 2px solid #C4C4C4; }
-.message.andromeda-notification-row-first .andromeda-notification-content { border-top-width: 0; }
+/* The divider spans the text column. Keep it inside the content so the dismiss button reaches the row's top edge. */
+.message.andromeda-notification-row .andromeda-notification-text {
+    margin: 0 16px 0 72px;
+    padding: 10px 0;
+    border-top: 1px solid #C4C4C4;
+}
+.message.andromeda-notification-row .andromeda-notification-text:rtl { margin: 0 72px 0 16px; }
+.message.andromeda-notification-row-first .andromeda-notification-text {
+    padding-top: 6px;
+    border-top-width: 0;
+}
 .message.andromeda-notification-row .andromeda-notification-main { min-height: 0; }
-.message.andromeda-notification-row .andromeda-notification-text { padding: 10px 16px 10px 72px; }
-.message.andromeda-notification-row.andromeda-notification-with-image .andromeda-notification-text { padding-right: 106px; }
-.message.andromeda-notification-with-image .andromeda-notification-text:rtl,
-.message.andromeda-notification-row.andromeda-notification-with-image .andromeda-notification-text:rtl {
+.message.andromeda-notification-row.andromeda-notification-with-image .andromeda-notification-text { padding-right: 90px; }
+.message.andromeda-notification-with-image .andromeda-notification-text:rtl {
     padding-left: 106px;
     padding-right: 72px;
+}
+.message.andromeda-notification-row.andromeda-notification-with-image .andromeda-notification-text:rtl {
+    padding-left: 90px;
+    padding-right: 0;
 }
 .message.andromeda-notification-row .message-body { font-size: 9.75pt; }
 
@@ -1169,6 +1180,8 @@
     margin-bottom: 6px;
     spacing: 8px;
 }
+/* A phone reply field expands from here. Without a width it follows the text, and the row moves while typing. */
+.message.andromeda-notification .notification-buttons-bin .chat-response { width: 120px; }
 .message.andromeda-notification .notification-button,
 .andromeda-share-receive-card .notification-button,
 .andromeda-share-send-panel .notification-button {
@@ -1207,11 +1220,17 @@
     box-shadow: none;
 }
 .message.andromeda-notification.andromeda-notification-content-card .andromeda-notification-text {
+    margin: 0;
     padding: 14px 16px 14px 72px;
+    border-top-width: 0;
 }
 .message.andromeda-notification.andromeda-notification-content-card .andromeda-notification-text:rtl {
+    margin: 0;
     padding: 14px 72px 14px 16px;
 }
+/* These rows carry their own icon, so their divider runs the full width. */
+.message.andromeda-notification-row.andromeda-notification-content-card .andromeda-notification-content { border-top: 1px solid #C4C4C4; }
+.message.andromeda-notification-row-first.andromeda-notification-content-card .andromeda-notification-content { border-top-width: 0; }
 /* The 48px button row centers its 40px pills: 8 + 4 = 12px above them, 4 + 10 = 14px below. */
 .message.andromeda-notification.andromeda-notification-content-card.andromeda-notification-with-actions .andromeda-notification-text {
     padding-bottom: 8px;
@@ -1279,8 +1298,10 @@
 .andromeda-static-dark .andromeda-notification-code-label,
 .andromeda-static-dark .andromeda-notification-code-hint,
 .andromeda-static-dark .andromeda-notification-content-card .andromeda-notification-tile-glyph { color: #C4C4C4; }
-.andromeda-static-dark .message.andromeda-notification-row .andromeda-notification-content { border-color: rgba(255, 255, 255, 0.16); }
-.andromeda-static-light .message.andromeda-notification-row .andromeda-notification-content { border-color: rgba(0, 0, 0, 0.14); }
+.andromeda-static-dark .message.andromeda-notification-row .andromeda-notification-content,
+.andromeda-static-dark .message.andromeda-notification-row .andromeda-notification-text { border-color: rgba(255, 255, 255, 0.16); }
+.andromeda-static-light .message.andromeda-notification-row .andromeda-notification-content,
+.andromeda-static-light .message.andromeda-notification-row .andromeda-notification-text { border-color: rgba(0, 0, 0, 0.14); }
 .andromeda-notification-code-label, .andromeda-notification-code-hint { font-size: 9pt; }
 .andromeda-notification-code-label { font-weight: 600; }
 .andromeda-notification-code-value { font-size: 13.5pt; font-weight: 700; letter-spacing: 3px; }

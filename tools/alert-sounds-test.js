@@ -409,7 +409,7 @@ const origInhibit = InhibitShortcuts.prototype.vfunc_show;
 const originals = [tray._onNotificationRequestBanner, Modal.prototype._fadeOpen, Close.prototype.vfunc_show, Action.prototype.activate];
 const originalDisplay = tray._updateShowingNotification;
 const file = Gio.File.new_for_uri(import.meta.url).get_parent().get_parent()
-    .resolve_relative_path('features/alertSounds.js');
+    .resolve_relative_path('addons/conveniences/alertSounds.js');
 const source = new TextDecoder().decode(file.load_contents(null)[1])
     .replace(/^import[^;]+;\n/gmu, '').replace('export class AlertSoundsFeature', 'class AlertSoundsFeature');
 let now = 10000;

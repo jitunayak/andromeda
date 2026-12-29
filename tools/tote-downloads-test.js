@@ -336,7 +336,7 @@ same(fallbackStore.setSource(PARTIAL_DOWNLOAD_SOURCE, items()), true, 'fallback 
 print('Stash partials: monitor events, throttling, expiry, dedupe and placeholders PASS');
 
 {
-    const featureFile = Gio.File.new_for_uri(import.meta.url).get_parent().get_parent().resolve_relative_path('features/tote.js');
+    const featureFile = Gio.File.new_for_uri(import.meta.url).get_parent().get_parent().resolve_relative_path('addons/stash/tote.js');
     const source = new TextDecoder().decode(featureFile.load_contents(null)[1]);
     const methods = ['_sourceDirectories', '_sourceChildrenChanged', '_watchSources', '_watchSource', '_sourceChanged',
         '_acceptable', '_renamePin']
@@ -418,7 +418,7 @@ print('Stash partials: monitor events, throttling, expiry, dedupe and placeholde
 print('Stash recent downloads watch the Swoop Share folder PASS');
 
 {
-    const featureFile = Gio.File.new_for_uri(import.meta.url).get_parent().get_parent().resolve_relative_path('features/tote.js');
+    const featureFile = Gio.File.new_for_uri(import.meta.url).get_parent().get_parent().resolve_relative_path('addons/stash/tote.js');
     const source = new TextDecoder().decode(featureFile.load_contents(null)[1]);
     const scheduler = source.match(/^    _schedulePartialUpdate\(\) \{[\s\S]*?^    \}/mu)[0];
     const status = source.match(/^    _syncDownloadStatus\(row, item\) \{[\s\S]*?^    \}/mu)[0];

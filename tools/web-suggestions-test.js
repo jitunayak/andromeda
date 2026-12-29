@@ -21,6 +21,10 @@ import {SYSTEM_TOGGLES} from '../lib/systemSettings.js';
 import {markUsed} from '../lib/tipsUsage.js';
 import {plain} from './widget-test-utils.js';
 import {isUserSession} from '../lib/sessionMode.js';
+import {addonSlot} from '../lib/slots.js';
+
+globalThis.addonSlot = addonSlot; // The sources below run without their imports.
+Object.assign(globalThis, {DrawerTranslate: null, DrawerCalculatorCard: class {}, RamblerFeature: class {}});
 
 const activateTile = new Function(`${plain('lib/qsTileWatch.js')}\nreturn activateTile;`)();
 setAppColorIconSessionCheck(() => true);
@@ -379,7 +383,7 @@ class DictionaryButton extends Actor {
 }
 const [DrawerDictionary, DrawerDictionaryCard] = new Function('Clutter', 'Gio', 'GLib', 'GObject', 'Pango', 'St',
     'stableTree', 'Dictionary', 'parseDictionaryQuery',
-    `${plain('features/drawerDictionary.js')}\nreturn [DrawerDictionary, DrawerDictionaryCard];`)(
+    `${plain('addons/drawer-extras/drawerDictionary.js')}\nreturn [DrawerDictionary, DrawerDictionaryCard];`)(
     drawerClutter, Gio, GLib, {registerClass: klass => klass}, pango, {...drawerSt, Button: DictionaryButton,
         ClipboardType: {CLIPBOARD: 1}, Clipboard: {get_default: () => ({set_text: (_type, text) => copies.push(text)})}},
     actor => actor, Dictionary, parseDictionaryQuery);

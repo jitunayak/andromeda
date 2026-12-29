@@ -106,6 +106,10 @@ async function phoneAppGroups(tray, sections, source, device, actions, add, chec
     const second = post('tapo-2', 3);
     const third = post('tapo-3', 4);
     const newest = post('tapo-4', 5);
+    for (const label of ['Like', 'Reply'])
+        newest.addAction(label, () => {});
+    for (const label of ['Reply', 'Mark as read', 'Delete conversation'])
+        third.addAction(label, () => {});
     const tapo = [newest, third, second, oldest];
     for (const notification of tapo)
         notification.acknowledged = false;
@@ -120,6 +124,9 @@ async function phoneAppGroups(tray, sections, source, device, actions, add, chec
         [third, second, oldest].every(item => !card(item).visible) && !header.visible &&
         card(mail).visible && count(mail) === 0, {count: count(newest)});
     check(`${prefix}: opening the tray marks the folded cards as seen`, tapo.every(item => item.acknowledged));
+    const top = actor => actor.get_transformed_position()[1] - section.cards.get_transformed_position()[1];
+    const left = actor => actor.get_transformed_position()[0] - section.cards.get_transformed_position()[0];
+    const iconTop = top(tray._messages.get(card(newest)).circle.child);
     await shot('phone-notif-app-folded', global.stage, 0);
     tray._messages.get(card(newest)).expand.emit('clicked', 1);
     await settle();
@@ -131,6 +138,23 @@ async function phoneAppGroups(tray, sections, source, device, actions, add, chec
     check(`${prefix}: open group is one card`, header.style.includes('28px 28px 0px 0px') &&
         card(oldest).style.includes('0px 0px 4px 4px') &&
         Math.abs(card(newest).allocation.y1 - header.allocation.y2) <= 1);
+    // How far a row's first and last pills are from its leading and trailing edges, in CSS px.
+    const pillInsets = item => {
+        const {scale_factor: factor} = St.ThemeContext.get_for_stage(global.stage);
+        const pills = card(item)._buttonBox.get_children();
+        const sides = pills.map(pill => [left(pill), card(item).width - left(pill) - pill.width].map(x => x / factor));
+        const rtl = card(item).get_text_direction() === Clutter.TextDirection.RTL;
+        return {start: sides[0][rtl ? 1 : 0], end: sides.at(-1)[rtl ? 0 : 1]};
+    };
+    check(`${prefix}: the app icon stays put`, Math.abs(top(header.icon.actor.get_parent()) - iconTop) <= 1,
+        {iconTop, open: top(header.icon.actor.get_parent())});
+    check(`${prefix}: rows show only their time`, tapo.every(item => {
+        const {meta} = tray._messages.get(card(item));
+        return meta.visible && meta.text.includes('now') && !meta.text.includes('Tapo');
+    }));
+    const [fits, full] = [newest, third].map(pillInsets);
+    check(`${prefix}: pills line up with the text`, Math.abs(fits.start - 72) <= 1 && fits.end >= 15, fits);
+    check(`${prefix}: pills that need the whole row take it`, Math.abs(full.start - 16) <= 1 && full.end >= 15, full);
     check(`${prefix}: section chevron stays up`, section.chevron.rotation_angle_z === 180);
     await shot('phone-notif-app-open', global.stage, 0);
     tray._messages.get(card(second)).dismiss.button.emit('clicked', 1);
@@ -149,6 +173,13 @@ async function phoneAppGroups(tray, sections, source, device, actions, add, chec
     check(`${prefix}: folds back`, !header.visible && !card(oldest).visible && count(newest) === 3 &&
         card(newest).opacity === 255 && Math.abs(section.stack.height - foldedHeight) <= 1,
     {height: section.stack.height, foldedHeight});
+    actions.length = 0;
+    card(newest).emit('clicked', 1);
+    await settle();
+    check(`${prefix}: a click on the folded card opens it and dismisses nothing`, header.visible && card(oldest).visible &&
+        source.notifications.includes(newest) && actions.length === 0, {actions: actions.length});
+    header.fold.emit('clicked', 1);
+    await settle();
     const late = post('tapo-5', 6);
     tray._queueSync();
     await settle();
@@ -157,8 +188,10 @@ async function phoneAppGroups(tray, sections, source, device, actions, add, chec
     await settle();
     check(`${prefix}: collapsed section counts every card`, count(late) === section.getCards().length &&
         section.getRows().length === 1 && card(late).visible);
-    section.setExpanded(true);
+    card(late).emit('clicked', 1);
     await settle();
+    check(`${prefix}: a click on the collapsed section opens it`, section.getRows().length > 1 &&
+        source.notifications.includes(late));
     actions.length = 0;
     tray._messages.get(card(late)).dismiss.button.emit('clicked', 1);
     await wait(400);
@@ -226,7 +259,7 @@ async function phoneNotifSection(ext, check) {
     let source;
     let computer;
     let devices = [pixel, tablet];
-    const sections = tray._phoneSections;
+    const sections = tray._addonSections;
     try {
         phone.devices = {get list() { return devices; }};
         phone._notifications._deviceAction = (...args) => actions.push(args);
@@ -421,11 +454,11 @@ async function phoneNotifSection(ext, check) {
         devices = [tablet];
         phone.emit('changed');
         await wait(150);
-        tray.setPhoneFeature(null);
+        tray.setSectionsAddon(null);
         await wait(150);
         check(`${prefix}: Phone Link off removes sections`, !sections.sections.size && group.visible &&
             tray._computerNotifications(group).length === source.notifications.length);
-        tray.setPhoneFeature(phone);
+        tray.setSectionsAddon(phone);
         await wait(150);
         desktop.destroy(MessageTray.NotificationDestroyedReason.REPLACED);
         pair.destroy(MessageTray.NotificationDestroyedReason.REPLACED);
@@ -450,7 +483,7 @@ async function phoneNotifSection(ext, check) {
         phone._notifications._deviceAction = savedAction;
         phone.open = savedOpen;
         phone.selectedId = savedSelection;
-        tray.setPhoneFeature(phone);
+        tray.setSectionsAddon(phone);
         sections.collapsed.delete(pixel.id);
         sections.collapsed.delete(tablet.id);
         tray._queueSync();

@@ -185,7 +185,7 @@ const tray = {
     },
 };
 const file = Gio.File.new_for_uri(import.meta.url).get_parent().get_parent()
-    .resolve_relative_path('features/redundantApps.js');
+    .resolve_relative_path('addons/system-care/redundantApps.js');
 const code = new TextDecoder().decode(file.load_contents(null)[1]);
 // Evaluate the module body again to simulate a fresh Shell login.
 const loadFeature = () => new Function('Gio', 'GLib', 'Shell', 'ExtensionState', 'Main', 'MessageTray',

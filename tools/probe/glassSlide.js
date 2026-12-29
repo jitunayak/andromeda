@@ -3,12 +3,14 @@ import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 // While desks slide, the corner piece of a lone tiled window looks like the glass taskbar below it (spec 136 Rev 7).
+// PROBE_LIQUID=<0-100> runs it with Liquid glass at that strength.
 export async function glassSlideProbe(ext, check, {featureReady, log, paintFrame, pixelAt, poll, probeDesktop, probeScale,
     shot, shots, spawnTaskbarWindow, windowMotionDone}) {
     const {glassFor} = await import(`file://${ext.path}/lib/glassRegistration.js`);
     const {_settings: settings, _features: features} = ext.stateObj;
     const key = 'frosted-glass-enabled';
-    const saved = settings.get_user_value(key);
+    const saved = [key, 'liquid-glass-enabled', 'liquid-glass-strength'].map(name => [name, settings.get_user_value(name)]);
+    const liquid = GLib.getenv('PROBE_LIQUID');
     let monitor = Main.layoutManager.primaryMonitor;
     const manager = global.workspace_manager;
     const controller = Main.wm._workspaceAnimation;
@@ -41,8 +43,13 @@ export async function glassSlideProbe(ext, check, {featureReady, log, paintFrame
         monitor = Main.layoutManager.primaryMonitor;
         await featureReady(ext, 'taskbar');
         const tiling = await featureReady(ext, 'window-tiling');
+        settings.set_boolean('liquid-glass-enabled', !!liquid);
+        if (liquid)
+            settings.set_int('liquid-glass-strength', Number(liquid));
         settings.set_boolean(key, true);
         await until('switch on', () => !!features.get('frosted-glass')?._renderer);
+        check('glass slide: Liquid glass is as requested', features.get('frosted-glass')._renderer.liquid ===
+            (liquid ? Number(liquid) / 100 : null), {liquid: features.get('frosted-glass')._renderer.liquid});
         while (manager.n_workspaces < 2)
             manager.append_new_workspace(false, global.get_current_time());
         const home = manager.get_active_workspace();
@@ -151,10 +158,12 @@ export async function glassSlideProbe(ext, check, {featureReady, log, paintFrame
         }
         while (manager.n_workspaces > desks)
             manager.remove_workspace(manager.get_workspace_by_index(manager.n_workspaces - 1), global.get_current_time());
-        if (saved)
-            settings.set_value(key, saved);
-        else
-            settings.reset(key);
+        for (const [name, value] of saved) {
+            if (value)
+                settings.set_value(name, value);
+            else
+                settings.reset(name);
+        }
         await restoreScale?.();
     }
 }

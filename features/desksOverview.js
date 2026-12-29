@@ -46,9 +46,12 @@ import {addSoftShadow} from '../lib/softShadow.js';
 import {markUsed} from '../lib/tipsUsage.js';
 import {landingTransform, matches} from '../lib/windowResize.js';
 import {previewCorners, watchCloneHosts} from '../lib/windowCorners.js';
-import {DeskAi} from './deskAi.js';
 import {DesktopSnackbar} from './desktopSnackbar.js';
-import {WindowTilingFeature} from './windowTiling.js';
+import {addonModule, addonSlot} from '../lib/slots.js';
+import {snapTrace} from '../lib/snapTrace.js';
+import {NO_DESK_AI} from '../lib/standIns.js';
+
+const {DeskAi} = await addonModule('desk-ai', NO_DESK_AI);
 
 const PREFIX = 'andromeda-desks';
 const thumbnailCornerHosts = new WeakMap();
@@ -2598,7 +2601,7 @@ export class DesksOverview {
                 collect.id = 0;
                 // An instant picker exit emits hidden before the resize creates its
                 // snapshot. Check at idle and collect only after its handoff.
-                const motion = this._extension._features.get('window-tiling')?.getOverviewSnapMotion();
+                const motion = addonSlot(this._extension._features, 'tiling')?.getOverviewSnapMotion();
                 if (motion) {
                     motion.then(() => schedule(usePacer));
                 } else if (canCollect()) {
@@ -3077,7 +3080,7 @@ export class DesksOverview {
     _beginSnapPreview(data, preview) {
         if (this._half || this._snapAction || !this._overviewSnapEnabled || this._adjustment.value !== 1 || !Main.overview.visibleTarget)
             return;
-        const tiling = this._extension._features.get('window-tiling');
+        const tiling = addonSlot(this._extension._features, 'tiling');
         const window = preview.metaWindow;
         if (!tiling || tiling._skipTiling(window) || !window.located_on_workspace(global.workspace_manager.get_active_workspace()))
             return;
@@ -3208,7 +3211,7 @@ export class DesksOverview {
 
     // Desktop snaps prepare the picker with the intended frame, before requesting it.
     startHalfSession(window, side, monitor = window.get_monitor(), geometry = null, cancelLanding = null) {
-        const tiling = this._extension._features.get('window-tiling');
+        const tiling = addonSlot(this._extension._features, 'tiling');
         if (!this._enabled || !oppositeSide(side) || this._half || this._snapAction || this._closing ||
             !tiling || window.minimized ||
             (!geometry && (window.get_monitor() !== monitor || tiling.getTile(window) !== side)))
@@ -3744,7 +3747,7 @@ export class DesksOverview {
 
     _syncHalfSessionBars() {
         this._extension._features?.get('status-bar')?._sync();
-        this._extension._features?.get('window-tiling')?.queueTaskbarFillets();
+        addonSlot(this._extension._features, 'tiling')?.queueTaskbarFillets();
     }
 
     _watchHalfWindow(half) {
@@ -3831,7 +3834,7 @@ export class DesksOverview {
         if (this._snapAction)
             return true;
         const half = this._half;
-        const tiling = this._extension._features.get('window-tiling');
+        const tiling = addonSlot(this._extension._features, 'tiling');
         const {monitor, split} = half;
         const window = preview.metaWindow;
         const side = oppositeSide(half.side);
@@ -4022,30 +4025,24 @@ export class DesksOverview {
         if (!this._enabled || !this._settings.get_boolean('debug-motion-trace'))
             return;
 
-        const feature = this;
-        const prototype = WindowTilingFeature.prototype;
-        const original = prototype.tileFromUser;
-        const wrapped = function (window, side, monitor = window.get_monitor(), move = null) {
-            if (prototype.tileFromUser !== wrapped || !this._enabled || !oppositeSide(side) || Main.overview.visible)
-                return original.call(this, window, side, monitor, move);
-            const run = feature._startSnapTrace(this, window, monitor, 'desktop-snap', 'tile.user', {side});
-            const done = original.call(this, window, side, monitor, move);
-            const finish = tiled => {
+        const begin = (tiling, window, side, monitor) => {
+            if (!tiling._enabled || !oppositeSide(side) || Main.overview.visible)
+                return null;
+            const run = this._startSnapTrace(tiling, window, monitor, 'desktop-snap', 'tile.user', {side});
+            return tiled => {
                 if (!run.tileDone) {
                     run.trace.mark('tile.done', {tiled: tiled === true});
                     run.tileDone = true;
                 }
-                if (feature._snapTrace === run && !feature._half?.cancelLanding &&
+                if (this._snapTrace === run && !this._half?.cancelLanding &&
                     (!run.showing || !Main.overview.visibleTarget || run.shown && run.firstFrame))
-                    feature._stopSnapTrace();
+                    this._stopSnapTrace();
             };
-            done.then(finish, () => finish(false));
-            return done;
         };
-        prototype.tileFromUser = wrapped;
+        snapTrace.begin = begin;
         this._restoreDesktopTrace = () => {
-            if (prototype.tileFromUser === wrapped)
-                prototype.tileFromUser = original;
+            if (snapTrace.begin === begin)
+                snapTrace.begin = null;
         };
     }
 
@@ -4135,7 +4132,7 @@ export class DesksOverview {
         if (event.type() !== Clutter.EventType.KEY_PRESS || Main.actionMode !== Shell.ActionMode.OVERVIEW ||
             Main.overview._inWindowDrag || !(focus instanceof WindowPreview) || !this._canOverviewSnap(focus._workspace))
             return Clutter.EVENT_PROPAGATE;
-        const tiling = this._extension._features.get('window-tiling');
+        const tiling = addonSlot(this._extension._features, 'tiling');
         if (!tiling)
             return Clutter.EVENT_PROPAGATE;
         // Resolve the configured bindings before St treats these keys as arrows.

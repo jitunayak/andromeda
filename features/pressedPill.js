@@ -5,6 +5,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {watchPanelMenuManagers} from '../lib/panelMenus.js';
+import {addonSlot} from '../lib/slots.js';
 
 // ChromeOS marks the shelf button whose bubble is open by filling its pill and inverting its
 // icon. The look itself lives in stylesheet.css under .chromeos-pressed-pill.
@@ -83,7 +84,7 @@ export class PressedPillFeature {
         // source under the press so one click can switch to a different button.
         const picked = global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, x, y);
         const pixelShift = picked === Main.panel && event.type() === Clutter.EventType.BUTTON_PRESS
-            ? this._extension._features.get('burn-in-shift') : null;
+            ? addonSlot(this._extension._features, 'pixel-shift') : null;
         const target = pixelShift?.edgeTargetAt(x, y);
         const actor = target?.actor ?? picked;
         const coords = target ? [target.x, target.y] : null;

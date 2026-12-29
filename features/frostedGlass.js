@@ -27,7 +27,7 @@ export class FrostedGlassFeature {
         this._sync();
     }
 
-    // Experimental: Quick Settings and the volume and brightness pop-ups bend what's behind their rim.
+    // Experimental: every glass surface bends what's behind its rim.
     _syncLiquid() {
         if (!this._renderer)
             return;

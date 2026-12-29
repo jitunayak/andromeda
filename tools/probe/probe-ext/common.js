@@ -394,7 +394,7 @@ function traceUnredirect() {
     const started = GLib.get_monotonic_time();
     const now = () => Math.round((GLib.get_monotonic_time() - started) / 1000);
     const shortStack = () => new Error().stack.split('\n').slice(2, 9).filter(Boolean)
-        .map(frame => frame.replace(/@.*\/([^/]+\/[^/:]+):(\d+):\d+$/, '@$1:$2')).join(' <- ');
+        .map(frame => frame.replace(/@.*?\/((?:addons\/)?[^/]+\/[^/:]+):(\d+):\d+$/, '@$1:$2')).join(' <- ');
     const calls = [];
     const eases = [];
     const restores = [];
@@ -1907,7 +1907,7 @@ function taskbarPressTarget(feature, edge, id, control) {
     if (bar?._edgeName !== edge || !bar._alwaysShow || bar._hidden)
         return null;
     const app = control === 'app icon';
-    const button = app ? bar.buttons.get(id) : control === 'launcher' ? bar.launcher : bar.phone;
+    const button = app ? bar.buttons.get(id) : control === 'launcher' ? bar.launcher : bar.addonButton.button;
     const target = app ? button?._iconPlate : button.child;
     return target ? {button, target} : null;
 }

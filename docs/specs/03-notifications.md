@@ -20,8 +20,8 @@ the darker `:second-in-stack`/`:lower-in-stack` stacking.
   value, 4px gaps, remaining 2px line.
 - Reply field (only for apps offering a reply action via the portal): pill 44 tall,
   lighter fill, send button 32 circle accent.
-- Groups expanded: one card, header row 56 (icon, app name, count pill), children separated
-  by 2px lines, children text at x 72.
+- Groups expanded: one card, header row (icon, app name, count pill), children separated
+  by lines, children text at x 72. Sizes: Rev 2026-12-29.
 
 ## Expand / collapse motion
 Stock GNOME's timing (`MessageTray.ANIMATION_TIME` 200 ms, EASE_OUT_QUAD), in the tray, on
@@ -735,3 +735,31 @@ Source: the Googlebook's `EmptyShadeContentImpl.kt`, `EmptyNotificationShade.kt`
   text, icon size, gaps above, horizontal centering (±1), text inside the content width and not ellipsized; the
   switch while open; a card arriving and leaving an open tray (fade runs, measured height matches the card's, no copy left);
   reduced motion; close during a fade; right-to-left; a short work area (nothing cut off); disable restores stock's icon and text.
+
+## *Rev (2026-12-29)* Open groups line up (user request, screenshot of an open Instagram group: "lets polish this up")
+Applies to computer groups and Phone Link's app groups. Replaces the 56 header, the 2px full-width divider and the
+16 action inset for rows of an open group; single cards, folded groups, banners and content cards keep theirs.
+
+- **Header** is 60: 16 above the 40 icon, 4 below. The icon stays where it is on the folded card (it jumped up 8).
+  The first row starts with 6 instead of 10, so its text is 10 below the icon (was 18) and the group's height is unchanged.
+- **Divider** is 1px and spans the text column (72 from the leading edge to 16 from the trailing one). Rows with a
+  content card carry their own icon, so theirs runs the full width.
+- **Actions** start at the text column (72). If the pills don't fit there, that row keeps the 16 inset and the full width.
+- **Time** shows after each row's title. The header names the app, so rows leave it out.
+- Probe: `notifications` (header, action inset), `phone-notif-section` (icon, times, both action insets).
+
+## *Rev (2026-12-29) b* New cards go on top again after an urgent one (found by the probes)
+GNOME 51's message list counts the apps with an urgent (`CRITICAL`) notification to place new cards below them, but never takes one off
+when that notification is removed. After every dismissed battery or update alert, new cards landed one place further down the tray, in the
+end below the visible part. While Andromeda's tray is on, `_nUrgent` on the list counts the groups that really have an urgent card.
+Turning it off leaves the right number behind.
+- Probe: `notificationUrgentOrder` (several urgent cards from one app, one that changes urgency or is updated, an app that leaves while
+  locked, turning the tray off with an urgent card or banner) and "urgent source count restored" in `notifications`, without its old workaround.
+
+## *Rev (2026-12-29) c* Interrupted removals and late closes
+- **Locking or disabling during Clear all** no longer leaves a dead row. Stock destroys a leaving row when its shrink ease
+  completes, but tearing the tray down stops that ease. The half-shrunk row then stayed in the list for good, without a
+  notification, and made later removals jump at the end. Teardown now completes those removals first.
+- **A display or scale change** closes the tray only if it is open at that moment. It used to queue a close either way, which
+  shut a tray opened before the next frame.
+- Probe: `notificationRetention` (card leaving while the screen locks, tray opened right after a display change).

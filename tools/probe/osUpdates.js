@@ -6,7 +6,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
 import * as SystemActions from 'resource:///org/gnome/shell/misc/systemActions.js';
 
-import {OsUpdatesFeature} from '../../features/osUpdates.js';
+import {OsUpdatesFeature} from '../../addons/system-care/osUpdates.js';
 import {updateIndicator} from '../../lib/updateIndicator.js';
 import {updateGIcon} from '../../lib/updateIcons.js';
 import {sessionExit} from '../../lib/sessionExit.js';

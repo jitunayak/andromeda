@@ -8,7 +8,7 @@ import {featureReady, mode, out, probeDesktop, probeScale, shot, wait, waitForCh
 async function rewriteText(ext, check) {
     const {delta, loopbackServer, requestJson, sendChunks, sendJson} =
         await import(`file://${ext.path}/tools/local-model-fixture.js`);
-    const {copyPrivateText, getClipboardEntries} = await import(`file://${ext.path}/features/clipboard.js`);
+    const {copyPrivateText, getClipboardEntries} = await import(`file://${ext.path}/addons/clipboard/clipboard.js`);
     const {pressKey} = await import(`file://${ext.path}/lib/insertText.js`);
     const {io} = await import(`file://${ext.path}/lib/desktopStore.js`);
     const {REWRITE_CHOICES, REWRITE_TAG, REWRITE_TITLE, SELECTION_TOO_LONG} = await import(`file://${ext.path}/lib/rewrite.js`);
