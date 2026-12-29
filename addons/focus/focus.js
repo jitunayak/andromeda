@@ -120,6 +120,13 @@ export class FocusFeature {
                 this._ensurePopupPanels();
             else
                 this._popupClosing = true;
+        }, settled: () => {
+            // A reversed close settles without an open-state-changed signal.
+            if (!this._popupClosing)
+                return;
+            this._cancel('popup-view');
+            this._popupClosing = false;
+            this._changed();
         }});
         this._panel.menu.actor.connectObject('notify::visible', actor => {
             if (!actor.visible && this._popupClosing) {

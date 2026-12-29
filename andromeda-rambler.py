@@ -49,7 +49,11 @@ MODEL_REPO = f'OpenVINO/{MODEL}'
 TURBO_MODEL = 'whisper-large-v3-turbo-int8-ov'
 TURBO_MODEL_REPO = f'OpenVINO/{TURBO_MODEL}'
 REQUIREMENTS = Path(__file__).resolve().parent / 'data/rambler-requirements.txt'
-PREVIOUS_REQUIREMENTS = b'5e6423567fc7242a19f3ff4c3a0aee3847b15f6b026fa9e3d48030b577a74a6c'
+# Earlier files with the same package versions. Their engines are kept.
+PREVIOUS_REQUIREMENTS = (
+    b'2872edd01b4096343c72ab6f7c21eafd4a85456c03eec9c439baa3c31ff9d690',
+    b'5e6423567fc7242a19f3ff4c3a0aee3847b15f6b026fa9e3d48030b577a74a6c',
+)
 COMMANDS = ('start', 'stop', 'cancel', 'status', 'prepare')
 CAPTURE_COMMANDS = ('start', 'stop', 'cancel')
 STAGES = ('engine', 'model')
@@ -837,7 +841,7 @@ class Rambler:
         installed_hash = None
         with suppress(OSError):
             installed_hash = fingerprint.read_bytes()
-        if installed_hash in (requirements_hash, PREVIOUS_REQUIREMENTS) and await self._engine_available(locks):
+        if installed_hash in (requirements_hash, *PREVIOUS_REQUIREMENTS) and await self._engine_available(locks):
             return
         self._drop_engine()
         if venv.is_symlink() or not venv.is_dir():

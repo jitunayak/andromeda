@@ -5,6 +5,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {watchPanelMenuManagers} from '../lib/panelMenus.js';
+import {getShadeReveal} from '../lib/shadeReveal.js';
 import {addonSlot} from '../lib/slots.js';
 
 // ChromeOS marks the shelf button whose bubble is open by filling its pill and inverting its
@@ -96,6 +97,18 @@ export class PressedPillFeature {
                 continue;
             const source = menu.sourceActor;
             const isActive = menu === manager.activeMenu;
+            // A closing menu keeps its grab until the reverse ends, so its own button
+            // would never see this press. Turn the menu around instead.
+            const reveal = source.reactive && source.mapped ? getShadeReveal(menu) : null;
+            if (reveal?.closing && !reveal.pulling) {
+                if (isActive) {
+                    menu.open();
+                    return Clutter.EVENT_STOP;
+                }
+                // Another menu took the grab meanwhile. Finish this close, so the switch
+                // below opens the menu with a grab of its own.
+                menu.close({animate: false});
+            }
             if ((isActive && !coords) || !source.reactive || (coords && !source.mapped))
                 return Clutter.EVENT_PROPAGATE;
             // Compound panel buttons route the original press themselves (for

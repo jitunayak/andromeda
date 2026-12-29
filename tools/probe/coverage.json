@@ -877,13 +877,14 @@
       "secs": {"ddcBrightness": 4}
     },
     "qs-note": {
-      "globs": ["features/qsQuickNote.js", "lib/widgets/noteViews.js", "lib/widgetDefinitions.js", "lib/panelEdges.js"],
+      "globs": ["features/qsQuickNote.js", "lib/widgets/noteViews.js", "lib/widgetDefinitions.js", "lib/panelEdges.js",
+        "features/pressedPill.js", "features/panelMenuReveal.js", "lib/shadeReveal.js"],
       "css": ["andromeda-qs-quick-note", "andromeda-qs-note", "andromeda-qs-contrast"],
-      "steps": ["qsQuickNote", "qsContrast", "panelMenuClicks", "qsSliderDrags"],
+      "steps": ["qsQuickNote", "qsContrast", "panelMenuClicks", "panelMenuReopen", "qsSliderDrags"],
       "modes": ["qs-note"],
       "needs": [],
       "scaled": true,
-      "secs": {"qsQuickNote": 8, "qsContrast": 2, "panelMenuClicks": 8, "qsSliderDrags": 8}
+      "secs": {"qsQuickNote": 8, "qsContrast": 2, "panelMenuClicks": 8, "panelMenuReopen": 40, "qsSliderDrags": 8}
     },
     "keyboard-menu": {
       "globs": ["features/keyboardMenu.js", "lib/keyboardMenuModel.js", "lib/menuPanel.js", "tools/keyboard-menu-test.js"],

@@ -211,7 +211,7 @@ real-use gate fails.**
   - A private venv at `$XDG_DATA_HOME/andromeda/rambler-venv`, created with system `python3 -m venv` (no
     `--system-site-packages`).
   - Installed with `pip install --require-hashes --no-deps --only-binary=:all: --disable-pip-version-check -r data/rambler-requirements.txt`. The
-    file is hash-pinned for Fedora 45 x86_64 / Python 3.15, and the install is about 320 MB.
+    file is hash-pinned for x86_64 and aarch64 with Python 3.12 to 3.15 (Rev 8), and the install is about 320 MB.
   - **No telemetry.** `openvino-telemetry` is deliberately left out of the file: nothing in the runtime imports it.
   - If the venv's Python version doesn't match the wheels, or pip fails, the status is "Couldn't install the speech
     engine. Retry".
@@ -660,3 +660,11 @@ Known limits:
 - An app whose old stream ends during the 200 ms restore while its next one starts can keep the volume it had at that moment.
 - Volumes are compared with at least 2 units (of 65536) of slack, so at almost silent levels a tiny change by the user is undone.
 - Turning an app's volume to within 1% of its ducked volume while dictating is undone by the restore.
+
+## Rev 8 (2026-12-29): Dictation on aarch64 (public pull request 4 by jitunayak)
+- `data/rambler-requirements.txt` also pins the aarch64 wheels, and the compatibility check accepts `aarch64`. The package
+  versions are unchanged. All 18 new hashes were compared with PyPI, and all 19 packages resolve on both architectures for
+  Python 3.12 to 3.15.
+- `PREVIOUS_REQUIREMENTS` lists both earlier files, because an engine kept from an earlier file keeps that file's
+  fingerprint. With only the latest one, engines installed before 2026-12-17 would be downloaded again.
+- Run on real aarch64 hardware by the author only (Fedora Remix 45, Python 3.15, CPU).

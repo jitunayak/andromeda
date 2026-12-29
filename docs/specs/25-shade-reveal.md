@@ -106,3 +106,22 @@ The reveal is built lazily by `PanelMenuReveal`. Add a module-level provider: `s
 
 ### Behavior to check once it's in a shell
 Unverified until then (no probes while prototyping). 4 fingers down opens QS following the fingers, past full it stretches, release settles; up on open QS closes following the fingers; small pull and release goes back; flick commits; 3 fingers does the same for the tray; 4 fingers sideways still switches desks; no 3- or 4-finger swipe leaves a stuck panel; Esc during a pull closes it.
+
+## Rev (2026-12-29): a top bar button never loses a press (reported by jitunayak on aarch64)
+Two faults, for every top bar menu (reproduced with the clock and Quick Settings):
+- **A press while the menu closes.** The reverse keeps the menu open and grabbed for up to 300 ms, longer when frames are slow.
+  A press on its own button went to the popup grab and closed the closing menu again. `features/pressedPill.js`
+  `_switchOnPress` now calls `menu.open()` for that button, which turns the reverse around. If another menu took the grab
+  meanwhile (Quick Settings, clock, Quick Settings again), the first close is finished at once and the menu opens afresh.
+  Focus leaves its closing state in `settled`, because a turned-around close sends no open signal.
+- **A dead button.** `toggle` read only `target`. A menu closed by a listener inside `open()` without animations (off,
+  reduced motion or power saver), or closed around the wrapper, left `target` at 1, and every later press "closed" a closed
+  menu. `_open` now checks that the menu stayed open, the state signal resets an idle reveal, and `toggle` also reads
+  `isOpen`. What triggers this in real use is not known.
+
+A press on another app during the reverse still only ends the popup, as before.
+Probe `panelMenuReopen` covers both, with real presses. Not tried on aarch64 hardware.
+
+Known limits (both older than this change, from review, not reproduced):
+- Switching between panels by keyboard and back within the reverse (Super+M, then Super+S) can leave the wrong menu with the grab.
+- Going back from Share Wi-Fi and turning the Quick Settings close around during that fade can leave the QR code partly visible.

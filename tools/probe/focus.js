@@ -1,4 +1,5 @@
 import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -98,6 +99,21 @@ export async function focusProbe(ext, check, {paintFrame, poll, shot, mode, wait
         await paintFrame();
         check('Focus: running bubble text is allocated', focus._bubble._countdown.height > 0);
         if (mode === 'shots') await settled('focus-running', focus._panel.menu.actor);
+        // A close that turns around keeps the countdown running.
+        await wait(500);
+        focus._panel.menu.close();
+        await wait(80);
+        const turned = focus._panel.menu.isOpen;
+        focus._panel.menu.open();
+        await wait(900);
+        const shown = focus._bubble._countdown.text;
+        const running = focus.now;
+        focus.now = focus.model.clock = () => running() + 65 * GLib.USEC_PER_SEC;
+        focus._tick();
+        await paintFrame();
+        check('Focus: countdown runs after a reopened close', turned && focus._panel.menu.isOpen && !focus._popupClosing &&
+            focus._bubble._countdown.text !== shown, {turned, closing: focus._popupClosing, shown, now: focus._bubble._countdown.text});
+        focus.now = focus.model.clock = running;
         focus._panel.menu.close({animate: false});
         const ended = focus.model.endTime;
         focus.now = focus.model.clock = () => ended;

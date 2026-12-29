@@ -487,4 +487,125 @@ async function qsSliderDrags(ext, check) {
     }
 }
 
-export {panelMenuClicks, qsContrast, qsQuickNote, qsSliderDrags};
+// Spec 25 Rev: a press on a top bar button must never be lost while its menu closes, and a menu
+// closed from outside must not leave the button dead.
+async function panelMenuReopen(ext, check) {
+    await featureReady(ext);
+    const {getShadeReveal} = await import(`file://${ext.path}/lib/shadeReveal.js`);
+    const feature = ext.stateObj._features.get('panel-menu-reveal');
+    const savedPointer = global.get_pointer().slice(0, 2);
+    const pointer = qsPointerDevice();
+    const baseline = Main.modalCount;
+    const now = () => GLib.get_monotonic_time();
+    const move = (x, y) => pointer.notify_absolute_motion(now(), Math.round(x), Math.round(y));
+    const press = async () => {
+        pointer.notify_button(now(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.PRESSED);
+        await wait(20);
+        pointer.notify_button(now(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.RELEASED);
+    };
+    const {dateMenu, quickSettings} = Main.panel.statusArea;
+    const power = feature._power.active;
+    const setSaver = async active => {
+        feature._power.active = active;
+        feature._checkMotion();
+        await wait(50);
+    };
+    try {
+        for (const [name, button] of [['clock', dateMenu], ['Quick Settings', quickSettings]]) {
+            const {menu} = button;
+            const over = () => {
+                const [x, y] = button.get_transformed_position();
+                const [w, h] = button.get_transformed_size();
+                move(x + w / 2, y + h / 2);
+            };
+            const detail = () => {
+                const reveal = getShadeReveal(menu);
+                return {open: menu.isOpen, target: reveal?.target, progress: reveal?.progress,
+                    closing: reveal?.closing, modal: Main.modalCount, baseline};
+            };
+            const settled = open => poll(() => menu.isOpen === open && !getShadeReveal(menu)?.running, 3000, 20);
+            const clean = async () => {
+                Main.panel.menuManager.activeMenu?.close({animate: false});
+                await settled(false);
+                over();
+                await wait(150);
+            };
+            await clean();
+            await setSaver(false);
+            const animated = feature._motion();
+            for (const gap of [60, 180]) {
+                await clean();
+                menu.open({animate: false});
+                await settled(true);
+                await press();
+                await wait(gap);
+                const closing = getShadeReveal(menu)?.closing;
+                await press();
+                await wait(900);
+                check(`panel reopen: ${name} opens again ${gap} ms into its close`, menu.isOpen &&
+                    (closing || !animated), {...detail(), closing, animated});
+                await press();
+                await settled(false);
+                check(`panel reopen: ${name} closes again after ${gap} ms`, !menu.isOpen && Main.modalCount === baseline, detail());
+            }
+            for (const saver of [false, true]) {
+                const mode = saver ? 'without animations' : 'with animations';
+                await setSaver(saver);
+                await clean();
+                let id = menu.connect('open-state-changed', (_menu, open) => {
+                    if (open) {
+                        menu.disconnect(id);
+                        id = 0;
+                        menu.close();
+                    }
+                });
+                await press();
+                await settled(false);
+                if (id)
+                    menu.disconnect(id);
+                await press();
+                await settled(true);
+                check(`panel reopen: ${name} opens after a listener closed it, ${mode}`, menu.isOpen && !id, detail());
+                await clean();
+                await press();
+                await settled(true);
+                getShadeReveal(menu)?._original('close', [{animate: false}]);
+                await wait(100);
+                await press();
+                await settled(true);
+                check(`panel reopen: ${name} opens after a foreign close, ${mode}`, menu.isOpen, detail());
+            }
+            await clean();
+        }
+        // Away to another menu and straight back: the first one is still closing, without the grab.
+        await setSaver(false);
+        const over = async button => {
+            const [x, y] = button.get_transformed_position();
+            const [w, h] = button.get_transformed_size();
+            move(x + w / 2, y + h / 2);
+            await wait(30);
+        };
+        quickSettings.menu.open({animate: false});
+        await poll(() => !getShadeReveal(quickSettings.menu)?.running, 3000, 20);
+        await over(dateMenu);
+        await press();
+        await wait(40);
+        await over(quickSettings);
+        const closing = getShadeReveal(quickSettings.menu)?.closing;
+        await press();
+        await wait(1200);
+        const {menuManager} = Main.panel;
+        check('panel reopen: back to a closing menu opens it with the grab', quickSettings.menu.isOpen && !dateMenu.menu.isOpen &&
+            menuManager.activeMenu === quickSettings.menu && Main.modalCount === baseline + 1 && (closing || !feature._motion()),
+        {closing, qs: quickSettings.menu.isOpen, date: dateMenu.menu.isOpen, active: menuManager.activeMenu === quickSettings.menu,
+            modal: Main.modalCount, baseline});
+    } finally {
+        await setSaver(power);
+        Main.panel.menuManager.activeMenu?.close({animate: false});
+        move(...savedPointer);
+        await wait(300);
+    }
+    check('panel reopen: no grab left', Main.modalCount === baseline, {modal: Main.modalCount, baseline});
+}
+
+export {panelMenuClicks, panelMenuReopen, qsContrast, qsQuickNote, qsSliderDrags};

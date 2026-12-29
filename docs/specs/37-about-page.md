@@ -1302,3 +1302,9 @@ Dev's What's New drops its oldest entry (cap 10). Checked with unit tests, lint 
 Dev: `"version": 74` stays, `"version-name": "nightly-12292026-3"`. Public: a quiet update under the same name with new What's New items, as in Rev 98.
 **In:** 165 (notification history, off by default) and 39 T (a phone card opens its app or website). New features; the user asked for both and for the public release.
 Dev's What's New drops its oldest entry (cap 10). Checked with unit tests, lint, targeted probes and four outside reviews of the history; no full sweep.
+
+## *Rev 106* nightly-12292026-4, still version 74 (2026-12-29)
+Dev: `"version": 74` stays, `"version-name": "nightly-12292026-4"`. Public: a quiet update under the same name with new What's New items, as in Rev 98.
+**In:** 103 Rev 8 (Dictation on aarch64, public pull request 4 by jitunayak) and 25 (top bar buttons no longer lose clicks, reported by jitunayak).
+The user asked for both in one release, with credit to jitunayak in What's New and the README's shout-out line.
+Dev's What's New drops its oldest entry (cap 10). Checked with unit tests, lint, targeted probes and two outside reviews; no full sweep.

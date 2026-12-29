@@ -515,13 +515,14 @@ runpy.run_path(sys.argv[0], run_name='__main__')
             '-r', str(ROOT / 'data/rambler-requirements.txt')])
         self.assertEqual((await self.prepare())[-1], events[-1])
         self.assertEqual([action for action, _, _ in self.commands()[len(commands):]], ['import'])
-        (rambler.venv_python().parents[1] / '.requirements.sha256').write_bytes(rambler.PREVIOUS_REQUIREMENTS)
-        self.assertEqual((await self.prepare())[-1], events[-1])
+        for previous in rambler.PREVIOUS_REQUIREMENTS:
+            (rambler.venv_python().parents[1] / '.requirements.sha256').write_bytes(previous)
+            self.assertEqual((await self.prepare())[-1], events[-1])
         self.wheel.assert_called_once()
         (rambler.venv_python().parents[1] / 'installed').unlink()
         self.assertEqual((await self.prepare())[-1], events[-1])
         self.assertEqual([action for action, _, _ in self.commands()[len(commands):]],
-                         ['import', 'import', 'import', 'venv', 'pip', 'import', 'speech'])
+                         ['import', 'import', 'import', 'import', 'venv', 'pip', 'import', 'speech'])
 
     async def test_wrong_wheel_hash_removes_venv_before_pip(self):
         with patch.object(andromeda_pip, 'WHEEL_SHA256', '0' * 64):

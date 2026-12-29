@@ -213,7 +213,7 @@ import {powerExtras} from './steps/power-extras.js';
 import {qsDetailsWalk} from './steps/qs-details-walk.js';
 import {endSession, qsDetailsTeardown, quickSettingsNightLight, wifiDialog} from './steps/qs-details.js';
 import {qsIconMotion, qsIconMotionLockLogin} from './steps/qs-icon-motion.js';
-import {panelMenuClicks, qsContrast, qsQuickNote, qsSliderDrags} from './steps/qs-note.js';
+import {panelMenuClicks, panelMenuReopen, qsContrast, qsQuickNote, qsSliderDrags} from './steps/qs-note.js';
 import {quickSettingsTeardown} from './steps/qs-teardown.js';
 import {qsDetailsMemory, qsEdit, qsLabelMarquee, qsPowerMenuWidth, shadeReveals} from './steps/qs.js';
 import {quarterWorkArea} from './steps/quarter-work-area.js';
@@ -2186,6 +2186,7 @@ async function run() {
             await step('qsQuickNote', () => qsQuickNote(ext, check));
             await step('qsContrast', () => qsContrast(ext, check));
             await step('panelMenuClicks', () => panelMenuClicks(ext, check));
+            await step('panelMenuReopen', () => panelMenuReopen(ext, check));
             await step('keyboardMenu', () => keyboardMenu(ext, check));
             await step('a11yMenu', () => a11yMenu(ext, check));
             await step('qsSliderDrags', () => qsSliderDrags(ext, check));
@@ -3168,6 +3169,7 @@ async function run() {
         await step('qsQuickNote', () => qsQuickNote(ext, check));
         await step('qsContrast', () => qsContrast(ext, check));
         await step('panelMenuClicks', () => panelMenuClicks(ext, check));
+        await step('panelMenuReopen', () => panelMenuReopen(ext, check));
         await step('keyboardMenu', () => keyboardMenu(ext, check));
         await step('a11yMenu', () => a11yMenu(ext, check));
         await step('qsSliderDrags', () => qsSliderDrags(ext, check));
