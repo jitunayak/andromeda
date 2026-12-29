@@ -434,7 +434,7 @@ Boards in the mockups canvas: LockRev, PasswordRev, PasswordCard, LoginFew, Logi
 
 **Large display.** When the monitor's logical size is at least 1600×900, the bouncer sits on a centered card: 72% of the monitor, clamped between 1280×720 and 1440×810, radius 28, fill surfaceContainerHigh at 72% over wallpaper blur, shadow as a soft ring from `lib/softShadow.js`, not a blurred box-shadow. The surrounding wallpaper is unblurred with black 40%. Back and Sign in are inset 24 from the card's bottom corners. Smaller monitors keep today's full-screen layout.
 
-**Login pods.** Up to 3 users: 190 avatars, 24 px names, 16 below, 48 between. From 4 users: 120 avatars, 20 px names, 10 below, 32 between. The row scrolls as it does today.
+**Login pods.** Up to 3 users: 190 avatars, 24 px names, 16 below, 48 between (130 on large displays since Rev 35). From 4 users: 120 avatars, 20 px names, 10 below, 32 between. The row scrolls as it does today.
 Accessibility (52 round) and Other user (52 tall, radius 26, padding 0 24, 14 px 600), `dropdown` fill and `onPill` text, centered together, 12 apart, 48 from the bottom. On the password and username steps Accessibility is 48 round at left 32, bottom 48.
 
 **Other user.** Step 1, username prompt: generic person avatar (190, `dropdown` fill, 96 icon, `onPill`), no name pill, title "Enter username", username field 300×56, Back, Next. Step 2, password: same avatar, the typed username in the plain pill, "Enter password", Session button, Back, Sign in. Between steps: content cross-fades with a 24 px rise, 200 ms, as the persona screen does.

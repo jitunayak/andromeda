@@ -4,6 +4,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Pango from 'gi://Pango';
+import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
@@ -132,12 +133,13 @@ class PhoneSurface extends ShadowedBoxLayout {
     vfunc_key_focus_in() {}
 });
 
-// Ordinary popup: no modal dialog or stage grab. A null-stage filter observes
-// outside presses (including client windows) without blocking where the user acts.
+// Holds a popup grab like the taskbar's menus: without one Mutter hands a press on a
+// client window straight to the client, before any event filter, and the panel stays open.
 export class PhonePanel {
     constructor(feature) {
         this._feature = feature;
         this.isOpen = false;
+        this._grab = null;
         this._refreshTimeout = 0;
         this._refreshDeviceId = null;
         this._refreshTimedOut = false;
@@ -184,6 +186,7 @@ export class PhonePanel {
         // render() has placed it before the first frame: right after login the main loop is
         // busy, and an idle ran late enough to paint the fade-in at the old (0, 0).
         openAnchoredPopup(this.actor, this._anchor.anchor?.edge ?? 'bottom');
+        this._grab ??= Main.pushModal(this.actor, {actionMode: Shell.ActionMode.POPUP});
         this.actor.grab_key_focus();
         if (!this._filter) {
             this._filter = Clutter.Event.add_filter(null, event => {
@@ -194,8 +197,20 @@ export class PhonePanel {
                     // Filters run before picking, and the stage gets no motion over
                     // Wayland windows, so the event actor can still be the panel: pick here.
                     const target = global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, ...event.get_coords());
-                    if (!target || (!this.actor.contains(target) && !this.button?.contains(target)))
-                        this._feature.close();
+                    if (target && this.actor.contains(target))
+                        return Clutter.EVENT_PROPAGATE;
+                    const onPill = target && this.button?.contains(target);
+                    // The press moves focus elsewhere, so close() must not put it on the pill.
+                    if (!onPill)
+                        global.stage.set_key_focus(null);
+                    this._feature.close();
+                    // The grab hides the press from the pill, which would otherwise open the panel again.
+                    // Like a menu, closing over a window or the desktop doesn't also click in it. The
+                    // bars still get the press, so one click goes from the panel to another button.
+                    const secondary = event.type() === Clutter.EventType.BUTTON_PRESS &&
+                        event.get_button() === Clutter.BUTTON_SECONDARY;
+                    if (onPill ? !secondary : target && global.window_group.contains(target))
+                        return Clutter.EVENT_STOP;
                 }
                 return Clutter.EVENT_PROPAGATE;
             });
@@ -733,7 +748,13 @@ export class PhonePanel {
         if (this._filter)
             Clutter.Event.remove_filter(this._filter);
         this._filter = 0;
-        if (global.stage.key_focus && this.actor.contains(global.stage.key_focus) && this.button?.mapped)
+        const hadFocus = global.stage.key_focus && this.actor.contains(global.stage.key_focus);
+        if (this._grab) {
+            const grab = this._grab;
+            this._grab = null;
+            Main.popModal(grab);
+        }
+        if (hadFocus && this.button?.mapped)
             this.button.grab_key_focus();
         this.button?.disconnectObject(this);
         this.button = null;

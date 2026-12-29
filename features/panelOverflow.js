@@ -63,9 +63,12 @@ class PanelOverflowLayout extends Clutter.BoxLayout {
         const left = panel._leftBox.allocation;
         const center = panel._centerBox.allocation;
         const hasCenter = panel._centerBox.get_children().some(child => child.visible);
-        const boundary = rtl
+        const edge = rtl
             ? Math.min(left.x1, hasCenter ? center.x1 : left.x1) - 16 * scale
             : Math.max(left.x2, hasCenter ? center.x2 : left.x2) + 16 * scale;
+        const notch = feature._extension._panelEdges?.notch;
+        const boundary = !notch ? edge : rtl
+            ? Math.min(edge, notch.x1 - 16 * scale) : Math.max(edge, notch.x2 + 16 * scale);
         const origin = container.allocation.x1;
         const outer = rtl ? box.x1 : box.x2;
         const pill = container.get_children().find(child => child.visible && child._andromedaControlPill);

@@ -6,6 +6,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {
     allocatedBounds,
     bouncerKeyboardDevice,
+    desksTouchpadSwipe,
     desksWaitFor,
     featureReady,
     log,
@@ -17,6 +18,7 @@ import {
     shot,
     wait,
     windowMotionDone,
+    withoutFeature,
 } from '../common.js';
 
 // PROBE_MODE=overview-state: enter races on the exact stack that defers _hideDone,
@@ -759,4 +761,99 @@ async function desksDrag(ext, check) {
     }
 }
 
-export {desksDrag, overviewStateRace};
+// PROBE_STEPS=drawerDuringOverview: opening the drawer while the overview is still opening turns the
+// overview around at once, after a click, Super or a three-finger swipe (spec 10).
+async function drawerDuringOverview(ext, check) {
+    await motionPreferenceSettled(ext);
+    await featureReady(ext);
+    await featureReady(ext, 'app-drawer');
+    const features = ext.stateObj._features;
+    const drawer = features.get('app-drawer');
+    const overview = Main.overview;
+    const adjustment = overview._overview.controls._stateAdjustment;
+    const pointer = global.stage.context.get_backend().get_default_seat()
+        .create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+    const keyboard = bouncerKeyboardDevice();
+    const now = GLib.get_monotonic_time;
+    const until = (label, predicate) => desksWaitFor(check, `drawerDuringOverview: ${label}`, predicate, () => ({
+        overview: overview._shownState, value: adjustment.value, open: drawer.isOpen, progress: drawer._openProgress,
+        modal: Main.modalCount}), 4000, 5);
+    const press = route => {
+        if (route === 'launcher') {
+            for (const state of [Clutter.ButtonState.PRESSED, Clutter.ButtonState.RELEASED])
+                pointer.notify_button(now(), Clutter.BUTTON_PRIMARY, state);
+        } else {
+            for (const state of [Clutter.KeyState.PRESSED, Clutter.KeyState.RELEASED])
+                keyboard.notify_keyval(now(), Clutter.KEY_Super_L, state);
+        }
+    };
+    const run = async (entry, route, delay, prefix = '') => {
+        const label = `${prefix}${entry}, ${route} after ${delay} ms`;
+        if (entry === 'swipe')
+            await desksTouchpadSwipe(features.get('desks')?._overview, 3, Array(8).fill([30, 16]), {paced: true});
+        else
+            overview.show();
+        await wait(delay);
+        // The desk pill can shift the row when the overview opens, so aim now.
+        const {launcher} = features.get('taskbar')._bars.find(bar => bar.monitorIndex === Main.layoutManager.primaryIndex);
+        const [x, y] = launcher.get_transformed_position();
+        const [width, height] = launcher.get_transformed_size();
+        pointer.notify_absolute_motion(now(), x + width / 2, y + height / 2);
+        const early = overview._shownState === 'SHOWING';
+        const states = [];
+        const start = now();
+        const ms = () => Math.round((now() - start) / 1000);
+        const signals = ['shown', 'hiding', 'hidden'].map(name =>
+            overview.connect(name, () => states.push(`${name}@${ms()}`)));
+        let last = adjustment.value, grew = 0, moving = 0;
+        const valueId = adjustment.connect('notify::value', () => {
+            if (drawer.isOpen)
+                grew = Math.max(grew, adjustment.value - last);
+            last = adjustment.value;
+        });
+        const from = last;
+        try {
+            press(route);
+            await until(`${label}: drawer open`, () => {
+                moving ||= drawer._openProgress > 0 ? ms() : 0;
+                return drawer.isOpen && drawer._openProgress === 1;
+            });
+            const done = ms();
+            await until(`${label}: overview gone`, () => !overview.visible && !overview.animationInProgress);
+            const detail = {early, from, grew, moving, done, states};
+            log(`drawerDuringOverview: ${label} ${JSON.stringify(detail)}`);
+            check(`drawerDuringOverview: ${label}: the overview stops opening once the drawer opens`, grew < 0.001, detail);
+            await wait(100);
+            check(`drawerDuringOverview: ${label}: the drawer keeps its input`, drawer.isOpen && Main.modalCount === 1 &&
+                drawer._entry.contains(global.stage.key_focus), detail);
+        } finally {
+            signals.forEach(id => overview.disconnect(id));
+            adjustment.disconnect(valueId);
+        }
+        drawer.close(false);
+        await until(`${label}: closed`, () => !drawer._actor.visible && Main.modalCount === 0);
+        await wait(300);
+    };
+    try {
+        for (const entry of ['show', 'swipe']) {
+            for (const route of ['launcher', 'super']) {
+                for (const delay of [30, 120, 220, 600])
+                    await run(entry, route, delay);
+            }
+        }
+        await withoutFeature(ext, ['desks'], async () => {
+            for (const entry of ['show', 'swipe'])
+                await run(entry, 'super', 60, 'desks off: ');
+        });
+        await featureReady(ext);
+        overview.show();
+        await until('the overview still opens afterwards', () => overview._shownState === 'SHOWN' && adjustment.value === 1);
+    } finally {
+        drawer.close(false);
+        overview.hide();
+        pointer.run_dispose();
+        await until('overview closed', () => !overview.visible && !overview.animationInProgress);
+    }
+}
+
+export {desksDrag, drawerDuringOverview, overviewStateRace};

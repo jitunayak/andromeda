@@ -3,7 +3,7 @@ import GLib from 'gi://GLib';
 import {rubberBand} from '../lib/easing.js';
 import {captureWorkArea, clampPosition, cleanOcrText, collisionOpacity, intersects, outputDimensions, pillPlacement, pillText, preferredEditor, SHELF_TIMEOUT, shelfDismisses,
     pillVisible, recordingAreaRects,
-    shutterPlacement, toolbarModel, windowShutterPlacement, shelfActionTranslation, shelfAdjustedVelocity,
+    shutterPlacement, toolbarModel, windowShutterPlacement, pickerChrome, pickerPlacement, pickerRing, shelfActionTranslation, shelfAdjustedVelocity,
     shelfDismissalDistance, shelfDismissalFrame, shelfDismissDirection, shelfGesture, shelfOutsideMonitor, shelfPreviewFrame,
     shelfScrollTravel, shelfSwipeTranslation, parseOcrTsv, selectWords, nearestWord,
     wordSelectionRange, textSelectionRects, assembleOcrText, textToolbarOpacity, viewerOnly} from '../lib/screenCapture.js';
@@ -252,6 +252,27 @@ for (const window of [{x: NaN, y: NaN, width: 0, height: 0},
     equal(windowShutterPlacement(window, button, bounds), null, 'unallocated/zero-size window cannot position shutter');
 equal(windowShutterPlacement({x: 100, y: 120, width: 400, height: 200}, button, bounds),
     {x: 200, y: 202}, 'allocated window centers shutter');
+
+for (const s of [1, 2]) {
+    const preview = {x: 100 * s, y: 140 * s, width: 400 * s, height: 200 * s};
+    const {frame, name, peek} = pickerPlacement(preview, {width: 100 * s, height: 20 * s}, s);
+    const chrome = pickerChrome(20 * s, s);
+    equal(frame, {x: 88 * s, y: 128 * s, width: 424 * s, height: 253 * s}, `frame goes around preview and name at ${s}`);
+    equal(name, {x: 250 * s, y: 349 * s, width: 100 * s}, `name is centered under its preview at ${s}`);
+    equal(pickerPlacement(preview, {width: 900 * s, height: 20 * s}, s).name.width, 400 * s, `long name ends with its preview at ${s}`);
+    assert(frame.y + frame.height === preview.y + preview.height + chrome.bottom &&
+        frame.x === preview.x - chrome.side, `layout reserves the frame's room at ${s}`);
+    // The nearest corner of the rectangle is on or inside the frame's 24 px corner.
+    const corner = 24 * s - (peek.x - frame.x);
+    assert(Math.hypot(corner, corner) <= 24 * s, `sharp screen stays inside the round frame at ${s}`);
+}
+equal([pickerRing({selected: false, framed: true, square: false, preview: 0.5}),
+    pickerRing({selected: true, framed: true, square: false, preview: 0.5}),
+    pickerRing({selected: true, framed: false, square: false, preview: 0.5}),
+    pickerRing({selected: true, framed: false, square: true, preview: 0.5})],
+['border-width: 1px; border-radius: 9px;', 'border-width: 2px; border-radius: 10px;',
+    'border-width: 3px; border-radius: 11px;', 'border-width: 3px; border-radius: 3px;'],
+'ring follows the preview corners and gets wider without a glass frame');
 
 // TSV fixtures preserve the recognizer's reading order, including repeated line
 // numbers in other blocks/monitors. There is no capture-on-copy path in Rev 13.

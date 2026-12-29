@@ -31,7 +31,7 @@ import {sessionExit} from '../lib/sessionExit.js';
 import {WeatherBadge} from '../lib/weather.js';
 import {GlanceBadge} from '../lib/clockFormat.js';
 import {retainGlanceSource} from '../lib/glanceShell.js';
-import {parseClockSettings} from '../lib/lockClockFaces.js';
+import {readClockSettings} from '../lib/lockClockGeometry.js';
 import {createCurtain, syncCurtainClock, sizeCurtain, allocateCurtain, curtainProgress, easeCurtain,
     createCurtainScrim, syncCurtainVeil, syncCurtainBackdrop, setCurtainClockFace, CLOCK_PADDING,
     TO_BOUNCER_TIME, FROM_BOUNCER_TIME} from '../lib/lockCurtain.js';
@@ -79,11 +79,6 @@ const TO_BOUNCER_SWIPE_DISTANCE_FRACTION = 0.5;
 const NOTIFICATIONS_TRANSLATION = 72;
 
 const clamp = value => Math.max(0, Math.min(1, value));
-
-function clockSettings(settings) {
-    return parseClockSettings(settings.get_string('lock-clock-face'), settings.get_string('lock-clock-color'),
-        settings.get_int('lock-clock-tone'));
-}
 
 // Replaces the unlock dialog's layout: the password prompt stays centered as in GNOME, the
 // clock centers on the screen, or on the left half beside notifications in the right half.
@@ -266,7 +261,7 @@ class LockScreen {
 
         this._card = createBouncerCard(this._palette, this._blurEnabled);
         this._mainBox.insert_child_below(this._card, dialog._stack);
-        this._curtain = createCurtain(extensionPath, clockSettings(settings));
+        this._curtain = createCurtain(extensionPath, readClockSettings(settings));
         this._curtain.charging = stable(new St.Label({visible: false, style_class: 'chromeos-lock-charging'}));
         this._batteryRelease = batteryModel.ref(() => this._syncCharging());
         ({large: this.large, date: this.date, lockIcon: this.lockIcon, charging: this.charging} = this._curtain);
@@ -811,7 +806,7 @@ class LockScreen {
         this._clockFaceLater ||= global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
             this._clockFaceLater = 0;
             if (this._alive && this.dialog.get_stage()) {
-                setCurtainClockFace(this._curtain, clockSettings(this._settings));
+                setCurtainClockFace(this._curtain, readClockSettings(this._settings));
                 this._syncClock();
             }
             return GLib.SOURCE_REMOVE;

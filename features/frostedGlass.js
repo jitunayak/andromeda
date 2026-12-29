@@ -34,6 +34,8 @@ export class FrostedGlassFeature {
         const settings = this._extension._settings;
         const on = settings.get_boolean('liquid-glass-enabled');
         this._renderer.liquid = on ? settings.get_int('liquid-glass-strength') / 100 : null;
+        if (!on)
+            this._renderer.cancelSettle();
         if (Main.uiGroup.has_style_class_name(LIQUID_CLASS) !== on)
             Main.uiGroup[on ? 'add_style_class_name' : 'remove_style_class_name'](LIQUID_CLASS);
         for (const {render} of this._hosts.values())
@@ -56,6 +58,9 @@ export class FrostedGlassFeature {
             !Main.layoutManager.monitors.some(monitor =>
                 monitor.x === layout.x && monitor.y === layout.y && monitor.inFullscreen));
         this._syncLiquid();
+        // Both repaint the whole screen anyway, and the views waiting for a redraw may be gone.
+        Main.sessionMode.connectObject('updated', () => this._renderer.cancelSettle(), this);
+        Main.layoutManager.connectObject('monitors-changed', () => this._renderer.cancelSettle(), this);
         setGlassRegistry(this);
         this._renderer.warm(Main.uiGroup, Main.layoutManager.primaryMonitor);
     }
@@ -75,6 +80,8 @@ export class FrostedGlassFeature {
         if (!this._renderer)
             return;
         this._themeContext.disconnectObject(this);
+        Main.sessionMode.disconnectObject(this);
+        Main.layoutManager.disconnectObject(this);
         setGlassRegistry(null);
         Main.uiGroup.remove_style_class_name(LIQUID_CLASS);
         this._renderer.destroy();

@@ -34,7 +34,10 @@ import {clearGreeterImageCache, loadGreeterImage, releaseGreeterImage} from '../
 import {GreeterScenes, greeterSceneUid} from '../../lib/greeterScene.js';
 import {readGreeterTheme, validGreeterUid} from '../../lib/greeterTheme.js';
 import {createCurtain, syncCurtainClock, sizeCurtain, allocateCurtain, curtainProgress, easeCurtain,
-    createCurtainScrim, syncCurtainVeil, syncCurtainBackdrop, TO_BOUNCER_TIME, FROM_BOUNCER_TIME} from '../../lib/lockCurtain.js';
+    createCurtainScrim, syncCurtainVeil, syncCurtainBackdrop, setCurtainClockFace, TO_BOUNCER_TIME, FROM_BOUNCER_TIME}
+    from '../../lib/lockCurtain.js';
+import {clockInks} from '../../lib/lockClockColors.js';
+import {parseClockStyle} from '../../lib/lockClockGeometry.js';
 import {setTimelineBezier} from '../../lib/easing.js';
 import * as SwipeTracker from 'resource:///org/gnome/shell/ui/swipeTracker.js';
 import {pixbufFromImage} from '../../lib/widgets/imagePixbuf.js';
@@ -1267,7 +1270,8 @@ export class LoginScreen {
         const dialog = this.dialog;
         const login = this;
         this.page = 'curtain';
-        this._curtain = createCurtain(this._feature._extension.path);
+        this._clockStyle = parseClockStyle(null);
+        this._curtain = createCurtain(this._feature._extension.path, this._clockStyle);
         for (const actor of [this._curtain.large, this._curtain.lockIcon]) {
             actor.add_accessible_state(Atk.StateType.HORIZONTAL);
             dialog.add_child(actor);
@@ -1275,6 +1279,7 @@ export class LoginScreen {
         this._interface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
         this._clock = new GnomeDesktop.WallClock();
         const syncClock = () => syncCurtainClock(this._curtain, this._interface);
+        this._syncClockStyle();
         this._clock.connectObject('notify::clock', syncClock, this);
         this._interface.connectObject('changed::clock-format', syncClock, this);
         syncClock();
@@ -2028,11 +2033,13 @@ export class LoginScreen {
                 if (!this._sharedBackdrop?.content)
                     await this._wallpaperLoad?.ready;
                 if (current() && this._sharedBackdrop?.content)
-                    warm.scene = {uid, palette: artwork.palette, resolution: this._sceneResolution, source: null};
+                    warm.scene = {uid, palette: artwork.palette, clockStyle: artwork.clockStyle, resolution: this._sceneResolution,
+                        source: null};
                 return;
             }
             if (this._scene?.source?.identity === artwork.identity && this._scene.resolution === this._sceneResolution) {
-                warm.scene = {...this._scene, uid, palette: artwork.palette, shellTheme: artwork.theme};
+                warm.scene = {...this._scene, uid, palette: artwork.palette, clockStyle: artwork.clockStyle,
+                    shellTheme: artwork.theme};
                 return;
             }
             if (!await this._waitForScenePaint(warm) || !current())
@@ -2045,8 +2052,8 @@ export class LoginScreen {
             const ready = this._noBlur || (await Promise.all(this._sceneBlurEffects()
                 .map(effect => effect.whenSourceReady(source)))).every(Boolean);
             if (ready && current())
-                warm.scene = {uid, palette: artwork.palette, shellTheme: artwork.theme, pixbuf: pixbufFromImage(artwork.image),
-                    resolution: this._sceneResolution, source};
+                warm.scene = {uid, palette: artwork.palette, clockStyle: artwork.clockStyle, shellTheme: artwork.theme,
+                    pixbuf: pixbufFromImage(artwork.image), resolution: this._sceneResolution, source};
         })().catch(error => {
             if (current())
                 console.warn(`andromeda login wallpaper: ${error.message}`);
@@ -2171,6 +2178,7 @@ export class LoginScreen {
         if (change.holdPanelInk)
             this._finishPanelInk(true);
         this.dialog.queue_relayout();
+        this._syncClockStyle();
         this._prefetchGreeterScenes();
         this.queueSync();
     }
@@ -3138,6 +3146,25 @@ export class LoginScreen {
         });
     }
 
+    // Each account's clock belongs to its wallpaper. The curtain always returns to the preselected
+    // account, so the clock keeps that account's style while another one is on the password page.
+    _syncClockStyle() {
+        if (this.page !== 'curtain' || this._sceneChange)
+            return;
+        const style = parseClockStyle(this._scene ? this._scene.clockStyle : this.theme.clockStyle);
+        if (Object.keys(style).every(key => style[key] === this._clockStyle[key]))
+            return;
+        this._clockStyle = style;
+        try {
+            setCurtainClockFace(this._curtain, style);
+        } catch (error) {
+            // Signing in matters more than the style: keep the clock that works.
+            console.warn(`andromeda login clock: ${error.message}`);
+        }
+        this._sampleClockPalette = null;
+        syncCurtainClock(this._curtain, this._interface);
+    }
+
     _clockSampleKey(area) {
         const monitor = Main.layoutManager.primaryMonitor;
         if (!area || !monitor)
@@ -3219,6 +3246,7 @@ export class LoginScreen {
         if (this.page !== 'users' && !this._userTransition?.running)
             this._dressPromptUser();
         this._syncOtherUser();
+        this._syncClockStyle();
         const area = this._curtain.area;
         const sampleKey = this._clockSampleKey(area);
         const clockPalette = this._scene?.palette ?? this._devicePalette ?? palette;
@@ -3228,8 +3256,9 @@ export class LoginScreen {
             this._sampleWallpaper = this._wallpaper;
             this._sampleClockPalette = clockPalette;
             const light = this._wallpaper && sampleKey && this._wallpaperClockInk(this._wallpaper, area, sampleKey);
-            const clockColor = light ? clockPalette.clockLight : clockPalette.clock;
-            this._curtain.face.setColor(clockColor);
+            this._curtain.face.setInks(clockInks(this._clockStyle.color, this._clockStyle.tone) ??
+                (light ? [clockPalette.clockLight, clockPalette.clockLightSecond]
+                    : [clockPalette.clock, clockPalette.clockSecond]));
             setStyle(this._curtain.date, `color: ${light ? '#1f1f1f' : '#ffffff'};`);
         }
         this.backButton.visible = this.signInButton.visible = !this._returningUsers &&

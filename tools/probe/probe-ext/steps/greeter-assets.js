@@ -72,7 +72,23 @@ async function liveGreeterProbe(ext, check) {
             check(`greeter export: Dynamic Color off still patches blur ${blur} in both files keeping other fields`,
                 await poll(() => patched(blur), 6000));
         }
+        const clockIs = face => palettes().every(({clockStyle}) => clockStyle?.face === face);
+        settings.set_string('lock-clock-face', 'bubble');
+        check('greeter export: Dynamic Color off still patches the picked clock', await poll(() => clockIs('bubble'), 6000));
+        // An export from before the clock was part of it, met by a session that starts with Dynamic Color off.
+        for (const path of [`${GLib.get_user_cache_dir()}/andromeda/greeter-palette.json`, `${directory}/palette.json`]) {
+            const {clockStyle: _clock, ...data} = JSON.parse(new TextDecoder().decode(
+                Gio.File.new_for_path(path).load_contents(null)[1]));
+            GLib.file_set_contents(path, JSON.stringify(data));
+        }
+        check('greeter export: the older export has no clock', clockIs(undefined));
+        ext.stateObj.disable();
+        ext.stateObj.enable();
+        check('greeter export: starting with Dynamic Color off adds the clock to an older export',
+            await poll(() => clockIs('bubble'), 6000) && !ext.stateObj._features.has('dynamic-color'));
+        await featureReady(ext);
     } finally {
+        settings.reset('lock-clock-face');
         settings.set_value('popup-blur-enabled', savedBlur);
         settings.set_value('dynamic-color-enabled', savedDynamic);
         keys.forEach((key, index) => background.set_value(key, saved[index]));

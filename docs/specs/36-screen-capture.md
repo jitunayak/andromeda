@@ -635,7 +635,9 @@ and backdrop blur. Use surfaceContainerHigh for the Stop popup with zero shadow.
 Use `lib/spring.js` with `lib/motion.js` scaling/clocks for the 400/1 pre-capture spring.
 Preserve stock root grab/open/close timing. Keep decoration motion out of the
 recording and capture path. Ease the fullscreen shutter over **150 ms** with STANDARD
-from `lib/motion.js`. Move the region shutter immediately to keep it clear of the
+from `lib/motion.js` only when the selected monitor changes. Switching to Fullscreen from
+another mode puts the shutter and Markup in the middle at once (2026-12-29, user bug report).
+Move the region shutter immediately to keep it clear of the
 toolbar. Keep GNOME's sound once and use only the bounded flash for interactive shelf
 entry. Respect `animation-scale`, GNOME enable-animations and power-saver inhibition
 (spec 33).
@@ -671,8 +673,8 @@ destination chooser. Existing stock Pictures/Screenshots and service video locat
 remain authoritative; do not add a misleading save-path selector. Show Pointer is
 the native GNOME capture option.
 
-**Recording decision (Rev 4):** retain GNOME's immediate startup/service
-behavior and area boundary; do not fake Android's 3-second countdown. Hide the stock
+**Recording decision (Rev 4; the start is delayed since *Rev 2026-12-29* below):** retain GNOME's startup/service
+behavior and area boundary. Hide the stock
 timer's container while the feature is enabled, keeping its timer/stop machinery
 running so disable restores it with current state. Under the stock area indicator,
 use four owned plain outside rectangles at surface 54% and a separate 2 dp primary
@@ -702,7 +704,7 @@ capture. Discard it when the shelf is created; otherwise release it through the 
 source method (including clipboard-only, canceled/failed shelf and disable). Restore
 all wrappers and unfinished stream methods on disable. New opens dispose owned results; async callbacks check
 lifetime/cancellation. Do not wrap `_startScreencast`, `stopScreencast` or
-`_showNotification` for a recording shelf. Timer/Stop keeps its stock endpoint.
+`_showNotification` for a recording shelf (*Rev 2026-12-29* wraps them for the countdown and the notification's buttons). Timer/Stop keeps its stock endpoint.
 
 ### Stock behavior that must survive
 
@@ -1017,7 +1019,7 @@ Mark up a screenshot while the capture UI is open, then take it. The file, the c
 marked picture. Mockup A: https://claude.ai/artifact/JqZXTSQk4MqKUJMt15hd3e. The save path was measured in a spike
 (`spike/36-markup-save-path`, never merged). No settings key: Markup is part of the capture UI.
 
-**Scope.** Pen, arrow, box, redact, four colors, undo. Not included: text, highlighter, blur, moving or resizing a mark, redo, crop.
+**Scope.** Pen, line, arrow, box, oval, redact, four colors, undo (line and oval since Rev 2026-12-29, below). Not included: text, highlighter, blur, moving or resizing a mark, redo, crop.
 Screenshots only: there is no Markup for Record or Text.
 
 ### Markup button
@@ -1034,7 +1036,7 @@ Screenshots only: there is no Markup for Record or Text.
   swap, as in Text mode. The Markup button and size pill hide, and so does a tooltip that is open. Back, the tools, the colors and Undo have tooltips through
   `_tooltip()`, hidden during a stroke; the selection border and grips stay as they were.
 - **Back** `andromeda-capture-icon-button`, own glyph 24 px, name `Back to capture modes`.
-- **Tools** group (`andromeda-capture-group markup-tools`, margin-left 8 px): icon-only `andromeda-capture-toggle`s `Pen`, `Arrow`, `Box`, `Redact`, 20 px
+- **Tools** group (`andromeda-capture-group markup-tools`, margin-left 8 px): icon-only `andromeda-capture-toggle`s `Pen`, `Line`, `Arrow`, `Box`, `Oval`, `Redact`, 20 px
   icons, joined by `_syncGroups()` like the others. Exactly one is checked.
 - **Colors** (margin-left 12 px): four 36x36 px buttons. Inside each, a ring 28x28 px outside (24 px content, 2 px border, radius 14 px, on-surface color when
   checked, else transparent) with an 18x18 px dot (radius 9 px, 1 px inset border `rgba(128,128,128,0.6)`). `Red` #e53935, `Yellow` #fdd835,
@@ -1047,6 +1049,8 @@ Screenshots only: there is no Markup for Record or Text.
   `andromeda-markup-arrow-symbolic` `M7 5h12v12h-2V8.4L6.4 19 5 17.6 15.6 7H7z`;
   `andromeda-markup-box-symbolic` `M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm0 2v12h14V6z`;
   `andromeda-markup-redact-symbolic` `M3 4h18v2H3zM3 9h18v6H3zM3 18h11v2H3z`;
+  `andromeda-markup-line-symbolic` `M18.6 4 20 5.4 5.4 20 4 18.6z`;
+  `andromeda-markup-oval-symbolic` `M12 3a9 9 0 1 1 0 18a9 9 0 0 1 0-18zm0 2a7 7 0 1 0 0 14a7 7 0 0 0 0-14z`;
   `andromeda-markup-back-symbolic` `M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z`.
 
 ### Targets and marks
@@ -1068,12 +1072,13 @@ Screenshots only: there is no Markup for Record or Text.
   (`global.stage.grab`), and release it on end, cancel, mode exit and disable.
 - While a stroke is in progress the toolbar fades exactly as for a text drag (`textToolbarOpacity`, 48 px margin, 150 ms), so marks can pass under it.
 - Stroke width 4 px, round caps and joins, full opacity. Arrow: shaft plus two wings, each `min(20, 0.6 * length)` px long at 0.5 rad from the shaft.
+  Line: the arrow's shaft without wings. Oval: 4 px stroke centered on the ellipse that fills the dragged rectangle.
   Box: 4 px stroke centered on the dragged rectangle, square corners. Redact: filled black #000000, whatever the color.
 - Pen: a point is added when it is at least 2 px from the last one. The path is smoothed with quadratic curves through the midpoints (as
   in the mockup) and flattened to segments of about 4 px. A press without motion is a dot.
-- On release drop an arrow shorter than 8 px, and a box or redact with either side under 4 px.
-- **Live actors** must stay cheap at 5K. Box and redact are plain `Clutter.Actor`s with `background_color` (a box is four strips). Pen and
-  arrow are polylines cut greedily from the start into chunks whose padded bounding box is at most 256 px a side, one small `St.DrawingArea`
+- On release drop a line or arrow shorter than 8 px, and a box, oval or redact with either side under 4 px.
+- **Live actors** must stay cheap at 5K. Box and redact are plain `Clutter.Actor`s with `background_color` (a box is four strips). Pen, line,
+  arrow and oval are polylines cut greedily from the start into chunks whose padded bounding box is at most 256 px a side, one small `St.DrawingArea`
   per chunk. Split any longer straight segment. While a pen stroke grows, only chunks that changed are repainted. Never one stage-sized canvas.
 - Whole-px positions and sizes for every live actor.
 
@@ -1084,7 +1089,7 @@ Screenshots only: there is no Markup for Record or Text.
 - The existing `composite_to_stream` patch draws them into the texture just before it calls stock. No new stock patch.
 - `lib/captureMarkup.js` holds the GPU drawing (`drawMarks`), from the spike: whole-px solid rectangles for box and redact, redact rounded outward to whole stage px first, as
   in the live view, then to whole texture px, so the file never shows a pixel the live view covered,
-  one capsule shader for pen and arrow. Pure geometry (smoothing, arrow wings, chunks, clamping, dropping small marks) goes in a separate pure
+  one capsule shader for pen, line, arrow and oval. Pure geometry (smoothing, arrow wings, chunks, clamping, dropping small marks) goes in a separate pure
   module, `lib/markupGeometry.js`, used by both the live view and the save, so both show the same shape.
 - **If drawing fails, nothing is saved.** The error propagates, stock logs it and stores no file or clipboard picture, and the user sees
   `Main.notifyError('Screenshot not saved', 'The markup could not be added to it.')`. A redacted picture must never be saved without its redaction.
@@ -1092,7 +1097,7 @@ Screenshots only: there is no Markup for Record or Text.
 ### Keys
 - `M` (no modifiers) enters markup mode when the Markup button is visible. It is handled in the event filter and the `key-press-event` path that
   Text mode's `T` uses, and doesn't depend on Tesseract being installed.
-- In markup mode: `Escape` cancels the stroke, else goes Back (a second one closes the UI as today). `Ctrl+Z` undoes. `P`, `A`, `B`, `R` pick the tools.
+- In markup mode: `Escape` cancels the stroke, else goes Back (a second one closes the UI as today). `Ctrl+Z` undoes. `P`, `L`, `A`, `B`, `O`, `R` pick the tools.
   `Return`, `Space` and `Ctrl+C` take the screenshot, except that `Return` and `Space` act on a focused toolbar button. Tab moves the focus. Every arrow key and every
   other stock capture letter (`S C W V T M`) is swallowed, so the selection can't move under the marks. During a stroke all keys but Escape are swallowed.
 - Entering from the keyboard, or with the Markup button focused, focuses the checked tool. Back returns focus to the Markup button if a toolbar button had it.
@@ -1110,8 +1115,14 @@ Screenshots only: there is no Markup for Record or Text.
 - Not measured: HDR and rotated monitors. At 5K a save stalls the Shell 80 to 90 ms with or without marks; marks add 3 to 4 ms (measured in the spike; the
   finished version also copies the texture on the GPU first, and that copy wasn't timed at 5K).
 - A window shot can be off by up to 2 px in the file, because the picker shows windows smaller than they are.
-- If a graphics driver rejects the line shader, pen and arrow marks can be missing from the file. Redact and box don't use that shader.
+- If a graphics driver rejects the line shader, pen, line, arrow and oval marks can be missing from the file. Redact and box don't use that shader.
 - Using a mouse while a stylus is still drawing ends the stylus stroke at its last point. The short mark is visible before the save.
+
+## *Rev 2026-12-29* Markup: Line and Oval
+User request 2026-12-29 ("allow drawing straight lines and adding shapes instead of just arrows"), which lifts the feature freeze for these two tools.
+- **Line** (`L`) and **Oval** (`O`) join Pen, Arrow, Box and Redact. Arrow stays the default. The Markup sections above describe all six.
+- An oval is flattened to straight segments that stay within 0.1 px of the ellipse, so the live view and the file use the same polyline as the other line marks.
+- Probe `captureMarkup` draws both in an area, the full screen and a window and checks them in the saved PNG.
 
 ## *Rev 2026-12-16c* A flick dismisses the capture thumbnail
 - `Clutter.PanGesture.get_velocity_abs()` returns a `Graphene.Vec2`, which has no `.x` in GJS. The thumbnail's release speed was `undefined`, so a flick shorter
@@ -1138,3 +1149,51 @@ Known limits:
 - Dismissing the shelf in the instant after clicking Swoop Share doesn't stop the panel from opening.
 - Turning Swoop Share off while a shelf is open leaves the button until the shelf closes; clicking it shows the refusal.
 - Another monitor entering or leaving fullscreen while a shelf is open doesn't update the Swoop Share button until the next shelf; clicking it over fullscreen shows the refusal.
+
+## *Rev 2026-12-29* Recording: a 3-second countdown, and Share and Delete when it's done
+User request 2026-12-29.
+- **Countdown.** Recording starts 3 seconds after the shutter, like Android. The capture UI closes at once and the top-bar chip shows 3, 2, 1 without its
+  icon, then becomes the running timer. A click on the counting chip or the recording shortcut cancels: nothing is recorded and no message shows.
+  Locking the screen or turning the feature off cancels too. A stock startup retry doesn't count again.
+- The `_startScreencast` patch swaps the recorder proxy only while stock runs up to its first await, so the call to the recorder waits and stock keeps the
+  geometry, the area boundary and the in-progress state. `stopScreencast` during the countdown only clears that state.
+- The chip's icon and text now use onSecondary. Stock's `#panel .panel-button` color outranked it, so the timer was near-white on a light pill.
+- **Buttons.** "Screencast Recorded" has **Show in Files → Share → Delete** (three is the most a card shows). Share hands the file to Swoop Share and is
+  left out while Swoop Share is off. When it refuses, a snackbar says "Swoop Share can't send this right now". Delete moves the file to Trash and shows
+  "Recording deleted" with Undo. Failure messages keep the stock buttons.
+- Probe `screenCapture`: the count, its length, both ways to cancel, disable while counting, the buttons, their labels' fit, the shared path, Trash and Undo.
+
+Known limits:
+- The countdown is only on the primary monitor's top bar, so it can't be seen over a fullscreen window there. The recording still starts after 3 seconds.
+- A monitor change during the countdown records the area chosen before it.
+
+## *Rev 2026-12-29* Window mode: a frosted screen behind the previews
+User: "it's hard to see the windows as it is stacked on top of the main window. Suggest that we use frosted/liquid glass over the
+background when blur is turned on". Mockups: https://claude.ai/artifact/2JXcACieAippW2XawaiCb5. The user picked B, with A and the
+stronger tint as fallbacks. This is polish of Window mode, so the feature freeze allows it.
+
+`addons/screenshots/windowPicker.js` owns what is drawn around stock's previews; the geometry is in `lib/screenCapture.js`.
+
+| Setting | Behind the previews | Selected window |
+|---|---|---|
+| Liquid glass | Frosted glass | 2 px primary ring in a liquid glass frame, 12 px around the window and its name, radius 24 |
+| Frosted glass | Frosted glass | 3 px primary ring |
+| Solid, Power Saver, high contrast | `surface` at 90% (was 54%) | 3 px primary ring |
+
+- **The backdrop is never Liquid glass.** At the default strength that blurs about 5 px, so the page behind stays readable. The
+  effect's `frosted` option (`lib/glass.js`) keeps one surface frosted while Liquid glass is on.
+- **The frame shows a sharp copy of the screen under its glass.** Over the frosted backdrop alone there would be nothing to bend.
+- The selected window no longer gets the 32% fill, which changed its colors. Hover keeps it. Other windows have a 1 px edge.
+- Each window has its title under it, or its app's name when it has none, which is also its accessible name. Stock's layout reserves the room through `chromeHeights()`.
+- Margins are 132/96/52 px on the primary monitor and 64/96/52 px on others. Stock left 200 px at the bottom for its own panel.
+- Andromeda's invisible drag windows (`isHelperWindow()`) are no longer in the list, where they took up room as empty previews.
+- Partial, Fullscreen, Text and the recording shade keep their 54% scrim. The saved screenshot doesn't change.
+
+Checks: `tools/screen-capture-test.js` (frame, name, ring) and probe step `windowPicker` (all three looks, light and dark, at 1, 1.667, 2 and
+Large Text; with MONITOR2 also two monitors, an unplug, a window that closes and disabling, all with the picker open). Not checked: a real session.
+
+Known limits:
+- On a monitor with a fullscreen window there is no glass, so the frame is a plain panel there.
+- Something that keeps repainting behind the picker, such as a video, makes the backdrop blur again each time.
+- Opening the picker in the same instant as a window moves to another monitor can show that window as an empty preview. GNOME's own snapshot is
+  taken before the window has painted there. Opening it again shows the window.

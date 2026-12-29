@@ -2,7 +2,7 @@
 import {countsForTaskbarDot, notificationSourceAppId, rememberTaskbarNotificationRemoval, taskbarDotGeometry,
     taskbarDotShown, taskbarNotificationArrived, taskbarNotificationCounts,
     taskbarNotificationGlowAllowed, taskbarNumberGeometry, taskbarPhoneGlowAllowed,
-    taskbarShortcutNumbers} from '../lib/taskbarDots.js';
+    taskbarQuiet, taskbarShortcutNumbers} from '../lib/taskbarDots.js';
 
 function assert(value, message) {
     if (!value)
@@ -50,6 +50,9 @@ assert(!taskbarDotShown(0, true, true, 0), 'Zero counts are hidden');
 assert(!taskbarDotShown(2, false, true, 0), 'The taskbar preference hides the dot');
 assert(!taskbarDotShown(2, true, false, 0), 'Do Not Disturb hides the dot');
 assert(!taskbarDotShown(2, true, true, 123456789), 'Focus hides the dot even when banners are on');
+assert(!taskbarQuiet(true, 0), 'The taskbar is not quiet by default');
+assert(taskbarQuiet(false, 0), 'Do Not Disturb makes the taskbar quiet');
+assert(taskbarQuiet(true, 123456789), 'Focus makes the taskbar quiet even when banners are on');
 
 const arrival = {added: true, seen: false, notifications: [titled, transient, empty], removed: new Map(), now: 0};
 assert(taskbarNotificationArrived(titled, arrival), 'A new counted notification is an arrival');

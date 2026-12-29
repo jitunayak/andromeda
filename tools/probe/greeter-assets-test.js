@@ -139,7 +139,7 @@ check('legacy export keeps optional defaults', GREETER_OPTIONAL_ROLES.every(role
 const installedPalette = () => JSON.parse(new TextDecoder().decode(
     Gio.File.new_for_path(`${dest}/palette.json`).load_contents(null)[1]));
 // The installer copies each valid optional role; the reader takes the submit roles as a pair (Rev 17).
-const readerRole = (role, palette) => ['clock', 'clockLight'].includes(role) ||
+const readerRole = (role, palette) => ['clock', 'clockLight', 'clockSecond', 'clockLightSecond'].includes(role) ||
     ['secondaryContainer', 'onSecondaryContainer'].includes(role) &&
     ['secondaryContainer', 'onSecondaryContainer'].every(key => Object.hasOwn(palette, key)) ||
     ['surfaceContainer', 'surfaceContainerHighest'].includes(role) &&

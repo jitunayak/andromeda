@@ -818,6 +818,18 @@ dismiss, reply and the action buttons). The notification id is Android's key, `u
 **Known limits:** the app or site opens at its main or notifications page, not at the message. Opening the exact item on the
 phone needs our own Android app with notification access; not planned here.
 
+## U. *Rev (2026-12-29)* A click on a window closes the panel
+
+User: "opening it and then clicking off doesn't close the panel." It closed over the desktop and the bars, but not over an app
+window: Mutter hands a press on a client straight to the client, before any `Clutter.Event` filter runs, unless Shell holds a
+grab. The panel now takes a popup grab while open, as the taskbar's menus do.
+
+- A press on a window or the desktop only closes the panel, as with a menu. A press on another taskbar or top bar button
+  closes it and works that button. A click on the pill closes it; a right click opens the pill's menu.
+- After a press outside, the keyboard goes back to the window, not to the pill. Escape still returns to the pill.
+- Phone files closes the panel once the phone is mounted, so the grab doesn't keep input from the Files window.
+- **Test:** probe step `phoneClickOff`.
+
 ## Out of scope
 
 - Phase 3 (separate spec if wanted): phone apps in a window (scrcpy `--new-display

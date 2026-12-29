@@ -12,6 +12,7 @@ import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension
 import {isDisposed, stable} from '../lib/a11y.js';
 import {barSizeFor, effectiveBarSetting} from '../lib/barSize.js';
 import {createClockView, fullDateText} from '../lib/clockFormat.js';
+import {monitorNotch, watchNotchRotation} from '../lib/notch.js';
 import {PopupAnchor, resetPopupAnchor} from '../lib/popupAnchor.js';
 import {StatusMirror} from '../lib/statusMirror.js';
 import {roundTopBarHeight} from '../lib/topBarHeight.js';
@@ -56,13 +57,43 @@ class SecondaryBarSurface extends St.BoxLayout {
             button.pick_box(context, new Clutter.ActorBox({
                 x1: left ? 0 : edge, x2: left ? edge : width, y1: 0, y2: height,
             }));
+            // The row is centered in a taller bar beside a notch. Keep its margins clickable.
+            const row = button === clockButton ? leftBox.allocation : button.allocation;
+            const [x1, x2] = [offset + button.allocation.x1, offset + button.allocation.x2];
+            for (const [y1, y2] of [[0, row.y1], [row.y2, height]]) {
+                if (y2 > y1)
+                    button.pick_box(context, new Clutter.ActorBox({x1, x2, y1, y2}));
+            }
         }
+    }
+});
+
+// Ends the clock side before a notch. The bar's surface starts at the monitor's edge.
+const SecondaryLeftBox = GObject.registerClass(
+class SecondaryLeftBox extends St.BoxLayout {
+    _init(notch, params) {
+        super._init(params);
+        this._notch = notch;
+    }
+
+    vfunc_allocate(box) {
+        if (this._notch) {
+            const gap = 16 * St.ThemeContext.get_for_stage(global.stage).scale_factor;
+            if (this.get_text_direction() === Clutter.TextDirection.RTL)
+                box.x1 = Math.min(box.x2, Math.max(box.x1, this._notch.x2 + gap));
+            else
+                box.x2 = Math.max(box.x1, Math.min(box.x2, this._notch.x1 - gap));
+        }
+        super.vfunc_allocate(box);
     }
 });
 
 const SecondaryBar = GObject.registerClass(
 class SecondaryBar extends St.Widget {
-    _init(monitor, clockView, indicators, size, height) {
+    _init(monitor, clockView, indicators, size, contentHeight) {
+        const notch = monitorNotch(monitor);
+        this._notchHeight = notch?.height ?? 0;
+        const height = Math.max(contentHeight, this._notchHeight);
         this._restingRect = {x: Math.round(monitor.x), y: Math.round(monitor.y),
             width: Math.round(monitor.width), height};
         super._init({
@@ -84,7 +115,7 @@ class SecondaryBar extends St.Widget {
             x_expand: true,
             y_expand: true,
         }));
-        this.leftBox = stable(new St.BoxLayout({x_expand: true}));
+        this.leftBox = stable(new SecondaryLeftBox(notch, {x_expand: true}));
         this.surface.add_child(this.leftBox);
         this.clockButton = new St.Button({
             style_class: 'panel-button clock-display',
@@ -101,6 +132,9 @@ class SecondaryBar extends St.Widget {
         this.leftBox.add_child(this.clockButton);
         this.statusPill = new StatusPill(new StatusMirror(indicators).actor);
         this.surface.add_child(this.statusPill);
+        // Beside a notch the bar is taller; keep the row's height and center it.
+        if (this._notchHeight)
+            this.leftBox.y_align = this.statusPill.y_align = Clutter.ActorAlign.CENTER;
         this.add_child(this.surface);
     }
 
@@ -121,7 +155,7 @@ class SecondaryBar extends St.Widget {
     vfunc_get_preferred_height(forWidth) {
         const [minimum, natural] = super.vfunc_get_preferred_height(forWidth);
         const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
-        return [roundTopBarHeight(minimum, scale), roundTopBarHeight(natural, scale)];
+        return [minimum, natural].map(height => Math.max(roundTopBarHeight(height, scale), this._notchHeight));
     }
 });
 
@@ -154,6 +188,7 @@ export class SecondaryTopBarFeature {
         this._settings.connectObject('changed::bar-size', syncBarSizes,
             'changed::pressed-pill-enabled', () => this._syncPressedPill(), this);
         this._eventFilter = Clutter.Event.add_filter(null, event => this._switchPopupAnchor(event));
+        this._unwatchNotch = watchNotchRotation(() => this._queueRebuild());
         this._rebuild();
     }
 
@@ -195,7 +230,8 @@ export class SecondaryTopBarFeature {
             bar.connectObject('notify::height', () => {
                 if (bar.has_allocation()) {
                     bar._restingRect.height = bar.height;
-                    this._barHeights.set(size, bar.height);
+                    if (!bar._notchHeight)
+                        this._barHeights.set(size, bar.height);
                 }
                 this._geometryChanged();
             },
@@ -343,6 +379,8 @@ export class SecondaryTopBarFeature {
     disable() {
         this._injections?.clear();
         this._injections = null;
+        this._unwatchNotch?.();
+        this._unwatchNotch = null;
         Main.layoutManager.disconnectObject(this);
         this._settings.disconnectObject(this);
         St.ThemeContext.get_for_stage(global.stage).disconnectObject(this);

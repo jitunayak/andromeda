@@ -1,12 +1,13 @@
 // Per-user greeter export and reader with real files and no display or session bus.
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import System from 'system';
 
 import {deleteTree} from '../lib/desktopActions.js';
-import {LiveGreeterExport} from '../lib/greeterExport.js';
+import {exportGreeterBlur, exportGreeterClock, knownPaletteFields, queueCacheWrite, LiveGreeterExport} from '../lib/greeterExport.js';
 import {deriveGreeterPaletteData, greeterPaletteData, buildScheme} from '../lib/greeterScheme.js';
 import {GREETER_ROLES, MAX_IMAGE_BYTES, MAX_USER_COVER_BYTES, greeterImageFits, greeterUsersDirectory,
-    liveGreeterDirectory, paletteFromData, readGreeterUserTheme, validGreeterUid} from '../lib/greeterTheme.js';
+    liveGreeterDirectory, NEUTRAL_GREETER_PALETTE, paletteFromData, readGreeterTheme, readGreeterUserTheme, validGreeterUid} from '../lib/greeterTheme.js';
 import {Hct} from '../lib/material-color-utilities/hct/hct.js';
 import {Contrast} from '../lib/material-color-utilities/contrast/contrast.js';
 import {lstarFromArgb} from '../lib/material-color-utilities/utils/color_utils.js';
@@ -17,6 +18,19 @@ function assert(condition, message) {
     if (!condition)
         throw new Error(message);
 }
+
+// The export also writes the session's cache, and GLib reads XDG_CACHE_HOME only once. Rerun with one in the test root.
+if (!ARGV.length) {
+    const directory = GLib.dir_make_tmp('andromeda-greeter-user-test-XXXXXX');
+    const launcher = new Gio.SubprocessLauncher({flags: Gio.SubprocessFlags.NONE});
+    launcher.setenv('XDG_CACHE_HOME', `${directory}/cache`, true);
+    const child = launcher.spawnv(['gjs', '-m', Gio.File.new_for_uri(import.meta.url).get_path(), directory]);
+    child.wait(null);
+    System.exit(child.get_if_exited() ? child.get_exit_status() : 1);
+}
+const root = Gio.File.new_for_path(ARGV[0]);
+assert(root.get_path().startsWith(`${GLib.get_tmp_dir()}/andromeda-greeter-user-test-`) &&
+    GLib.get_user_cache_dir() === `${root.get_path()}/cache`, 'The greeter export test needs a cache inside its own root');
 
 const theme = {seed: 0xff4285f4, style: 'standard', contrast: 'standard', light: true};
 assert(!paletteFromData({version: 1}).exported, 'Required roles still gate shared V1 data');
@@ -47,7 +61,6 @@ for (const style of ['standard', 'vivid', 'neutral']) {
 }
 print('Per-user greeter palettes: all ink/fill pairs pass 4.5:1 across hues, styles, contrast and light/dark modes');
 
-const root = Gio.File.new_for_path(GLib.dir_make_tmp('andromeda-greeter-user-test-XXXXXX'));
 const repo = Gio.File.new_for_uri(import.meta.url).get_parent().get_parent();
 const live = root.get_child('live');
 const users = root.get_child('users');
@@ -349,6 +362,17 @@ try {
     result.dispose();
     assert(!result.cover.query_exists(null), 'Snapshot disposal is idempotent');
 
+    const clock = {face: 'bubble', color: 'teal', tone: 60};
+    setState({...record, clockStyle: clock});
+    result = await readGreeterUserTheme(uid);
+    assert(['face', 'color', 'tone'].every(key => result.clockStyle[key] === clock[key]), 'Reader returns the account clock');
+    result.dispose();
+    setState({...record, clockStyle: {...clock, face: 'x; color: red'}});
+    result = await readGreeterUserTheme(uid);
+    assert(result && result.clockStyle === null, 'An invalid clock is dropped and the account theme still loads');
+    result.dispose();
+    setState(record);
+
     write(live.get_child('state'), record.identity);
     const sharedCover = live.get_child('cover.jpg');
     const userTheme = {...theme, seed: 0xffb91d47, light: false};
@@ -413,7 +437,9 @@ try {
     const sharedPalette = greeterPaletteData(dark, light, theme, {blur: false});
     const userPalette = deriveGreeterPaletteData(theme);
     await writer.queue(sharedPalette, input, monitor, userPalette);
-    assert(requests.length === 1 && requests[0].join() === [input.get_uri(), 2560, 'cover-jpeg', 1600, 'orient', 2560].join() &&
+    assert(requests.length === 1 && requests[0].slice(1).join() === [2560, 'cover-jpeg', 1600, 'orient', 2560].join() &&
+        requests[0][0].endsWith('/artwork.jpg') && requests[0][0] !== input.get_uri() &&
+        !Gio.File.new_for_uri(requests[0][0]).get_parent().query_exists(null) &&
         [cover, sharedCover].every(file => file.load_bytes(null)[0].equal(new GLib.Bytes(jpeg)) &&
             (file.query_info('unix::mode', 0, null).get_attribute_uint32('unix::mode') & 0o777) === 0o644),
     'One monitor-sized JPEG request supplies both covers verbatim with no raw pixels or output path');
@@ -434,6 +460,298 @@ try {
     await writer.queue(sharedPalette, input, monitor, {...userPalette, theme: {...theme, light: false}});
     assert(paths(String(uid)).map(([, name]) => name).join() === 'state,palette.json,state' && writer.imageWrites === 2,
         'A theme-only update commits the new theme without rewriting either cover');
+    const clockStyle = {face: 'overlap', color: 'blue', tone: 40};
+    order.length = 0;
+    await writer.queue({...sharedPalette, clockStyle}, input, monitor, {...userPalette, clockStyle});
+    assert(paths(String(uid)).map(([, name]) => name).join() === 'state,palette.json,state' && writer.imageWrites === 2,
+        'A clock-only full export commits the new clock without rewriting either cover');
+    const sameClock = style => ['face', 'color', 'tone'].every(key => style?.[key] === clockStyle[key]);
+    assert(sameClock(JSON.parse(text(state)).clockStyle) &&
+        sameClock(JSON.parse(text(live.get_child('palette.json'))).clockStyle), 'Both destinations carry the clock');
+    const beforeClock = JSON.parse(text(state));
+    clockStyle.face = 'analog';
+    await exportGreeterClock(clockStyle);
+    const {clockStyle: patchedClock, ...patchedState} = JSON.parse(text(state));
+    delete beforeClock.clockStyle;
+    assert(sameClock(patchedClock) && JSON.stringify(patchedState) === JSON.stringify(beforeClock) &&
+        sameClock(JSON.parse(text(live.get_child('palette.json'))).clockStyle),
+    'Picking a clock patches the state and shared palette and keeps their other fields');
+    const committedClock = text(state);
+    write(state, 'pending');
+    await exportGreeterClock(clockStyle);
+    assert(text(state) === 'pending', 'Picking a clock leaves a pending export alone');
+    write(state, committedClock);
+    await writer.queue(sharedPalette, input, monitor, {...userPalette, theme: {...theme, light: false}});
+
+    // Only this account's own regular files are patched, and only their known fields are written back.
+    const sharedFile = live.get_child('palette.json');
+    const cachedFile = Gio.File.new_for_path(`${GLib.get_user_cache_dir()}/andromeda/greeter-palette.json`);
+    GLib.mkdir_with_parents(cachedFile.get_parent().get_path(), 0o700);
+    const saved = text(sharedFile);
+    const patches = [['blur', () => exportGreeterBlur(true), data => data.blur === true],
+        ['clock', () => exportGreeterClock({...clockStyle, face: 'mono'}), data => data.clockStyle?.face === 'mono']];
+    const base = {...sharedPalette, blur: false, clockStyle};
+    for (const [name, patch, patched] of patches) {
+        const reset = () => {
+            for (const file of [sharedFile, cachedFile]) {
+                if (file.query_info('standard::type', Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS, null))
+                    file.delete(null);
+            }
+            write(sharedFile, JSON.stringify(base));
+            write(cachedFile, JSON.stringify(base));
+        };
+        write(cachedFile, '{}');
+        reset();
+        await patch();
+        assert([sharedFile, cachedFile].every(file => patched(JSON.parse(text(file)))), `${name}: own palettes are patched`);
+
+        reset();
+        const secret = {password: 'secret', ssh: {key: 'private'}, wallpaperUri: 'file:///home/me/private.png'};
+        for (const file of [sharedFile, cachedFile])
+            write(file, JSON.stringify({...base, ...secret, blurry: 1}));
+        await patch();
+        const [sharedData, cachedData] = [sharedFile, cachedFile].map(file => JSON.parse(text(file)));
+        assert(patched(sharedData) && patched(cachedData) && Object.keys(sharedData).join() === Object.keys(base).join() &&
+            cachedData.wallpaperUri === secret.wallpaperUri && !('password' in cachedData) && !('ssh' in cachedData),
+        `${name}: unknown fields are dropped, and the wallpaper path stays in the private cache`);
+
+        for (const file of [sharedFile, cachedFile]) {
+            const other = file === sharedFile ? cachedFile : sharedFile;
+            const target = root.get_child('private.json');
+            const refused = async (what, unchanged) => {
+                await patch();
+                assert(unchanged() && patched(JSON.parse(text(other))),
+                    `${name}: ${what} ${file.get_basename()} is left alone and the other palette is patched`);
+            };
+            const isType = type => file.query_info('standard::type', Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS, null)
+                .get_file_type() === type;
+            reset();
+            file.delete(null);
+            write(target, JSON.stringify({...base, ...secret}));
+            file.make_symbolic_link(target.get_path(), null);
+            await refused('a linked', () => isType(Gio.FileType.SYMBOLIC_LINK) &&
+                text(target) === JSON.stringify({...base, ...secret}));
+            target.delete(null);
+
+            reset();
+            file.delete(null);
+            Gio.Subprocess.new(['mkfifo', file.get_path()], Gio.SubprocessFlags.NONE).wait_check(null);
+            await refused('a FIFO', () => isType(Gio.FileType.SPECIAL));
+
+            reset();
+            const large = `${JSON.stringify(base)}${' '.repeat(64 * 1024)}`;
+            write(file, large);
+            await refused('an oversized', () => text(file) === large);
+
+            for (const [what, path] of [['a foreign', file.get_path()], ['a foreign directory\'s', file.get_parent().get_path()]]) {
+                reset();
+                Gio.File.prototype.query_info_finish = function (result) {
+                    const info = query.call(this, result);
+                    const own = this.get_path();
+                    if ((own.startsWith('/proc/self/fd/') ? GLib.file_read_link(own) : own) === path)
+                        info.set_attribute_uint32('unix::uid', uid + 1);
+                    return info;
+                };
+                await refused(what, () => text(file) === JSON.stringify(base));
+                Gio.File.prototype.query_info_finish = query;
+            }
+        }
+        reset();
+    }
+    await exportGreeterClock(clockStyle);
+    order.length = 0;
+    await exportGreeterClock(clockStyle);
+    assert(!order.length, 'An export that already has this clock is not rewritten');
+    for (const file of [sharedFile, state, cachedFile]) {
+        const {clockStyle: _old, ...rest} = JSON.parse(text(file));
+        write(file, JSON.stringify(rest));
+    }
+    await exportGreeterClock(clockStyle);
+    assert([sharedFile, state, cachedFile].every(file => sameClock(JSON.parse(text(file)).clockStyle)),
+        'An export from before the clock gets it without a new full export');
+    assert(knownPaletteFields({...base, version: 2}) === null && knownPaletteFields({...base, primary: 'red'}) === null &&
+        knownPaletteFields([]) === null && knownPaletteFields(null) === null, 'Other versions and bad colors are not rewritten');
+
+    // Another account may open its shared directory to everyone: a full export still stays out.
+    Gio.File.prototype.query_info_finish = function (result) {
+        const info = query.call(this, result);
+        if (this.equal(live))
+            info.set_attribute_uint32('unix::uid', uid + 1);
+        return info;
+    };
+    order.length = 0;
+    await writer.queue({...sharedPalette, blur: true}, input, monitor, {...userPalette, clockStyle});
+    assert(!paths('live').length, 'A full export never writes into another account\'s shared directory');
+    Gio.File.prototype.query_info_finish = query;
+    write(sharedFile, saved);
+    await writer.queue(sharedPalette, input, monitor, {...userPalette, theme: {...theme, light: false}});
+    // A full cache write that starts while a patch is waiting to write must not be undone by it.
+    const newer = {...base, primary: '#123456', wallpaperUri: 'file:///new.png'};
+    for (const patchFirst of [true, false]) {
+        write(cachedFile, JSON.stringify({...base, wallpaperUri: 'file:///old.png'}));
+        const patchClock = () => exportGreeterClock({...clockStyle, face: 'thin'});
+        const fullWrite = () => queueCacheWrite(async () => {
+            await new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, 20, () => {
+                resolve();
+                return GLib.SOURCE_REMOVE;
+            }));
+            write(cachedFile, JSON.stringify(newer));
+        });
+        let full;
+        if (patchFirst) {
+            // Start a full write between the patch's read and its move into place, and give it time to finish first.
+            const moveNow = Gio.File.prototype.move_async;
+            Gio.File.prototype.move_async = function (dest, ...args) {
+                if (!dest.equal(cachedFile)) {
+                    moveNow.call(this, dest, ...args);
+                    return;
+                }
+                full = fullWrite();
+                GLib.timeout_add(GLib.PRIORITY_DEFAULT, 80, () => {
+                    moveNow.call(this, dest, ...args);
+                    return GLib.SOURCE_REMOVE;
+                });
+            };
+            await patchClock();
+            Gio.File.prototype.move_async = moveNow;
+            await full;
+        } else {
+            full = fullWrite();
+            await Promise.all([full, patchClock()]);
+        }
+        const result = JSON.parse(text(cachedFile));
+        assert(result.primary === newer.primary && result.wallpaperUri === newer.wallpaperUri,
+            'A clock patch never brings back the previous palette or wallpaper');
+        assert(patchFirst || result.clockStyle.face === 'thin', 'A patch after a full write keeps both');
+    }
+
+    for (const bad of [{identity: 'nope', theme}, {identity: 'a'.repeat(64), theme: {...theme, seed: -1}}]) {
+        write(state, JSON.stringify(bad));
+        await exportGreeterClock(clockStyle);
+        assert(text(state) === JSON.stringify(bad), 'An invalid state waits for a full export');
+    }
+    write(state, JSON.stringify({identity: 'a'.repeat(64), theme: {...theme, extra: {secret: 1}}, note: 'x'}));
+    await exportGreeterClock(clockStyle);
+    assert(text(state) === JSON.stringify({identity: 'a'.repeat(64), theme, clockStyle}), 'A state patch keeps known fields only');
+
+    // GDM reads the palette synchronously: it must neither block nor follow what replaced the file.
+    const neutral = () => {
+        const {palette: read, exported} = readGreeterTheme(live.get_path());
+        return !exported && JSON.stringify(read) === JSON.stringify(NEUTRAL_GREETER_PALETTE);
+    };
+    const good = JSON.stringify(sharedPalette);
+    write(sharedFile, good);
+    assert(readGreeterTheme(live.get_path()).exported &&
+        JSON.stringify(readGreeterTheme(live.get_path()).palette) === JSON.stringify(paletteFromData(sharedPalette).palette),
+    'A normal palette reads as before');
+    const elsewhere = root.get_child('elsewhere.json');
+    write(elsewhere, good);
+    sharedFile.delete(null);
+    sharedFile.make_symbolic_link(elsewhere.get_path(), null);
+    assert(neutral(), 'GDM ignores a linked palette');
+    sharedFile.delete(null);
+    Gio.Subprocess.new(['mkfifo', sharedFile.get_path()], Gio.SubprocessFlags.NONE).wait_check(null);
+    assert(neutral(), 'GDM ignores a FIFO without waiting for a writer');
+    sharedFile.delete(null);
+    write(sharedFile, `${good}${' '.repeat(64 * 1024)}`);
+    assert(neutral(), 'GDM ignores an oversized palette');
+    write(sharedFile, good);
+    const queryInfo = Gio.File.prototype.query_info;
+    Gio.File.prototype.query_info = function (...args) {
+        const info = queryInfo.apply(this, args);
+        if (this.get_path().startsWith('/proc/self/fd/'))
+            info.set_attribute_uint32('unix::uid', uid + 1);
+        return info;
+    };
+    assert(neutral(), "GDM ignores a palette that isn't its directory owner's");
+    Gio.File.prototype.query_info = queryInfo;
+    elsewhere.delete(null);
+
+    // Swap the wallpaper's path while it is decoded: the published image is still the decoded one.
+    const swapped = root.get_child('swapped.jpg');
+    const hidden = root.get_child('hidden.txt');
+    write(hidden, 'private text');
+    write(root.get_child('real.jpg'), jpeg);
+    swapped.make_symbolic_link(root.get_child('real.jpg').get_path(), null);
+    let decoded;
+    onSpawn = () => {
+        onSpawn = null;
+        decoded = Gio.File.new_for_uri(requests.at(-1)[0]).load_contents(null)[1];
+        swapped.delete(null);
+        swapped.make_symbolic_link(hidden.get_path(), null);
+    };
+    const swapWriter = new LiveGreeterExport(message => warnings.push(message));
+    await swapWriter.queue(sharedPalette, swapped, monitor, userPalette);
+    assert(decoded.join() === jpeg.join() && live.get_child('wallpaper').load_contents(null)[1].join() === jpeg.join() &&
+        !warnings.length, 'A linked wallpaper exports, and swapping it during the decode publishes nothing else');
+    assert(!Gio.File.new_for_uri(requests.at(-1)[0]).get_parent().query_exists(null), 'The private wallpaper copy is removed');
+    // A FIFO that replaces the wallpaper after its type check keeps the open stuck, like a network mount that is gone.
+    const pause = ms => new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
+        resolve();
+        return GLib.SOURCE_REMOVE;
+    }));
+    const stuck = root.get_child('stuck.jpg');
+    write(stuck, jpeg);
+    const infoFinish = Gio.File.prototype.query_info_finish;
+    let replaced = false;
+    Gio.File.prototype.query_info_finish = function (result) {
+        const info = infoFinish.call(this, result);
+        if (!replaced && this.equal(stuck)) {
+            replaced = true;
+            stuck.delete(null);
+            Gio.Subprocess.new(['mkfifo', stuck.get_path()], Gio.SubprocessFlags.NONE).wait_check(null);
+        }
+        return info;
+    };
+    const stuckWriter = new LiveGreeterExport(message => warnings.push(message));
+    const nextWriter = new LiveGreeterExport(message => warnings.push(message));
+    let stuckDone = false, nextDone = false, ticks = 0;
+    const ticker = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 10, () => {
+        ticks++;
+        return GLib.SOURCE_CONTINUE;
+    });
+    const stuckExport = stuckWriter.queue(sharedPalette, stuck, monitor, userPalette).then(() => (stuckDone = true));
+    const nextExport = nextWriter.queue(sharedPalette, swapped, monitor, userPalette).then(() => (nextDone = true));
+    await pause(400);
+    Gio.File.prototype.query_info_finish = infoFinish;
+    assert(replaced && !stuckDone && !nextDone && ticks >= 10, `The main loop runs while the open is stuck, got ${ticks} ticks`);
+    swapped.delete(null);
+    swapped.make_symbolic_link(root.get_child('real.jpg').get_path(), null);
+    const imagesBefore = nextWriter.imageWrites;
+    live.get_child('state').delete(null);
+    stuckWriter.disable();
+    await Promise.race([Promise.all([stuckExport, nextExport]), pause(5000)]);
+    assert(stuckDone && nextDone && nextWriter.imageWrites > imagesBefore && !warnings.length,
+        'Canceling a stuck export lets the next one through');
+    // Let the stuck open return, and check that nothing keeps its file.
+    const holdsStuck = () => {
+        const children = Gio.File.new_for_path('/proc/self/fd').enumerate_children('standard::name,standard::symlink-target',
+            Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS, null);
+        let held = false;
+        for (let info; (info = children.next_file(null));)
+            held ||= info.get_symlink_target() === stuck.get_path();
+        children.close(null);
+        return held;
+    };
+    const fifoWriter = GLib.open(stuck.get_path(), 0o4001, 0); // O_WRONLY | O_NONBLOCK
+    assert(fifoWriter >= 0, 'The abandoned open is still waiting for a writer');
+    GLib.close(fifoWriter);
+    await pause(200);
+    assert(!holdsStuck(), 'An abandoned open closes its file when it returns');
+    // A FIFO that was there from the start is refused without waiting.
+    await nextWriter.queue(sharedPalette, stuck, monitor, userPalette);
+    assert(warnings.length === 1 && warnings.pop().includes('not a regular file'), 'A FIFO wallpaper is rejected');
+    GLib.source_remove(ticker);
+    nextWriter.disable();
+    print('Greeter export: a stuck wallpaper open leaves the main loop running and can be canceled PASS');
+
+    write(sharedFile, saved);
+    await swapWriter.queue(sharedPalette, input, monitor, {...userPalette, theme: {...theme, light: false}});
+    swapWriter.disable();
+    print('Greeter reads: palette links, FIFOs, size and owner, cache write order and a swapped wallpaper PASS');
+
+    print('Greeter export patches: ownership, links, FIFOs, size, unknown fields and older exports PASS');
+
     const limit = input.open_readwrite(null);
     limit.truncate(MAX_IMAGE_BYTES + 1, null);
     limit.close(null);
@@ -487,7 +805,8 @@ try {
     };
     await writer.queue(sharedPalette, input, monitor, userPalette);
     const latest = await writer._artworkSource(next, monitor, null);
-    assert(requests.at(-1)[0] === next.get_uri() && JSON.parse(text(state)).identity === latest.identity &&
+    await latest.artwork.dispose();
+    assert(requests.at(-1)[0].endsWith('/next.jpg') && JSON.parse(text(state)).identity === latest.identity &&
         writer.imageWrites === 2, 'A wallpaper queued during a decode commits last with its own identity');
 
     GLib.setenv('ANDROMEDA_PROBE_GREETER_USERS_DIR', root.get_child('missing').get_path(), true);

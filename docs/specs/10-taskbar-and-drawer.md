@@ -1629,3 +1629,10 @@ Measured 2026-12-16 in a headless shell at 1.667, two runs, malloc in use after 
 
 ### Order and size
 Part 2 first: it is small and stands alone. Part 1 is mostly deletion, but it touches about ten features and some 25 probe steps, so it gets its own branch and a full sweep.
+
+## Rev — Opening the drawer while the overview is still opening (user, 2026-12-29)
+Stock `Overview.hide()` waits for a running open to finish, so the overview kept opening behind the drawer and only then closed.
+- `_cutOverviewOpening()` ends the running open right after `hide()`. The overview closes from where it is while the sheet opens, with the
+  launcher or Super, after a click, a shortcut or a released swipe, and with desks on or off.
+- Unchanged: typing in the overview opens the drawer over it (Rev 26), and Ctrl+click keeps the overview.
+- Probe `drawerDuringOverview`: the overview never opens further once the drawer is open, and the drawer keeps its input after `hidden`.

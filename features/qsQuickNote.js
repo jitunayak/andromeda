@@ -169,8 +169,19 @@ export class QSQuickNote {
         card.set({opacity: 0, scale_x: 0.94, scale_y: 0.94});
         card.show();
         this._focusInterrupted = false;
-        // A null-stage filter sees client presses too, before picking. Let every
-        // outside press reach its target, even when that target is a Wayland window.
+        // Let every outside press reach its target. The filter sees no press on a client window:
+        // only a grab would, and it would block Super+V and dictation while typing here. Such a
+        // press takes the stage's key focus away instead.
+        let focused = false;
+        global.stage.connectObject('notify::key-focus', stage => {
+            const focus = stage.get_key_focus();
+            const buttons = Clutter.ModifierType.BUTTON1_MASK | Clutter.ModifierType.BUTTON2_MASK |
+                Clutter.ModifierType.BUTTON3_MASK;
+            if (!focus && focused && global.get_pointer()[2] & buttons)
+                this.close();
+            else
+                focused = !!focus && card.contains(focus);
+        }, this._card);
         this._filter = Clutter.Event.add_filter(null, event => {
             if (event.type() === Clutter.EventType.KEY_PRESS) {
                 if (event.get_key_symbol() === Clutter.KEY_Escape) {
@@ -260,6 +271,7 @@ export class QSQuickNote {
         if (this._filter !== undefined && this._filter !== null)
             Clutter.Event.remove_filter(this._filter);
         this._filter = null;
+        global.stage.disconnectObject(this._card);
         this._open = false;
         this.editor.endEditing();
         const card = this._card;

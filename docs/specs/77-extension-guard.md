@@ -71,6 +71,7 @@ The value is the text after "Andromeda already has" in the messages below.
 | `hidetopbar@mathieu.bidon.ca` | Hide Top Bar | its own top bar |
 | `in-picture@filiprund.cz` | In Picture | Picture-in-Picture |
 | `weatheroclock@CleoMenezesJr.github.io` | Weather O'Clock | its own clock |
+| `aurora-topbar@aurorasilicon.org` | Aurora Top Bar | its own clock and notch support |
 
 Display names come from the extension's `metadata.name` when it is installed, else the Name
 column (keep it in the table as `{name, has, keys?}`).
@@ -634,3 +635,14 @@ with animations off or Reduce motion).
 ## Rev 6. Blur my Shell frosted glass hint (2026-12-15)
 
 `BLOCKED_EXTENSIONS['blur-my-shell@aunetx']` gains a `hint` pointing to `frosted-glass-enabled`. When Frosted glass is off, Blur my Shell's blocked notice appends the hint with an Open Settings action to `appearance/frosted-glass` and records `frosted-glass-hint` in `extension-warnings-shown`. Users whose Blur my Shell was already off get a one-time notice pointing to the same row, skipped when a blocked notice with the hint is pending or already shown. See `docs/specs/136-frosted-glass.md`.
+
+## Rev 7. Aurora Top Bar (2026-12-29, public issue 6 by jitunayak; user decision)
+
+Aurora Silicon's Linux for Apple silicon Macs turns `aurora-topbar@aurorasilicon.org` on by default. Around a notch it swaps the date
+menu's content for its own date and time, so Andromeda's clock, weekday and weather went missing. It is now always blocked, like
+Weather O'Clock. **Ship this only together with spec 166 (notch support):** without either one, the notch can cover top bar items.
+- **Notifications:** with Aurora loaded first, the notification dot sits in Aurora's box, so the item Andromeda removes beside
+  it is Aurora's time label, not GNOME's spacer. Turning notifications off puts the item back in first place in the box it
+  came from, instead of beside the stock clock, which isn't in Aurora's box.
+- **Known limit:** the guard doesn't run on the login screen, where Aurora locks its extension on through dconf.
+- **Known limit:** its extra space at the screen's rounded corners is gone; spec 166 doesn't have that.

@@ -60,6 +60,8 @@ const WIDTH = 360;
 const SHEET_PADDING = 6;
 const INNER_WIDTH = WIDTH - 2 * SHEET_PADDING;
 const RESULTS_MAX_HEIGHT = 420;
+// The emoji groups' strip (.quick-insert-tabs): 30 px buttons under 8 px of padding.
+const EMOJI_TABS_HEIGHT = 38;
 const CHARACTER_COLUMNS = 7;
 const CHARACTER_ROW_HEIGHT = 48;
 const CHARACTER_HEADER_HEIGHT = 32;
@@ -601,7 +603,9 @@ export class QuickInsertFeature {
         this._scroll.height = height;
         this._listCap = cap;
         this._characterViewport = height;
-        this._positionSheet(chrome + height);
+        const strip = this._tabs ? 0 : EMOJI_TABS_HEIGHT * scale;
+        this._positionSheet(chrome + height,
+            Math.min(chrome + strip + RESULTS_MAX_HEIGHT * scale, area.height - 32 * scale));
     }
 
     _registerGlass(update) {
@@ -614,9 +618,9 @@ export class QuickInsertFeature {
         }}));
     }
 
-    _positionSheet(total) {
+    _positionSheet(total, tallest = total) {
         const scale = this._scale();
-        positionSheet(this._surfaces, this._sheet, this._placement, this._placement.width, scale, total);
+        positionSheet(this._surfaces, this._sheet, this._placement, this._placement.width, scale, total, tallest);
     }
 
     _buildCategoryTabs() {

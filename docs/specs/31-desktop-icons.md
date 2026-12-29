@@ -2170,3 +2170,24 @@ the pointer went straight from one file to the next and stopped: the press went 
 leave the desktop. With two monitors that failed most runs of the drag probe. `inputEnabled` is now reported when the frame
 callback for the region's frame arrives (reason `input`). A display round trip isn't enough: Mutter can answer it while the
 commit still waits for the GPU. An in-place re-arm keeps its open region and is ready at once.
+
+## Rev 47 — Files get their own previews, and Space opens one (user, 2026-12-29)
+
+**Icon previews.** The desktop only read `thumbnail::path`, and only Files made those, for folders it had shown. A photo or
+video dropped on the desktop kept its generic icon. `lib/desktopThumbnails.js` now makes missing previews with
+`GnomeDesktop.DesktopThumbnailFactory` (256 px, shared cache, two at a time) after each scan. This replaces the Look
+section's `thumbnail::path` rule.
+- A file changed in the last 2 s waits, so a copy in progress isn't previewed half-written.
+- An edited file keeps its old picture until the new one is ready. A broken file is recorded in the cache and not retried.
+- The icon is a pixbuf, not a `Gio.FileIcon`: St stretches a file icon to a square and caches it by path for the session.
+  Wide and tall pictures are centered on a transparent square.
+
+**Space.** Space on a focused file opens Files' previewer (Sushi, `org.gnome.NautilusPreviewer2.ShowFile` with an activation
+token), which shows images, PDFs, text, video, audio and more. Space or Escape closes it and the keyboard returns to the icon. Apps
+and launchers ignore Space. Sushi is a `Recommends`; without it a notification says what to install. The user asked for this
+during the feature freeze.
+- Known limits: arrow keys inside the preview don't move to the next desktop file, and holding Space for about a second
+  opens the preview and closes it again.
+
+**Tests.** `tools/desktop-thumbnails-test.js`, and the probe step `desktopPreviews` (photo, video, edited photo, and Space on a
+photo, a PDF and a text file).

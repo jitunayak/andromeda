@@ -49,7 +49,30 @@ for (const length of [7.99, 8, 25, 80]) {
     assert(keepMarkupMark(mark) === (length >= 8), '8 px arrow cutoff');
 }
 
-for (const tool of ['box', 'redact']) {
+for (const length of [7.99, 8, 80]) {
+    const mark = {tool: 'line', points: [[2, 4], [2, 4 + length]]};
+    equal(markupSegments(mark), [mark.points], 'a line is one segment between the input endpoints');
+    assert(keepMarkupMark(mark) === (length >= 8), '8 px line cutoff');
+}
+
+for (const [a, b] of [[[10, 20], [14, 24]], [[900, 40], [100, 640]], [[0, 0], [5120, 2880]], [[5, 5], [5, 90]], [[7, 7], [7, 7]]]) {
+    const oval = markupSegments({tool: 'oval', points: [a, b]});
+    const x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2;
+    const rx = Math.abs(a[0] - b[0]) / 2, ry = Math.abs(a[1] - b[1]) / 2;
+    equal(oval.at(-1)[1], oval[0][0], 'oval closes on its first point');
+    assert(oval.flat(2).every(Number.isFinite), 'oval points are finite, even for a flat or empty drag');
+    for (let i = 1; i < oval.length; i++)
+        equal(oval[i - 1][1], oval[i][0], 'oval segments have no gap');
+    if (rx && ry) {
+        for (const [p, q] of oval) {
+            assert(Math.abs(Math.hypot((p[0] - x) / rx, (p[1] - y) / ry) - 1) < 1e-9, 'oval points lie on the ellipse');
+            const middle = Math.hypot(((p[0] + q[0]) / 2 - x) / rx, ((p[1] + q[1]) / 2 - y) / ry);
+            assert((1 - middle) * Math.max(rx, ry) <= 0.1 + 1e-9, 'oval stays within 0.1 px of the ellipse');
+        }
+    }
+}
+
+for (const tool of ['box', 'oval', 'redact']) {
     assert(!keepMarkupMark({tool, points: [[10, 10], [20, 13.9]]}), 'short rectangle height is rejected');
     assert(!keepMarkupMark({tool, points: [[10, 10], [6.1, 1]]}), 'short rectangle width is rejected');
     assert(keepMarkupMark({tool, points: [[10, 10], [6, 6]]}), '4 px sides survive a reversed drag');

@@ -66,7 +66,7 @@ Spec 69 (2026-11-16) puts ChromeOS's desk button on the top bar: the current des
 
 Spec 71 (2026-11-18) strengthens the top bar scrim over busy wallpapers: when the bar region's adjacent-pixel luminance difference is at least 0.03 (star trails), the 70 dp SysUiScrim becomes a 96 dp black gradient at 55% with a smoothstep fade. Googlebook has no equivalent; it keeps the fixed SysUiScrim.
 
-Spec 115 (2026-12-06) adds lock screen clock styles: ten original faces (Adwaita Sans/Mono, analog, weather, and bundled OFL Caveat and Fredoka), Android's nine clock colors with a tone slider (the Small size was removed in Rev 1, 2026-12-16), picked on the Lock & Login preferences page. Lock screen only; the login screen keeps the default clock.
+Spec 115 (2026-12-06) adds lock screen clock styles: ten original faces (Adwaita Sans/Mono, analog, weather, and bundled OFL Caveat and Fredoka), Android's nine clock colors with a tone slider (the Small size was removed in Rev 1, 2026-12-16), picked on the Lock & Login preferences page. Rev 2 (2026-12-29) uses the same clock on the login screen, for the last signed-in account.
 
 [Spec 133](133-stock-api-check.md) (2026-12-14) is dev tooling: it checks Andromeda's stock Shell imports, patched methods and private-field writes against the stock JS of each supported GNOME version, lists what changed in the patched stock code between versions, and runs from a systemd user unit when gnome-shell updates. Nothing ships in the extension. Check: `python3 -I tools/stock-check/check.py`.
 
@@ -158,6 +158,8 @@ GNOME, Material, public videos and help pages); never a local copy of a propriet
 [Spec 158](158-drawer-search-switches.md) (2026-12-21, user lifted the freeze for these three) adds switches for open windows, desks and keyboard shortcuts in app drawer search and groups every search switch under one Search results row.
 
 [Spec 165](165-notification-history.md) (2026-12-29, user lifted the freeze for this one) adds a 7-day notification history for this computer and the phone, off by default, opened from the tray's footer, where it replaces the settings button. Check: `gjs -m tools/notification-history-test.js`.
+
+[Spec 166](166-notch.md) (2026-12-29, user lifted the freeze for this one) keeps the top bar clear of a MacBook's notch when Asahi shows it. Check: `gjs -m tools/notch-test.js`.
 
 [Spec 160](160-picture-in-picture.md) (2026-12-22, user lifted the freeze for this one) keeps a browser's Picture-in-Picture window on top and on every desk, and resizes it with two fingers, with Android's tilt while they twist. Replaces In Picture. Check: `gjs -m tools/picture-in-picture-test.js`.
 

@@ -23,6 +23,8 @@ const center = Clutter.ActorAlign.CENTER;
 export const leavingChips = new Set();
 const leavingPanels = new Map();
 const chipLostPanels = new Set();
+// Surfaces of both share panels, whose grabs give way to each other.
+const shareSurfaces = new WeakSet();
 
 export const QuickShareChip = GObject.registerClass(
 class QuickShareChip extends PanelMenu.Button {
@@ -158,6 +160,7 @@ export class QuickSharePanelBase {
         this.actor = new ShadowedBoxLayout({orientation: vertical, style_class: 'andromeda-quick-share-panel',
             visible: false, reactive: true, can_focus: true, accessible_name: 'Swoop Share',
             accessible_role: Atk.Role.PANEL});
+        shareSurfaces.add(this.actor);
         this._buildOrDestroy(() => this._buildActor());
     }
 
@@ -498,7 +501,9 @@ export class QuickSharePanelBase {
             return;
         const opening = !this.isOpen;
         const receive = this._direction === 'Receiving';
-        if (receive && !this._grab && global.stage.get_grab_actor())
+        // An open send panel's grab doesn't block a receive: _onShow() hides that panel.
+        const grabActor = global.stage.get_grab_actor();
+        if (receive && !this._grab && grabActor && !shareSurfaces.has(grabActor))
             return;
         if (opening)
             this._onShow?.();
@@ -513,21 +518,24 @@ export class QuickSharePanelBase {
         this._unfocused = false;
         if (opening)
             this._open();
-        if (receive && !this._grab) {
+        // Without a grab, Mutter hands a press on a client window straight to the client,
+        // before the filter below, and the panel stays open.
+        if (!this._grab) {
             this._grab = Main.pushModal(this.actor, {actionMode: Shell.ActionMode.POPUP});
-            this._chip.add_accessible_state(Atk.StateType.EXPANDED);
+            if (receive)
+                this._chip.add_accessible_state(Atk.StateType.EXPANDED);
         }
         if (!focus || !this.actor.contains(focus))
             (keyboard ? this._focusOnShow() : this.actor).grab_key_focus();
         if (this._filter)
             return;
-        // Pick before dispatch so this also sees presses on Wayland clients.
+        // The grab sends every press to the panel, so pick what is under it.
         this._filter = Clutter.Event.add_filter(null, event => {
             if (!this._chip)
                 return Clutter.EVENT_PROPAGATE;
             if ([Clutter.EventType.BUTTON_PRESS, Clutter.EventType.TOUCH_BEGIN].includes(event.type())) {
                 const target = global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, ...event.get_coords());
-                // The receive grab routes presses on the chip to the panel.
+                // The grab routes presses on the chip to the panel.
                 if (this._grab && target && this._chip.contains(target) &&
                     (event.type() === Clutter.EventType.TOUCH_BEGIN || event.get_button() === Clutter.BUTTON_PRIMARY)) {
                     this.hide();
@@ -535,6 +543,10 @@ export class QuickSharePanelBase {
                 }
                 if (!target || (!this.actor.contains(target) && !this._chip.contains(target)))
                     this.hide();
+                // The client gets the release, so Shell would keep waiting for it and lose the next click.
+                // Like a menu, closing over a window or the desktop doesn't also click in it.
+                if (target && global.window_group.contains(target))
+                    return Clutter.EVENT_STOP;
             }
             return Clutter.EVENT_PROPAGATE;
         });

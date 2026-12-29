@@ -11,7 +11,7 @@ import {readGreeterTheme, NEUTRAL_GREETER_PALETTE, greeterTint, greeterImageFits
 import {LiveGreeterExport} from '../lib/greeterExport.js';
 import {buildScheme, greeterPaletteData} from '../lib/greeterScheme.js';
 import {BOUNCER_DIM, curtainDim} from '../lib/lockCurtainDim.js';
-import {clockRowsGeometry} from '../lib/lockClockGeometry.js';
+import {clockRowsGeometry, readClockSettings} from '../lib/lockClockGeometry.js';
 import {linearized} from '../lib/material-color-utilities/utils/color_utils.js';
 import {resolveWallpaper, wallpaperIdentity} from '../lib/wallpaper.js';
 import {decodeImage} from '../lib/widgets/imageData.js';
@@ -1695,7 +1695,8 @@ print('Greeter snapshots: safe disposal after external cleanup or a deletion err
             const exported = readGreeterTheme();
             assert(exported.exported && !exported.artworkRejected && exported.palette.signIn === updated.primary &&
                 exported.shellTheme.seed === updated.theme.seed, 'A cropped portrait must publish the current palette');
-            assert(coverInputs.length === 1 && coverInputs[0] === portrait.get_uri() && !warnings.length &&
+            assert(coverInputs.length === 1 && coverInputs[0].endsWith('/portrait.png') &&
+                coverInputs[0] !== portrait.get_uri() && !warnings.length &&
                 writer.imageWrites === 1 && exported.wallpaper?.equal(wallpaper) && exported.cover?.equal(cover),
             'The portrait must export both greeter images successfully');
             const [format, width, height] = GdkPixbuf.Pixbuf.get_file_info(cover.get_path());
@@ -1712,7 +1713,7 @@ print('Greeter snapshots: safe disposal after external cleanup or a deletion err
             const rejected = readGreeterTheme();
             assert(rejected.artworkRejected && rejected.palette.signIn === palette.primary &&
                 rejected.shellTheme.seed === palette.theme.seed, 'A rejected cover still publishes the current palette');
-            assert(coverInputs.length === 2 && coverInputs[1] === wide.get_uri() &&
+            assert(coverInputs.length === 2 && coverInputs[1].endsWith('/wide.png') &&
                 warnings.length === 1 && warnings[0].includes('dimensions are too large') &&
                 writer.imageWrites === 1 && wallpaper.query_exists(null) && cover.query_exists(null) &&
                 !rejected.wallpaper && !rejected.cover,
@@ -1765,6 +1766,11 @@ print('Live greeter export: oversize wallpaper publishes its palette without wri
     const writes = [], live = [];
     let blur = false, cached, livePalette, liveWallpaper, cacheWrite;
     let greeterWrites = Promise.resolve();
+    const clockKeys = {'lock-clock-face': 'overlap', 'lock-clock-color': 'auto', 'lock-clock-tone': 75};
+    const exportGreeterClock = value => greeterWrites = greeterWrites.then(() => {
+        cached = {...cached, clockStyle: value};
+        livePalette = {...livePalette, clockStyle: value};
+    });
     const exportGreeterBlur = value => greeterWrites = greeterWrites.then(() => {
         cached = {...cached, blur: value};
         livePalette = {...livePalette, blur: value};
@@ -1772,6 +1778,7 @@ print('Live greeter export: oversize wallpaper publishes its palette without wri
     const main = {sessionMode: {currentMode: 'user'},
         layoutManager: {primaryMonitor: {width: 1366, height: 768}, primaryIndex: 0}};
     const Feature = new Function('isUserSession', 'Gio', 'GLib', 'Main', 'global', 'greeterPaletteData', 'writeText', 'exportGreeterBlur',
+        'exportGreeterClock', 'readClockSettings', 'queueCacheWrite',
         'const colorWrites = {pending: Promise.resolve()};\n' +
         source.slice(source.indexOf('let appReachWrites'), source.indexOf('const seedCache')) +
         `return class {${source.slice(source.indexOf('    _trackWork('), source.indexOf('    async _apply()'))}
@@ -1783,12 +1790,12 @@ print('Live greeter export: oversize wallpaper publishes its palette without wri
                 await cacheWrite;
             cached = JSON.parse(json);
             writes.push(cached);
-        }, exportGreeterBlur);
+        }, exportGreeterBlur, exportGreeterClock, readClockSettings, write => write());
     const feature = new Feature();
     const inputs = {generation: {}, wallpaperUri: 'file:///wallpaper.png', seed: 1,
         shellStyle: 'tonal-spot', contrast: 'standard', isLight: false};
     Object.assign(feature, {_enabled: true, _applyGeneration: inputs.generation,
-        _settings: {get_boolean: () => blur},
+        _settings: {get_boolean: () => blur, get_string: key => clockKeys[key], get_int: key => clockKeys[key]},
         _liveGreeter: {queue: (palette, file) => greeterWrites = greeterWrites.then(() => {
             live.push(palette);
             livePalette = palette;
@@ -1799,6 +1806,8 @@ print('Live greeter export: oversize wallpaper publishes its palette without wri
     await feature.whenIdle();
     assert(cached.blur === false && live.at(-1).blur === false,
         'the first theme apply must export the current switch to cache and live assets');
+    assert([cached, live.at(-1)].every(({clockStyle}) => clockStyle.face === 'overlap' && clockStyle.color === 'auto' &&
+        clockStyle.tone === 75), 'the full export must carry the lock screen clock');
     for (const value of [true, false, true]) {
         const before = writes.length;
         const dedupe = feature._greeterExport;
@@ -1820,12 +1829,15 @@ print('Live greeter export: oversize wallpaper publishes its palette without wri
     blur = false;
     const exporting = feature._exportGreeterPalette(palette, palette, inputs);
     blur = true;
+    clockKeys['lock-clock-face'] = 'analog';
     await exportGreeterBlur(blur);
     finishCacheWrite();
     await exporting;
     await feature.whenIdle();
     assert(cached.blur === true && livePalette.blur === true,
         'a toggle after capture must patch both palettes after the stale full export');
+    assert(cached.clockStyle.face === 'analog' && livePalette.clockStyle.face === 'analog',
+        'a clock picked after capture must patch both palettes after the stale full export');
     cacheWrite = null;
 
     const directory = Gio.File.new_for_path(GLib.dir_make_tmp('andromeda-slideshow-test-XXXXXX'));
@@ -1896,7 +1908,8 @@ print('Greeter full export: current blur, unchanged dedupe, subsequent full expo
         _loadGeneration: {}, _features: new Map(), _settingsSignals: [],
         _syncFilesComputer() {},
         _settings: {get_boolean(key) { return key === 'popup-blur-enabled' ? blur : true; }, connect(signal, callback) {
-            assert(signal === 'changed::popup-blur-enabled', 'the owner must watch the master switch');
+            assert(signal === 'changed::popup-blur-enabled' || signal.startsWith('changed::lock-clock-'),
+                'the owner must watch the master switch and the lock screen clock');
             callbacks.push(callback);
             return callbacks.length;
         }}});
@@ -1905,7 +1918,7 @@ print('Greeter full export: current blur, unchanged dedupe, subsequent full expo
         source.slice(start, source.indexOf('        this._syncFeatures();', start))).call(extension, main,
         class { active = false; destroy() {} }, class { enable() {} disable() {} }, () => true,
         class { enable() {} disable() {} }, {});
-    assert(callbacks.length === 1 && extension._settingsSignals[0] === 1,
+    assert(callbacks.length === 4 && extension._settingsSignals.join() === '1,2,3,4',
         'the toggle listener must belong to the extension and be tracked for disable');
     for (const value of [false, true, false]) {
         blur = value;

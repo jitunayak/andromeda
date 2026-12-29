@@ -1519,4 +1519,102 @@ async function desktopAppDrop(ext, check) {
     check('desktop-app-drop: no CRITICAL or JS ERROR', !errors.length, errors);
 }
 
-export {desktopAppDrop, desktopGroupDrag, desktopIcons, desktopLaunchMotion, untrustedLauncher};
+// New files get their own previews, and Space opens and closes Files' previewer.
+async function desktopPreviews(ext, check) {
+    const expect = (name, passed, detail) => check(`desktop-previews: ${name}`, passed, detail);
+    const isolated = GLib.getenv('GSETTINGS_BACKEND') === 'keyfile';
+    expect('isolated settings backend', isolated);
+    if (!isolated)
+        return;
+    const {default: Cairo} = await import('cairo');
+    const {default: GdkPixbuf} = await import('gi://GdkPixbuf');
+    const feature = await featureReady(ext, 'desktop');
+    await feature.ready;
+    const settings = ext.stateObj._settings;
+    const saved = settings.get_user_value('desktop-icons-enabled');
+    const names = ['probe-photo.png', 'probe-clip.webm', 'probe-page.pdf', 'probe-note.txt'];
+    const [photo, clip, page, note] = names;
+    const child = name => feature.directory.get_child(name);
+    const item = name => feature._store.items.find(value => value.type === 'file' && value.name === name);
+    const actor = name => feature._actors.get(item(name));
+    const icon = name => actor(name)?._content._desktopIcon?.gicon;
+    const paint = (name, red, blue) => {
+        const surface = new Cairo.ImageSurface(Cairo.Format.ARGB32, 640, 400);
+        const cr = new Cairo.Context(surface);
+        cr.setSourceRGB(red, 0.2, blue);
+        cr.paint();
+        cr.$dispose();
+        surface.writeToPNG(child(name).get_path());
+    };
+    const seat = global.stage.context.get_backend().get_default_seat();
+    const keyboard = seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+    const key = async (value, held = 40) => {
+        keyboard.notify_keyval(GLib.get_monotonic_time(), value, Clutter.KeyState.PRESSED);
+        await wait(held);
+        keyboard.notify_keyval(GLib.get_monotonic_time(), value, Clutter.KeyState.RELEASED);
+    };
+    const previewer = () => global.get_window_actors().map(value => value.meta_window)
+        .find(window => (window.get_wm_class() ?? '').includes('NautilusPreviewer'));
+    try {
+        settings.set_boolean('desktop-icons-enabled', true);
+        paint(photo, 0.9, 0.1);
+        const pdf = new Cairo.PDFSurface(child(page).get_path(), 300, 400);
+        const cr = new Cairo.Context(pdf);
+        cr.rectangle(40, 40, 200, 120);
+        cr.fill();
+        cr.showPage();
+        cr.$dispose();
+        pdf.finish();
+        child(note).replace_contents(new TextEncoder().encode('note'), null, false, Gio.FileCreateFlags.NONE, null);
+        const gst = GLib.find_program_in_path('gst-launch-1.0');
+        if (gst)
+            await new Promise(resolve => Gio.Subprocess.new([gst, '-q', 'videotestsrc', 'num-buffers=60', '!',
+                'video/x-raw,width=640,height=360', '!', 'vp8enc', '!', 'webmmux', '!', 'filesink',
+                `location=${child(clip).get_path()}`], Gio.SubprocessFlags.NONE).wait_async(null, resolve));
+        else
+            log('desktop-previews: video SKIP gst-launch-1.0 is not installed');
+        for (const name of gst ? [photo, clip] : [photo])
+            expect(`${name} shows its picture`, await poll(() => icon(name) instanceof GdkPixbuf.Pixbuf, 15000, 50), String(icon(name)));
+        expect('a text file keeps its icon', !!icon(note) && !(icon(note) instanceof GdkPixbuf.Pixbuf));
+        await paintFrame();
+        if (mode === 'shots')
+            await shot('desktop-previews', global.stage, 0);
+        const first = icon(photo);
+        paint(photo, 0.1, 0.9);
+        expect('an edited photo gets its new picture', await poll(() => icon(photo) instanceof GdkPixbuf.Pixbuf &&
+            icon(photo) !== first, 15000, 50));
+
+        if (!GLib.file_test('/usr/share/dbus-1/services/org.gnome.NautilusPreviewer.service', GLib.FileTest.EXISTS)) {
+            log('desktop-previews: Space SKIP Sushi is not installed');
+            return;
+        }
+        for (const name of [photo, page, note]) {
+            actor(name).grab_key_focus();
+            feature.select(item(name));
+            await key(Clutter.KEY_space);
+            expect(`Space previews ${name} with the keyboard focus`, await poll(() => previewer()?.has_focus() &&
+                previewer().title === name, 15000, 50), {title: previewer()?.title, focus: global.display.focus_window?.title});
+            await wait(700);
+            if (mode === 'shots')
+                await shot(`desktop-preview-${name}`, global.stage, 0);
+            await key(Clutter.KEY_space);
+            expect(`Space closes the preview of ${name}`, await poll(() => !previewer(), 5000, 50));
+            expect(`closing the preview returns the keyboard to ${name}`,
+                await poll(() => global.stage.get_key_focus() === actor(name), 3000, 50), String(global.stage.get_key_focus()));
+        }
+    } finally {
+        previewer()?.delete(global.get_current_time());
+        keyboard.run_dispose();
+        for (const name of names) {
+            if (child(name).query_exists(null))
+                child(name).delete(null);
+        }
+        await poll(() => names.every(name => !item(name)), 5000, 50);
+        if (saved)
+            settings.set_value('desktop-icons-enabled', saved);
+        else
+            settings.reset('desktop-icons-enabled');
+    }
+}
+
+export {desktopAppDrop, desktopGroupDrag, desktopIcons, desktopLaunchMotion, desktopPreviews, untrustedLauncher};

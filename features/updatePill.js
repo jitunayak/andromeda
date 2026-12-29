@@ -317,6 +317,9 @@ export class UpdatePill {
         Shell.util_set_hidden_from_pick(actor, false);
         openAnchoredPopup(actor, 'top');
         this._positionCard();
+        // Without a grab, Mutter hands a press on a client window straight to the client,
+        // before the filter below, and the card stays open.
+        this._cardGrab = Main.pushModal(actor, {actionMode: Shell.ActionMode.POPUP});
         actor.grab_key_focus();
         actor.queue_relayout();
         if (!this._unredirectHeld) {
@@ -326,8 +329,18 @@ export class UpdatePill {
         this._filter = Clutter.Event.add_filter(null, event => {
             if ([Clutter.EventType.BUTTON_PRESS, Clutter.EventType.TOUCH_BEGIN].includes(event.type())) {
                 const target = global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, ...event.get_coords());
-                if (!target || (!actor.contains(target) && !this._chip.contains(target)))
+                // The grab routes presses on the chip to the card.
+                if (target && this._chip?.contains(target) &&
+                    (event.type() === Clutter.EventType.TOUCH_BEGIN || event.get_button() === Clutter.BUTTON_PRIMARY)) {
                     this._closeCard();
+                    return Clutter.EVENT_STOP;
+                }
+                if (!target || (!actor.contains(target) && !this._chip?.contains(target)))
+                    this._closeCard();
+                // The client gets the release, so Shell would keep waiting for it and lose the next click.
+                // Like a menu, closing over a window or the desktop doesn't also click in it.
+                if (target && global.window_group.contains(target))
+                    return Clutter.EVENT_STOP;
             }
             return Clutter.EVENT_PROPAGATE;
         });
@@ -405,7 +418,12 @@ export class UpdatePill {
                 GLib.source_remove(this._positionSource);
             this._positionSource = 0;
             const focus = global.stage.get_key_focus();
-            if (focus && actor.contains(focus))
+            const hadFocus = focus && actor.contains(focus);
+            const grab = this._cardGrab;
+            this._cardGrab = null;
+            if (grab)
+                Main.popModal(grab);
+            if (hadFocus)
                 global.stage.set_key_focus(returnFocus && this._chip?.mapped ? this._chip : null);
             Shell.util_set_hidden_from_pick(actor, true);
             actor.can_focus = false;

@@ -1,6 +1,7 @@
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import Mtk from 'gi://Mtk';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -25,7 +26,12 @@ export async function liquidGlassProbe(ext, check, {poll, probeDesktop, probeSca
             throw new Error(`Liquid glass did not reach ${name}`);
     };
     const wallpaper = GLib.getenv('PROBE_LIQUID_WALLPAPER');
-    let restoreScale, stripes, frameId = 0;
+    let restoreScale, stripes, patch, frameId = 0;
+    const extra = [];
+    const removeExtra = ({actor, entry, renderer}) => {
+        renderer.remove(actor, entry);
+        actor.destroy();
+    };
     try {
         await probeDesktop(ext, check, 'liquid glass');
         restoreScale = await probeScale(check);
@@ -97,15 +103,140 @@ export async function liquidGlassProbe(ext, check, {poll, probeDesktop, probeSca
             frames > 30 && !missed && glassStats.captures - captures >= frames - 1, {frames, missed, slow, captures: glassStats.captures - captures});
         console.log(`liquid glass motion: ${JSON.stringify({frames, missed, slow})}`);
         await shot('liquid-motion', menu.box, 40);
-        menu.close({animate: false});
+        stripes.destroy();
+        stripes = null;
 
-        settings.set_boolean('liquid-glass-enabled', false);
+        // Something small passes behind and is gone: the last paint has to cover the whole glass, or its bent and
+        // blurred colors stay where only the small area was painted. After that nothing may paint again.
+        patch = new St.Widget({x: x + width, y: y + 120, width: 100, height: 100, style: 'background-color: #e04040;'});
+        global.window_group.add_child(patch);
+        await wait(300);
+        const renderer = live._renderer, {_settleNow: settleNow} = renderer;
+        let settles = 0;
+        renderer._settleNow = function () {
+            settles++;
+            settleNow.call(this);
+        };
+        const chainsIn = async ms => {
+            // Not across a minute change, which repaints the clocks.
+            const left = 60000 - Date.now() % 60000;
+            if (left < ms + 1000)
+                await wait(left + 1500);
+            const before = {chains: glassStats.chains, settles};
+            await wait(ms);
+            return {chains: glassStats.chains - before.chains, settles: settles - before.settles};
+        };
+        for (let i = 0; i < 12; i++) {
+            patch.x -= 60;
+            await wait(20);
+        }
+        // Titles that don't fit scroll in the panel, most of all with Large Text. That is motion too, so stop them.
+        iface.set_boolean('enable-animations', false);
+        menu.close({animate: false});
+        menu.open({animate: false});
+        await until('open without animations', glassy);
+        await wait(700);
+        // Count what the patch alone starts: a small change, then nothing more.
+        settles = 0;
+        patch.x = x + width - 200;
+        const {_capture: capture} = live;
+        let repainted = false;
+        live._capture = function (...args) {
+            const before = glassStats.chains, state = capture.apply(this, args);
+            repainted ||= settles === 1 && glassStats.chains > before;
+            return state;
+        };
+        await wait(500);
+        delete live._capture;
+        check('liquid glass: something passing behind leaves nothing in the glass', settles === 1 && repainted, {settles, repainted});
+        let idle = await chainsIn(3000);
+        check('liquid glass: idle again after something passed behind', idle.chains === 0 && idle.settles === 0, idle);
+
+        // Overlapping surfaces, one cut off by the screen's edge and one that a repaint never covers whole.
+        const monitor = Main.layoutManager.primaryMonitor;
+        const right = monitor.x + monitor.width;
+        for (const [dx, dy, short] of [[700, 200, false], [560, 260, true], [500, 330, false], [90, 280, false]]) {
+            const actor = new St.Widget({x: right - dx, y: monitor.y + dy, width: 301, height: 203,
+                style: 'background-color: #303030; border-radius: 8px;'});
+            Main.uiGroup.add_child(actor);
+            const entry = renderer.add(actor, {sources: [{actor}]});
+            extra.push({actor, entry, renderer});
+            if (short) {
+                entry.effect.redrawView = function (paintedView) {
+                    const state = this._views.get(paintedView);
+                    if (state?.valid) {
+                        state.settling = true;
+                        Main.uiGroup.queue_redraw_with_clip(new Mtk.Rectangle({x: right - dx, y: monitor.y + dy, width: 50, height: 50}));
+                    }
+                };
+            }
+        }
+        await until('overlapping surfaces', () => extra.every(({entry}) => entry.effect._last?.valid));
+        await wait(700);
+        settles = 0;
+        patch.set_position(right - 480, monitor.y + 300);
+        await wait(700);
+        idle = {started: settles, ...await chainsIn(3000)};
+        check('liquid glass: overlapping surfaces settle once and stay idle',
+            idle.started === 1 && idle.chains === 0 && idle.settles === 0, idle);
+        while (extra.length)
+            removeExtra(extra.pop());
+        delete renderer._settleNow;
+        iface.reset('enable-animations');
+
+        // The delayed redraw must not outlive what it was for. Here it waits 5 s, so only a cancel clears it.
+        const {view} = live._last;
+        const dropped = async (name, act) => {
+            renderer.settle(view);
+            const armed = renderer._settleId !== 0;
+            GLib.source_remove(renderer._settleId);
+            renderer._settleId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 5000, () => {
+                renderer._settleId = 0;
+                return GLib.SOURCE_REMOVE;
+            });
+            const cleared = await act();
+            check(`liquid glass: ${name} drops the waiting redraw`, armed && cleared, {armed, cleared});
+            renderer.cancelSettle();
+        };
+        menu.close({animate: false});
+        await wait(500);
+        await dropped('a monitor change', () => {
+            Main.layoutManager.emit('monitors-changed');
+            return renderer._settleId === 0;
+        });
+        await wait(1000);
+        await dropped('locking', async () => {
+            let cleared = false;
+            const id = Main.sessionMode.connect('updated', () => {
+                cleared ||= Main.sessionMode.isLocked && renderer._settleId === 0;
+            });
+            Main.screenShield.lock(false);
+            await poll(() => cleared, 3000, 20);
+            Main.sessionMode.disconnect(id);
+            return cleared;
+        });
+        Main.screenShield.deactivate(false);
+        await until('unlocked', () => !Main.sessionMode.isLocked);
+        await wait(1000);
+        await dropped('switching off', async () => {
+            settings.set_boolean('liquid-glass-enabled', false);
+            return poll(() => renderer._settleId === 0, 1000, 20);
+        });
         await until('switch off', () => features.get('frosted-glass')._renderer.liquid === null &&
             !Main.uiGroup.has_style_class_name('andromeda-liquid'));
+        await dropped('turning frosted glass off', async () => {
+            settings.set_boolean('frosted-glass-enabled', false);
+            return poll(() => renderer._settleId === 0, 2000, 20);
+        });
     } finally {
+        if (Main.sessionMode.isLocked)
+            Main.screenShield.deactivate(false);
         if (frameId)
             global.stage.disconnect(frameId);
         stripes?.destroy();
+        patch?.destroy();
+        extra.forEach(removeExtra);
+        iface.reset('enable-animations');
         menu.close({animate: false});
         for (const [key, value] of saved) {
             if (value)

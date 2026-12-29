@@ -192,3 +192,9 @@ The arrow on the Quick Settings microphone row opened GNOME's stock "Sound Input
 "Microphone" page holding only the Audio page's Input section: the "Current mic is" card (opens the input
 device list) and the microphone slider. The gear opens Sound settings. As in stock, the arrow shows only when
 there is more than one input to choose from.
+
+## Rev 2026-12-29 — A click on a window closes Quick note
+Quick note closed over the desktop but not over an app window (spec 39 section U has the cause). It takes no grab, because that would
+block Super+V and dictation while typing. It closes when a pressed button takes the stage's key focus away; the click still reaches the window.
+**Test:** probe step `windowPress`. **Known limit:** a touch on a window reports no button, so it leaves the card open. The desktop message bar
+(`features/desktopSnackbar.js`) also misses window presses; it must not take focus, and it goes away by itself.

@@ -181,7 +181,7 @@ FIREFOX_POLICY = Path('/etc/firefox/policies/policies.json')
 # Keep these roles in sync with lib/greeterTheme.js.
 GREETER_ROLES = {'primary', 'onPrimary', 'onSurface', 'onSurfaceVariant', 'surfaceContainerHigh', 'error'}
 GREETER_OPTIONAL_ROLES = {
-    'clock', 'clockLight', 'secondaryContainer', 'onSecondaryContainer',
+    'clock', 'clockLight', 'clockSecond', 'clockLightSecond', 'secondaryContainer', 'onSecondaryContainer',
     'surfaceContainer', 'surfaceContainerHighest',
     'lightSurfaceContainer', 'lightSurfaceContainerHigh', 'lightSurfaceContainerHighest',
     'lightOnSurface', 'lightOnSurfaceVariant', 'lightError',
@@ -1483,6 +1483,16 @@ def validate_shell_theme(theme):
     return {'seed': int(seed), 'style': style, 'contrast': contrast, 'light': light}
 
 
+def validate_clock_style(style):
+    if not isinstance(style, dict):
+        return None
+    face, color, tone = (style.get(key) for key in ('face', 'color', 'tone'))
+    if (any(not isinstance(name, str) or not re.fullmatch(r'[a-z-]{1,32}', name) for name in (face, color)) or
+            type(tone) not in (int, float) or not 0 <= tone <= 100 or tone != int(tone)):
+        return None
+    return {'face': face, 'color': color, 'tone': int(tone)}
+
+
 def validate_greeter_palette(line):
     try:
         palette = json.loads(line.decode('utf-8'))
@@ -1492,7 +1502,7 @@ def validate_greeter_palette(line):
         return None
     if isinstance(palette.get('version'), bool) or palette.get('version') != 1:
         return None
-    roles = palette.keys() - {'version', 'blur', 'theme'}
+    roles = palette.keys() - {'version', 'blur', 'theme', 'clockStyle'}
     if not roles <= GREETER_ROLES | GREETER_OPTIONAL_ROLES or any(
             not isinstance(palette[role], str) or not GREETER_COLOR.fullmatch(palette[role]) for role in roles):
         return None
@@ -1503,6 +1513,11 @@ def validate_greeter_palette(line):
         if theme is None:
             return None
         palette['theme'] = theme
+    if 'clockStyle' in palette:
+        style = validate_clock_style(palette['clockStyle'])
+        if style is None:
+            return None
+        palette['clockStyle'] = style
     palette['version'] = 1
     return palette
 

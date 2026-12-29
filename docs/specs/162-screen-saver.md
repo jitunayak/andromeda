@@ -154,7 +154,7 @@ A scene is a class with `static fps`, `async load(cancellable)`, `actor`, `tick(
 - **Pacing**: one `GLib.timeout_add` at the scene's fps. It skips a tick while the last frame hasn't been painted. No timelines or eases while a scene runs.
   Frame rates: 30 for Dunes, Clothesline, Drift, Prism & Ember, Jupiter and Overlap; 25 Seashore; 20 Tea Hills, Mountains, Sky, Earth and Galaxy; Photos 30 while zooming.
   On battery at most 15 (Seashore 25).
-- **Size**: the monitor's physical pixels, at most 2.3 megapixels. If over 20% of ticks are skipped in 3 s, the size goes to 0.75, then 0.5, then the rate halves. Never back up in a run.
+- **Size**: the monitor's physical pixels, at most 2.3 megapixels. If over 20% of ticks are skipped in 3 s, the size goes to 0.75, then 0.5, then the rate halves. Never back up in a run. Rev 8 lets the betta scene start larger.
 - **Garbage**: `tick()` creates no GObject or boxed wrapper. Reuse arrays for uniforms.
 - **Overlay**: native St labels with `text-shadow`, sizes from the mockup's `.info` and `.song`. It moves by up to 8 px every minute (OLED).
 - With animations off (reduced motion): one still frame just after each wall-clock minute boundary.
@@ -389,3 +389,25 @@ User: "For the fish screensaver, it's okay if the fish goes off screen, but its 
 - The fish now roams the whole scene instead of its middle, and turns at its own pace near an edge.
 - Its rules for the glass, depth, size and bubbles are unchanged.
 - The gaps beside the glass are near the top, so on its way to one the fish also drifts gently up or down to their height. Without that it circled below them for up to 40 s.
+
+## *Rev 8* The betta scene is sharp (user, 2026-12-29)
+
+User: "lets update the screensaver with the new fish and higher res", after asking why the wallpaper's eye and triangles look blurry (93 Rev 19).
+
+- **Size:** on AC power and a screen above 2.3 megapixels, Prism & Ember first draws every pixel of the screen, up to 8.3 megapixels (4K). Before, a 4K screen got 2022x1137.
+  A run that can't keep up steps down to the usual size after 3 s, then as before. At the sharp size, late ticks count too (under 70% of the expected ones):
+  a frame that blocks the Shell makes ticks late, not skipped. On battery, and for every other scene, the 2.3 megapixel limit stays.
+- **Fish picture:** 2880x2400 in a sharp run, 1800x1500 otherwise. The fin rays keep their width.
+- **Lines:** the three triangles in focus have a thinner line and a tighter glow, and bubbles a thinner ring. The blurred triangles and the wide blur behind the fish are unchanged.
+- **Eye:** still a dark bead, now with a crisp edge, a small highlight and a soft light along the lower edge. The user turned down an eye with an iris.
+- **Cheek fins:** both borders start at one point, so the root is round instead of cut off.
+- The Settings clip and still are drawn again.
+
+Measured at 3840x2160 on a Radeon 8060S, finished on the GPU: 1.5 ms a frame, 0.6 ms before at 2022x1137. It stays at full size.
+
+The `screenSaver` probe overloads the GPU on screens above 2.3 megapixels, about 90 ms a frame, queued and blocking: the first frame comes in time, the size steps
+down once, and no frame is black or empty.
+
+Known limits:
+- Unplugging during a run keeps the sharp size until the next start.
+- The step down can wait once for the two large frames already on the GPU: 157 and 193 ms seen at 90 ms a frame, 2560x1600.

@@ -867,7 +867,7 @@ class CaptureShelf extends St.BoxLayout {
     }
 });
 
-async function restoreScreenshot(file, cancellable) {
+async function restoreFromTrash(file, cancellable) {
     const trash = Gio.File.new_for_uri('trash:///');
     const enumerator = await io(trash, 'enumerate_children_async', 'enumerate_children_finish',
         'standard::name,trash::orig-path,trash::deletion-date', Gio.FileQueryInfoFlags.NONE, GLib.PRIORITY_DEFAULT, cancellable);
@@ -882,7 +882,7 @@ async function restoreScreenshot(file, cancellable) {
     const matches = entries.filter(info => info.get_attribute_byte_string('trash::orig-path') === file.get_path())
         .sort((a, b) => (b.get_attribute_string('trash::deletion-date') ?? '').localeCompare(a.get_attribute_string('trash::deletion-date') ?? ''));
     if (!matches.length)
-        throw new Error('Screenshot is no longer in Trash');
+        throw new Error('The file is no longer in Trash');
     await io(trash.get_child(matches[0].get_name()), 'move_async', 'move_finish', file,
         Gio.FileCopyFlags.NOFOLLOW_SYMLINKS, GLib.PRIORITY_DEFAULT, cancellable, null);
 }
@@ -913,10 +913,39 @@ export function offerGradia(feature, area) {
 }
 
 export function showScreenshotUndo(feature, file, area) {
-    showCaptureSnackbar(feature, 'Screenshot deleted', area, () => {
-        restoreScreenshot(file, feature._resultCancellable).catch(error => {
+    showDeleteUndo(feature, file, area, 'Screenshot deleted', 'Could not restore screenshot');
+}
+
+function showDeleteUndo(feature, file, area, deleted, failed) {
+    showCaptureSnackbar(feature, deleted, area, () => {
+        restoreFromTrash(file, feature._resultCancellable).catch(error => {
             if (feature._enabled)
-                Main.notifyError('Could not restore screenshot', error.message);
+                Main.notifyError(failed, error.message);
         });
+    });
+}
+
+// Stock already added Show in Files; a card holds three buttons. The notification can outlive the feature.
+export function addRecordingActions(feature, notification, file) {
+    const snackbarArea = () => feature._enabled ? captureWorkArea(Main.layoutManager) : null;
+    // No fullscreen check here: the banner waits until fullscreen ends.
+    if (unlocked() && quickShareAvailable()) {
+        notification.addAction('Share', async () => {
+            const opened = await shareWithQuickShare([file.get_path()]);
+            const area = snackbarArea();
+            if (!opened && area)
+                showCaptureSnackbar(feature, "Swoop Share can't send this right now", area, null, {trackFullscreen: true});
+        });
+    }
+    notification.addAction('Delete', async () => {
+        try {
+            await io(file, 'trash_async', 'trash_finish', GLib.PRIORITY_DEFAULT, null);
+        } catch (error) {
+            Main.notifyError('Could not delete recording', error.message);
+            return;
+        }
+        const area = snackbarArea();
+        if (area)
+            showDeleteUndo(feature, file, area, 'Recording deleted', 'Could not restore recording');
     });
 }

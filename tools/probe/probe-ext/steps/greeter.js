@@ -346,8 +346,10 @@ async function gdm(ext, check) {
         const av = bounds(a._userWidget._avatar);
         const bv = bounds(b._userWidget._avatar);
         const screen = bounds(dialog);
-        check('gdm: 190px avatars and 48px gap', near(av.w, 190 * s) && near(av.h, 190 * s) &&
-            near(bv.x - av.x - av.w, 48 * s), {av, bv});
+        // Spec 07 Rev 35: large displays space the 190 px avatars 130 apart instead of 48.
+        const avatarGap = login._wideGrid ? 130 : 48;
+        check(`gdm: 190px avatars and ${avatarGap}px gap`, near(av.w, 190 * s) && near(av.h, 190 * s) &&
+            near(bv.x - av.x - av.w, avatarGap * s), {av, bv, wide: login._wideGrid});
         check('gdm: user block centered on the monitor',
             near((av.x + bv.x + bv.w) / 2, screen.x + screen.w / 2) &&
             near(login._gridBounds.y + login._gridBounds.height / 2, screen.h / 2), {av, bv, screen});

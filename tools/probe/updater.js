@@ -3,7 +3,9 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 
+import * as SystemActions from 'resource:///org/gnome/shell/misc/systemActions.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
 
 import {io} from '../../lib/appColors.js';
 import {RUNNING_BUILD_INTERFACE, RUNNING_BUILD_PATH} from '../../lib/updateSession.js';
@@ -23,7 +25,8 @@ function screenshotBounds(...actors) {
 }
 
 export async function updateChip(ext, check, {paintFrame, poll, shot}) {
-    const feature = ext.stateObj._features.get('updater');
+    await poll(() => ext.stateObj._features.get('updater')?._state, 5000);
+    let feature = ext.stateObj._features.get('updater');
     const settings = ext.stateObj._settings;
     const directory = GLib.getenv('ANDROMEDA_UPDATE_STATE_DIR');
     const safeFixture = directory && GLib.getenv('ANDROMEDA_UPDATE_TESTING') === '1' &&
@@ -207,6 +210,93 @@ export async function updateChip(ext, check, {paintFrame, poll, shot}) {
             return;
         window.move_to_monitor(Main.layoutManager.primaryIndex);
         Main.activateWindow(window);
+        await poll(() => global.display.focus_window === window);
+        const frame = window.get_frame_rect();
+        const modals = Main.modalCount;
+        const free = () => closed() && Main.modalCount === modals && !global.stage.get_grab_actor();
+        const reopen = async () => {
+            await poll(free);
+            await clickActor(chip());
+            if (!await poll(shown))
+                throw new Error(`Update card did not reopen ${JSON.stringify(state())}`);
+        };
+        const state = () => ({open: feature._cardOpen, modals: Main.modalCount, grab: `${global.stage.get_grab_actor()}`,
+            focus: `${global.stage.get_key_focus()}`, window: global.display.focus_window === window});
+        await reopen();
+        await click(frame.x + 100, frame.y + frame.height - 60);
+        check('updater: a click on an app window closes the card and gives it the keyboard', await poll(free) &&
+            global.stage.get_key_focus() === null && global.display.focus_window === window, state());
+        await reopen();
+        check('updater: the open card holds one grab', Main.modalCount === modals + 1, state());
+        await clickActor(chip());
+        check('updater: a click on its own chip closes the card', await poll(free), state());
+        for (const [name, button] of [['the clock', statusArea.dateMenu], ['Quick Settings', statusArea.quickSettings]]) {
+            await reopen();
+            await clickActor(button);
+            check(`updater: one click on ${name} closes the card and opens it`, await poll(() => closed() && button.menu.isOpen), state());
+            button.menu.close({animate: false});
+            await poll(free);
+        }
+
+        // Everything the card starts has to find the grab released, as do lock and disable.
+        const actions = SystemActions.getDefault();
+        const logout = Object.getOwnPropertyDescriptor(actions, 'activateLogout');
+        const canLogout = Object.getOwnPropertyDescriptor(actions, 'canLogout');
+        const {_openWhatsNew: openWhatsNew, _closeCard: closeCard} = feature;
+        const {openAbout} = feature._whatsNew;
+        let released = null;
+        const note = () => { released = Main.modalCount === modals && !global.stage.get_grab_actor(); };
+        Object.defineProperty(actions, 'canLogout', {configurable: true, value: true});
+        Object.defineProperty(actions, 'activateLogout', {configurable: true, value: note});
+        feature._openWhatsNew = note;
+        feature._whatsNew.openAbout = note;
+        // The worker is /usr/bin/true; the close comes right before it starts.
+        feature._closeCard = function (...args) { closeCard.apply(this, args); note(); };
+        try {
+            for (const id of ['whats-new', 'about', 'logout', 'install']) {
+                await reopen();
+                released = null;
+                feature._activate(id, target);
+                check(`updater: ${id} runs with the grab released`, released === true && await poll(free), state());
+            }
+        } finally {
+            delete feature._openWhatsNew;
+            delete feature._closeCard;
+            feature._whatsNew.openAbout = openAbout;
+            if (openWhatsNew !== feature._openWhatsNew)
+                feature._openWhatsNew = openWhatsNew;
+            for (const [key, value] of [['canLogout', canLogout], ['activateLogout', logout]])
+                value ? Object.defineProperty(actions, key, value) : delete actions[key];
+        }
+
+        // An update can ask for the password at the end of a build, with the card still open.
+        await reopen();
+        const dialog = new ModalDialog.ModalDialog({destroyOnClose: false});
+        const opened = dialog.open();
+        check('updater: a password dialog opens over the card', opened !== false && Main.modalCount === modals + 2, state());
+        feature._closeCard(false);
+        check('updater: closing the card leaves the dialog its grab', Main.modalCount === modals + 1 &&
+            dialog.contains(global.stage.get_grab_actor()), state());
+        dialog.close();
+        await poll(free);
+        dialog.destroy();
+
+        await reopen();
+        Main.sessionMode.pushMode('unlock-dialog');
+        await paintFrame();
+        check('updater: locking releases the grab', Main.modalCount === modals && !global.stage.get_grab_actor(), state());
+        Main.sessionMode.popMode('unlock-dialog');
+        // Unlocking builds the feature again.
+        const unlocked = await poll(() => {
+            feature = ext.stateObj._features.get('updater');
+            return feature?._state && ready('Update Andromeda');
+        }, 5000);
+        check('updater: the chip is back after unlocking', unlocked);
+        await reopen();
+        feature.disable();
+        check('updater: disabling releases the grab', Main.modalCount === modals && !global.stage.get_grab_actor(), state());
+        feature.enable();
+        await poll(() => ready('Update Andromeda'), 5000);
         await clickActor(chip());
         if (!await poll(shown))
             throw new Error('Update card missing before fullscreen');

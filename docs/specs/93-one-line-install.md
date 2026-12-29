@@ -682,3 +682,8 @@ Still never `--wipe`. The updater runs the target's own `install.sh`, so no chan
 User: "Update the wallpapers with the updated fish and triangles. Composition should be the same as before". The four `*-beta-outline-*.jxl` and the
 picker tile are drawn again from the Prism & Ember screen saver's scene (162 Rev 4): the 3D betta and the round-cornered glass triangles, in the first
 Outline's composition. File names, size, slideshow and defaults are unchanged. Source: AndromedaOS `generated-source/outline-betta3d/`.
+
+## Rev 19 (2026-12-29): Outline is sharp
+User: "why does the betta fish wallpaper look blurry? [...] look at the quality of the triangle along with the fish eye". The softness was drawn in: line and eye blurs had a
+fixed size, so more pixels alone would not help. The four `*-beta-outline-*.jxl` and the picker tile are drawn again with the thinner lines, bubbles, dark bead eye and round
+cheek fin root of 162 Rev 8. Composition, colors, 5120x3200 size, file names and slideshow are unchanged. Source: AndromedaOS `generated-source/outline-betta3d/`.

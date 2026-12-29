@@ -50,6 +50,11 @@ function checkPixels(check, name, file, plain, map, points, tolerance) {
     check(`${name}: white box edge and square corner within ${tolerance} px`,
         nearby([middle(points.box)[0], points.box[0][1]], WHITE) &&
         nearby([points.box[0][0] - 1, points.box[0][1] - 1], WHITE));
+    check(`${name}: blue line within ${tolerance} px`, nearby(middle(points.line), BLUE));
+    const [ovalX, ovalY] = middle(points.oval);
+    check(`${name}: red oval touches its rectangle's sides, not its corner or center`,
+        nearby([ovalX, points.oval[0][1]], RED) && nearby([points.oval[0][0], ovalY], RED) &&
+        !nearby(points.oval[0], RED) && !nearby([ovalX, ovalY], RED));
     const [left, top] = map(points.redact[0]).map(Math.floor);
     const [right, bottom] = map(points.redact[1]).map(Math.ceil);
     let black = 0;
@@ -202,6 +207,8 @@ export async function captureMarkup(ext, check, {wait, poll, paintFrame, shot, f
             pen: [point(0.17, 0.32), point(0.22, 0.30), point(0.27, 0.34), point(0.33, 0.32)],
             dot: [point(0.40, 0.31)],
             arrow: [point(0.55, 0.34), point(0.81, 0.34)],
+            line: [point(0.39, 0.44), point(0.50, 0.52)],
+            oval: [point(0.39, 0.58), point(0.50, 0.76)],
             box: [point(0.17, 0.58), point(0.35, 0.76)],
             redact: [point(0.55, 0.57), point(0.81, 0.74)],
         };
@@ -209,9 +216,13 @@ export async function captureMarkup(ext, check, {wait, poll, paintFrame, shot, f
         await click(feature._markupColorButtons[2]);
         await stroke(marks.pen);
         await stroke(marks.dot);
+        await key(Clutter.KEY_l);
+        await stroke(marks.line);
         await key(Clutter.KEY_a);
         await click(feature._markupColorButtons[0]);
         await stroke(marks.arrow);
+        await key(Clutter.KEY_o);
+        await stroke(marks.oval);
         await key(Clutter.KEY_b);
         await click(feature._markupColorButtons[3]);
         await stroke(marks.box);
@@ -365,14 +376,14 @@ export async function captureMarkup(ext, check, {wait, poll, paintFrame, shot, f
             await ui.open(1);
             await paintFrame();
             check('capture-markup: refused recording open preserves marks and mode', feature._markup &&
-                feature._markupLayer === retainedLayer && targetCount() === 5 &&
+                feature._markupLayer === retainedLayer && targetCount() === 7 &&
                 ui._captureButton.get_parent() === feature._toolbar);
         } finally {
             ui._screencastSupported = screencastSupported;
         }
         feature._markupToolButtons.get('redact').grab_key_focus();
         await key(Clutter.KEY_Escape);
-        check('capture-markup: Back retains marks and restores focus', !feature._markup && targetCount() === 5 &&
+        check('capture-markup: Back retains marks and restores focus', !feature._markup && targetCount() === 7 &&
             feature._markupButton.has_key_focus() && !feature._markupLayer.reactive);
         ui._screenButton.checked = true;
         await paintFrame();
@@ -389,7 +400,7 @@ export async function captureMarkup(ext, check, {wait, poll, paintFrame, shot, f
         check('capture-markup: window target hides screen marks and cannot undo them', feature._markupTarget === target &&
             !feature._markupGroups.get(null).actor.visible && !feature._markupUndo.reactive);
         await key(Clutter.KEY_z, Clutter.KEY_Control_L);
-        check('capture-markup: window undo keeps area marks', targetCount() === 5);
+        check('capture-markup: window undo keeps area marks', targetCount() === 7);
         const preview = feature._markupRegion(target);
         await key(Clutter.KEY_p);
         await stroke([[Math.round(preview.x + preview.width / 2), Math.round(preview.y + preview.height / 2)]]);

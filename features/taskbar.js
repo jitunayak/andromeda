@@ -73,7 +73,7 @@ import {sessionExit} from '../lib/sessionExit.js';
 import {spring} from '../lib/spring.js';
 import {notificationSourceAppId, rememberTaskbarNotificationRemoval, taskbarDotGeometry, taskbarDotShown, taskbarNotificationArrived,
     taskbarNotificationCounts, taskbarNotificationGlowAllowed, taskbarNumberGeometry,
-    taskbarShortcutNumbers} from '../lib/taskbarDots.js';
+    taskbarQuiet, taskbarShortcutNumbers} from '../lib/taskbarDots.js';
 import {COMPACT, TASKBAR_START_INSET, barRestingRect, edgeHitZones, taskbarEdge, taskbarPlateOffset,
     taskbarTable, tilesFillArea, filletNotch, slidingNotch} from '../lib/taskbarGeometry.js';
 import {DESK_NUMBER_ROLL, deskNumberRoll, draw as drawPillIcon,
@@ -5365,7 +5365,8 @@ class Taskbar extends St.Widget {
         this._attentionWasFullscreen = fullscreen;
         const active = feature._enabled && feature.interactive && !feature.held &&
             !feature._startupPending && !feature._endingSession;
-        const animated = launchAnimationsEnabled();
+        const quiet = active && feature.attentionQuiet;
+        const animated = launchAnimationsEnabled() && !quiet;
         const stashed = this._hidden && !this.visible;
         const covered = stashed || fullscreen && global.window_group.visible;
         const canShowHops = animated && active && !fullscreen && !this._hidden;
@@ -5433,7 +5434,7 @@ class Taskbar extends St.Widget {
             if (canStart && !hop && !button._attentionRepeatId && !button._attentionGlowTimeline)
                 armAttentionRepeat(button);
         }
-        if (!animated && active && stashed && !fullscreen) {
+        if (!animated && !quiet && active && stashed && !fullscreen) {
             for (const window of [...waiting].reverse()) {
                 const target = this._attentionTarget(window);
                 if (target && this._showAttentionMark(target))
@@ -7263,6 +7264,12 @@ export class TaskbarFeature {
         this._previews.syncAttention();
     }
 
+    // The red state stays, but nothing moves or appears at the screen edge.
+    get attentionQuiet() {
+        return taskbarQuiet(this._notificationSettings.get_boolean('show-banners'),
+            this._settings.get_int64('focus-end-time'));
+    }
+
     attentionWindow(app) {
         return this._attentionApps.get(app.get_id());
     }
@@ -7293,8 +7300,12 @@ export class TaskbarFeature {
                 stopGlows();
             this._queueNotificationDots();
         };
-        this._notificationSettings.connectObject('changed::show-banners', queue, this);
-        this._settings.connectObject('changed::taskbar-notification-dots', queue, 'changed::focus-end-time', queue, this);
+        const quietChanged = () => {
+            queue();
+            this._syncAttention();
+        };
+        this._notificationSettings.connectObject('changed::show-banners', quietChanged, this);
+        this._settings.connectObject('changed::taskbar-notification-dots', queue, 'changed::focus-end-time', quietChanged, this);
         // Both edges invalidate pending arrivals. Rebuilding the theme doesn't change dot counts.
         this._notificationA11ySettings.connectObject('changed::high-contrast', stopGlows, this);
         St.Settings.get().connectObject('notify::enable-animations', queue, 'notify::reduced-motion', queue,

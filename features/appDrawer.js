@@ -2511,6 +2511,7 @@ export class AppDrawerFeature {
                 });
             }
             Main.overview.hide();
+            this._cutOverviewOpening();
         }
         this._stopSearchAnimation();
         // Clearing the entry syncs search state through text-changed.
@@ -2540,6 +2541,21 @@ export class AppDrawerFeature {
         this._wheelScroll.stop();
         this._scroll.vadjustment.value = 0;
         return true;
+    }
+
+    // Stock hide() lets a running open finish before it closes. End it here, so the overview turns around
+    // where it is while the sheet opens.
+    _cutOverviewOpening() {
+        // stock: ui/overview.js Overview. Ctrl+click makes hide() keep the overview.
+        if (Main.overview._shownState !== 'SHOWING' || Main.overview._shown)
+            return;
+        const adjustment = this._controls._stateAdjustment;
+        if (!adjustment.get_transition('value'))
+            return;
+        adjustment.remove_transition('value');
+        // A swipe's release ease reports only a finished animation.
+        if (Main.overview._shownState === 'SHOWING')
+            Main.overview._showDone();
     }
 
     _onGrabRevoked(grab) {

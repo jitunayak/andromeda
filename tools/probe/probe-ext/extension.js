@@ -126,6 +126,7 @@ import {
     desktopGroupDrag,
     desktopIcons,
     desktopLaunchMotion,
+    desktopPreviews,
     untrustedLauncher,
 } from './steps/desktop.js';
 import {keepDisplayOn} from './steps/display-awake.js';
@@ -200,7 +201,7 @@ import {osds} from './steps/osd.js';
 import {overviewExitShift} from './steps/overview-exit.js';
 import {overviewPerf} from './steps/overview-performance.js';
 import {overviewPrebuild} from './steps/overview-prebuild.js';
-import {desksDrag, overviewStateRace} from './steps/overview.js';
+import {desksDrag, drawerDuringOverview, overviewStateRace} from './steps/overview.js';
 import {perfRound6Small} from './steps/perf-round-6-small.js';
 import {perfRound7Small} from './steps/perf-round-7-small.js';
 import {perfRound9, watchPerf9Notifications} from './steps/perf-round-9.js';
@@ -208,6 +209,7 @@ import {peripheralBattery} from './steps/peripheral-battery.js';
 import {phoneNotifSection} from './steps/phone-notifications.js';
 import {phoneSilent} from './steps/phone-silent.js';
 import {phoneLink} from './steps/phone.js';
+import {phoneClickOff} from './steps/phone-click-off.js';
 import {pixelShift} from './steps/pixel-shift.js';
 import {powerExtras} from './steps/power-extras.js';
 import {qsDetailsWalk} from './steps/qs-details-walk.js';
@@ -251,6 +253,7 @@ import {taskbarWindowTitles} from './steps/taskbar-titles.js';
 import {tooltipProbe} from './steps/taskbar-tooltip.js';
 import {taskbar, taskbarDrag, taskbarEdgeTargets, taskbarPressSquish} from './steps/taskbar.js';
 import {themedIcons} from './steps/themed-icons.js';
+import {windowPress} from './steps/window-press.js';
 import {windowTiling} from './steps/tiling.js';
 import {tips} from './steps/tips.js';
 import {topBarLargeText} from './steps/top-bar-large-text.js';
@@ -1447,9 +1450,11 @@ async function taskbarAttention(ext, check) {
     const holdOpacity = Math.round(255 * ATTENTION_GLOW_HOLD);
     const settings = ext.stateObj._settings;
     const desktop = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+    const notifications = new Gio.Settings({schema_id: 'org.gnome.desktop.notifications'});
     const keys = ['taskbar-attention', 'taskbar-always-show', 'taskbar-window-titles', 'taskbar-position', 'bar-size'];
     const saved = [...keys.map(key => [settings, key]), [global.settings, 'favorite-apps'],
-        [desktop, 'enable-animations'], [desktop, 'color-scheme']]
+        [desktop, 'enable-animations'], [desktop, 'color-scheme'],
+        [notifications, 'show-banners'], [settings, 'focus-end-time']]
         .map(([object, key]) => [object, key, object.get_user_value(key)]);
     const appId = 'org.probe.TaskbarAttention';
     const directory = `${GLib.get_user_data_dir()}/applications`;
@@ -1764,6 +1769,46 @@ async function taskbarAttention(ext, check) {
         waiting.unset_demands_attention();
         check('taskbarAttention: clearing the reduced-motion request removes the mark', !bar()._attentionMark);
         desktop.set_boolean('enable-animations', true);
+
+        const quietEdge = () => stashed() && hasAttention(button()) && jumpIdle() &&
+            !bar()._attentionJumpRepeatId && !bar()._attentionMark;
+        const setFocus = on => settings.set_int64('focus-end-time', on ? GLib.get_real_time() + 3600 * 1000000 : 0);
+        if (!await poll(() => St.Settings.get().enable_animations && stashed(), 5000))
+            throw new Error('The taskbar attention bar did not settle before the quiet checks');
+        waiting.set_demands_attention();
+        const jumped = await poll(jumpRunning, 2500);
+        notifications.set_boolean('show-banners', false);
+        check('taskbarAttention: Do Not Disturb ends a stashed jump with no repeat or mark', jumped && await poll(quietEdge));
+        notifications.set_boolean('show-banners', true);
+        check('taskbarAttention: turning Do Not Disturb off starts with a stashed pause', await poll(jumpPaused));
+        setFocus(true);
+        check('taskbarAttention: Focus cancels the stashed repeat', await poll(quietEdge));
+        waiting.unset_demands_attention();
+        waiting.set_demands_attention();
+        check('taskbarAttention: a new request during Focus does not jump', quietEdge());
+        waiting.unset_demands_attention();
+        setFocus(false);
+        settings.set_boolean('taskbar-always-show', true);
+        if (!await poll(() => bar()._alwaysShow && button()?.mapped && !taskbar._rebuildLater, 5000))
+            throw new Error('The taskbar attention bar did not show for the quiet checks');
+        for (const [name, setQuiet] of [
+            ['Do Not Disturb', on => notifications.set_boolean('show-banners', !on)],
+            ['Focus', setFocus],
+        ]) {
+            waiting.set_demands_attention();
+            const hopped = await poll(() => button()._attentionTimeline);
+            setQuiet(true);
+            check(`taskbarAttention: ${name} stops a hop and holds the red state`, hopped &&
+                await poll(() => hasAttention(button()) && glowHeld() && button()._launchVisual.translation_y === 0));
+            waiting.unset_demands_attention();
+            waiting.set_demands_attention();
+            check(`taskbarAttention: a new request during ${name} turns red without a hop`,
+                hasAttention(button()) && button()._attentionFill.visible && glowHeld());
+            setQuiet(false);
+            check(`taskbarAttention: ending ${name} resumes with a fresh pause`, await poll(repeatArmed));
+            waiting.unset_demands_attention();
+        }
+        settings.set_boolean('taskbar-always-show', false);
 
         settings.set_boolean('taskbar-window-titles', true);
         const titleButton = window => bar()._windowButtons.get(window.get_stable_sequence());
@@ -2277,7 +2322,7 @@ async function run() {
         await step('topBarIconMotion', () => topBarIconMotion(ext, check));
     if (mode === 'gdm-card') {
         await step('greeterUserScenesCard', () => greeterUserScenes(ext, check,
-            {User: GreeterProbeUser, poll, paintFrame, probeScale, contrastRatio, sampleGreeterBackdrop, log, expectCard: true}));
+            {User: GreeterProbeUser, poll, paintFrame, probeScale, contrastRatio, sampleGreeterBackdrop, log, shot, expectCard: true}));
         log('DONE');
         return;
     }
@@ -2296,9 +2341,13 @@ async function run() {
         await step('loginFooterRev23', () => loginFooterRev23(ext, check));
         await step('loginGridRev34', () => loginGridRev34(ext, check));
         await step('greeterUserScenes', () => greeterUserScenes(ext, check,
-            {User: GreeterProbeUser, poll, paintFrame, probeScale, contrastRatio, sampleGreeterBackdrop, log}));
+            {User: GreeterProbeUser, poll, paintFrame, probeScale, contrastRatio, sampleGreeterBackdrop, log, shot}));
         await step('greeterQueuedDestroy', () => greeterQueuedDestroy(ext, check, {poll, paintFrame}));
         await step('topbarEdgesGdm', () => topbarEdges(ext, check));
+        await step('notchGdm', async () => {
+            const {notchProbe} = await import(`file://${ext.path}/tools/probe/notch.js`);
+            await notchProbe(ext, check, {paintFrame, poll, shot, wait, probeScale, log});
+        });
         await step('topbarTooltipsGdm', () => topbarTooltips(ext, check));
         await step('keyboardMenu', () => keyboardMenu(ext, check));
         await step('a11yMenuLogin', () => a11yMenuLogin(ext, check));
@@ -2381,6 +2430,12 @@ async function run() {
             await glintActionsProbe(ext, check, {featureReady, paintFrame, poll, probeDesktop, probeScale, shot, wait});
         });
     }
+    if (!mode || only.includes('windowPicker')) {
+        await step('windowPicker', async () => {
+            const {windowPickerProbe} = await import(`file://${ext.path}/tools/probe/windowPicker.js`);
+            await windowPickerProbe(ext, check, {featureReady, log, poll, probeDesktop, probeScale, shot, wait});
+        });
+    }
     if (!mode || only.includes('liquidGlass')) {
         await step('liquidGlass', async () => {
             const {liquidGlassProbe} = await import(`file://${ext.path}/tools/probe/liquidGlass.js`);
@@ -2447,7 +2502,7 @@ async function run() {
         return;
     }
     await step('liveGreeterProbe', () => liveGreeterProbe(ext, check));
-    const overviewSteps = {overviewPrebuild, overviewStateRace, desksRev3, desksDrag, desksWindowDrag, desksPreviewHover,
+    const overviewSteps = {overviewPrebuild, overviewStateRace, drawerDuringOverview, desksRev3, desksDrag, desksWindowDrag, desksPreviewHover,
         overviewSnap, overviewSnapSlow, quarterWorkArea, desksNewDeskPill, desksCardScale, desksPreviewFade, desksLeftWall, overviewDeskExit, overviewExitShift,
         deskLabel, deskSwipeFollow, deskSwitchFinish, snapAssist, snapLanding};
     // desksDragShots is an option of desksDrag (screenshots), not a step of its own.
@@ -3444,9 +3499,14 @@ async function run() {
     await step('desktopIcons', () => desktopIcons(ext, check));
     await step('desktopLaunchMotion', () => desktopLaunchMotion(ext, check));
     await step('untrustedLauncher', () => untrustedLauncher(ext, check));
+    await step('desktopPreviews', () => desktopPreviews(ext, check));
     await step('desktopGroupDrag', () => desktopGroupDrag(ext, check));
     await step('desktopAppDrop', () => desktopAppDrop(ext, check));
     await step('widgets', () => widgets(ext, check));
+    await step('notch', async () => {
+        const {notchProbe} = await import(`file://${ext.path}/tools/probe/notch.js`);
+        await notchProbe(ext, check, {paintFrame, poll, shot, wait, probeScale, log});
+    });
     await step('focus', async () => {
         const {focusProbe} = await import(`file://${ext.path}/tools/probe/focus.js`);
         await focusProbe(ext, check, {paintFrame, poll, shot, mode, wait});
@@ -3525,6 +3585,7 @@ async function run() {
         await widgetSdk(ext, check, {out, poll, paintFrame});
     });
     await step('overviewStateRace', () => overviewStateRace(ext, check));
+    await step('drawerDuringOverview', () => drawerDuringOverview(ext, check));
     await step('perfRound6Small', () => perfRound6Small(ext, check));
     await step('perfRound7Small', () => perfRound7Small(ext, check));
     if (only.includes('desksRev3'))
@@ -3641,6 +3702,8 @@ async function run() {
     if (only.includes('pixelShift'))
         await step('pixelShift', () => pixelShift(ext, check));
     await step('phoneLink', () => phoneLink(ext, check));
+    await step('phoneClickOff', () => phoneClickOff(ext, check));
+    await step('windowPress', () => windowPress(ext, check));
     await step('phoneSilent', () => phoneSilent(ext, check));
     await step('phone-notif-section', () => phoneNotifSection(ext, check));
     await step('quickSwitch', () => quickSwitch(ext, check));

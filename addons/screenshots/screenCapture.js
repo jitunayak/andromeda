@@ -22,19 +22,24 @@ import {MARKUP_WIDTH, addMarkupPenPoint, appendMarkupChunks, clampMarkupPoint, k
 import {addSoftShadow} from '../../lib/softShadow.js';
 import {AnimationClock, easeActor, motionTime} from '../../lib/motion.js';
 import {spring} from '../../lib/spring.js';
-import {CaptureShelf, showCaptureSnackbar, showScreenshotUndo} from './screenCaptureShelf.js';
+import {WindowPicker} from './windowPicker.js';
+import {addRecordingActions, CaptureShelf, showCaptureSnackbar, showScreenshotUndo} from './screenCaptureShelf.js';
 import {assembleOcrText, captureWorkArea, clampPosition, collisionOpacity, nearestWord, parseOcrTsv, textToolbarOpacity,
     pillPlacement, pillText, pillVisible, recordingAreaRects, selectWords, shutterPlacement,
     textSelectionRects, textShutterModel, toolbarModel, windowShutterPlacement, wordSelectionRange} from '../../lib/screenCapture.js';
+import {isHelperWindow} from '../../lib/hiddenWindows.js';
 import {dimWhenInsensitive} from '../../lib/insensitiveOpacity.js';
 import {usesStaticColors, connectShellStyle, disconnectShellStyle} from '../../lib/shellStyle.js';
 import {withCoveredCorners} from '../../lib/windowCorners.js';
 
 const owners = new WeakMap();
+const COUNTDOWN_SECONDS = 3;
 const MARKUP_TOOLS = [
     ['pen', 'Pen', 'document-edit-symbolic', Clutter.KEY_p],
+    ['line', 'Line', 'andromeda-markup-line-symbolic', Clutter.KEY_l],
     ['arrow', 'Arrow', 'andromeda-markup-arrow-symbolic', Clutter.KEY_a],
     ['box', 'Box', 'andromeda-markup-box-symbolic', Clutter.KEY_b],
+    ['oval', 'Oval', 'andromeda-markup-oval-symbolic', Clutter.KEY_o],
     ['redact', 'Redact', 'andromeda-markup-redact-symbolic', Clutter.KEY_r],
 ];
 const MARKUP_COLORS = [['Red', '#e53935'], ['Yellow', '#fdd835'], ['Blue', '#1e88e5'], ['White', '#ffffff']];
@@ -210,6 +215,7 @@ class RecordingChip extends PanelMenu.Button {
         super._init(0.5, 'Recording screen');
         this.add_style_class_name('andromeda-capture-chip');
         const box = content(new St.Icon({icon_name: 'camera-web-symbolic'}), '0:00');
+        this._icon = box.get_first_child();
         this._time = box.get_last_child();
         this.add_child(box);
         this.menu.actor.add_style_class_name('andromeda-capture-stop-popup');
@@ -226,8 +232,30 @@ class RecordingChip extends PanelMenu.Button {
         stopButton.child = content(icon('media-playback-stop-symbolic'), 'Stop');
         row.add_child(stopButton);
         this.menu.addMenuItem(row);
+        // Three seconds is too short for a popup: a click on the countdown cancels right away.
+        const toggle = this.menu.toggle;
+        this.menu.toggle = () => {
+            if (this._counting)
+                stop();
+            else
+                toggle.call(this.menu);
+        };
         stableTree(this);
         stableTree(this.menu.actor);
+    }
+
+    countDown(seconds) {
+        this._counting = true;
+        this._icon.hide();
+        this._time.text = `${seconds}`;
+        this.accessible_name = `Recording starts in ${seconds}. Click to cancel`;
+    }
+
+    started() {
+        this._counting = false;
+        this._icon.show();
+        this.accessible_name = 'Recording screen';
+        this.update(0);
     }
 
     update(seconds) {
@@ -244,6 +272,7 @@ export class ScreenCaptureFeature {
     enable() {
         this._enabled = true;
         this._generation = (this._generation ?? 0) + 1;
+        this._shutterMonitor = null;
         this._tesseract = GLib.find_program_in_path('tesseract');
         this._textMode = false;
         this._textButton = null;
@@ -436,6 +465,7 @@ export class ScreenCaptureFeature {
         owners.set(ui, this);
         this._adapted = true;
         this._ownedChildren = [];
+        this._windowPicker = new WindowPicker(ui);
         this._tooltips = new Set();
         this._tooltipHides = new Map();
         this._layer = inert(new St.Widget({layout_manager: new Clutter.FixedLayout(),
@@ -596,6 +626,10 @@ export class ScreenCaptureFeature {
             const actors = this.visible || this._openingCoroutineInProgress ? null : global.get_window_actors();
             const sources = actors ? feature._windowSources(actors) : null;
             const result = withCoveredCorners(() => original.apply(this, args));
+            if (sources) {
+                feature._dropHelperWindows(sources);
+                feature._windowPicker.prepare(sources);
+            }
             Promise.resolve(result).then(() => {
                 if (feature._enabled && feature._generation === generation && feature._ui === this &&
                     !isDisposed(this) && this.visible) {
@@ -678,6 +712,43 @@ export class ScreenCaptureFeature {
             } catch (error) {
                 cleanup?.();
                 throw error;
+            }
+        });
+        // Stock closes the UI, marks the recording as in progress and calls the recorder before its first
+        // await. Only that call waits for the countdown, so stock keeps the area and blocks a second one.
+        // stock: ui/screenshot.js ScreenshotUI
+        this._patch(ui, '_startScreencast', function (original, nRetries = 0) {
+            if (nRetries > 0)
+                return original.call(this, nRetries);
+            const proxy = this._screencastProxy;
+            const delayed = name => async (...args) =>
+                await feature._countDown() ? proxy[name](...args) : [false, null];
+            this._screencastProxy = {
+                ScreencastAsync: delayed('ScreencastAsync'),
+                ScreencastAreaAsync: delayed('ScreencastAreaAsync'),
+            };
+            try {
+                return original.call(this, nRetries);
+            } finally {
+                this._screencastProxy = proxy;
+            }
+        });
+        // The shortcut, the chip and stock's indicator all stop through here.
+        // stock: ui/screenshot.js ScreenshotUI
+        this._patch(ui, 'stopScreencast', function (original, ...args) {
+            if (!feature._countdown)
+                return original.apply(this, args);
+            this._setScreencastInProgress(false);
+            return Promise.resolve();
+        });
+        // Stock adds the notification before this returns, so the path belongs to that one.
+        // stock: ui/screenshot.js ScreenshotUI
+        this._patch(ui, '_showNotification', function (original, title) {
+            feature._recordedPath = title === _('Screencast Recorded') ? this._screencastPath : null;
+            try {
+                return original.call(this, title);
+            } finally {
+                feature._recordedPath = null;
             }
         });
         this._patch(MessageTray.Source.prototype, 'addNotification', function (original, notification) {
@@ -1012,22 +1083,41 @@ export class ScreenCaptureFeature {
                 // A window with no surface cannot be allocated by stock's content
                 // vfunc. Retain it until close: stock selection closures still refer
                 // to it, so destroying it here would leave disposed actors in them.
-                win.hide();
-                win.checked = false;
-                this._failedWindows.add(win);
-                win.connectObject('destroy', () => this._failedWindows.delete(win), this);
+                this._failWindow(win);
             }
-            if (!changed)
-                continue;
-            const layout = selector._layoutManager;
-            layout._sortedWindows = layout._sortedWindows.filter(win => !this._failedWindows.has(win));
-            layout._windowSlots = [];
-            layout._layout = null;
-            layout.layout_changed();
+            if (changed)
+                this._layoutWithoutFailed(selector);
         }
         this._ui._syncWindowButtonSensitivity();
         if (this._ui._windowButton.checked && !this._ui._windowButton.reactive)
             this._ui._selectionButton.checked = true;
+    }
+
+    _failWindow(win) {
+        win.hide();
+        win.checked = false;
+        this._failedWindows.add(win);
+        win.connectObject('destroy', () => this._failedWindows.delete(win), this);
+    }
+
+    _layoutWithoutFailed(selector) {
+        const layout = selector._layoutManager;
+        layout._sortedWindows = layout._sortedWindows.filter(win => !this._failedWindows.has(win));
+        layout._windowSlots = [];
+        layout._layout = null;
+        layout.layout_changed();
+    }
+
+    // Andromeda's own invisible windows would take up room here. Both lists stay in step for _repairWindowContents().
+    _dropHelperWindows(sources) {
+        for (const [selector, actors] of sources) {
+            const helpers = selector.windows().filter((_win, index) => isHelperWindow(actors[index].metaWindow));
+            if (!helpers.length)
+                continue;
+            helpers.forEach(win => this._failWindow(win));
+            this._layoutWithoutFailed(selector);
+            sources.set(selector, actors.filter(actor => !isHelperWindow(actor.metaWindow)));
+        }
     }
 
     _clearFailedWindows() {
@@ -1623,7 +1713,13 @@ export class ScreenCaptureFeature {
                     y: selectedMonitor.y + (selectedMonitor.height - block.height) / 2}, block, area, 16 * s);
             }
         }
-        const ease = p && ui._screenButton.checked && ui.visible && this._drag === 'none' && animations() &&
+        // Glide only from one monitor to another. Entering Fullscreen lands in the middle at once.
+        const shutterMonitor = p && ui._screenButton.checked && ui.visible ? this._captureMonitor() : null;
+        const changedMonitor = shutterMonitor !== null && this._shutterMonitor !== null &&
+            shutterMonitor !== this._shutterMonitor;
+        const gliding = shutterMonitor !== null && !!ui._captureButton.get_transition('x');
+        this._shutterMonitor = shutterMonitor;
+        const ease = (changedMonitor || gliding) && this._drag === 'none' && animations() &&
             ui._captureButton.visible && ui._captureButton.fixed_position_set &&
             (!showMarkup || this._markupButton.visible);
         const move = (actor, offset) => {
@@ -1652,6 +1748,7 @@ export class ScreenCaptureFeature {
             grip.set_size(48 * s, 48 * s);
             grip.set_position(corners[i][0] - 23 * s, corners[i][1] - 23 * s);
         });
+        this._windowPicker.sync(selectedWindow);
         if (this._menu.visible) {
             const [mx, my] = this._settingsButton.get_transformed_position();
             const menuSize = naturalSize(this._menu);
@@ -2359,6 +2456,8 @@ export class ScreenCaptureFeature {
             saving.notification = {source, notification, original};
             return;
         }
+        if (this._recordedPath)
+            addRecordingActions(this, notification, Gio.File.new_for_path(this._recordedPath));
         return original.call(source, notification);
     }
 
@@ -2370,7 +2469,41 @@ export class ScreenCaptureFeature {
         showCaptureSnackbar(this, 'Saved to a note', area, () => store.deleteNote(id), {trackFullscreen: true});
     }
 
+    // Resolves to true when the recording may start, false when it was canceled.
+    _countDown() {
+        return new Promise(resolve => {
+            let left = COUNTDOWN_SECONDS;
+            this._chip?.countDown(left);
+            const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1000, () => {
+                if (--left > 0) {
+                    this._chip?.countDown(left);
+                    return GLib.SOURCE_CONTINUE;
+                }
+                this._recordStart = GLib.get_monotonic_time();
+                this._chip?.started();
+                this._sources.delete(id);
+                this._countdown = null;
+                resolve(true);
+                return GLib.SOURCE_REMOVE;
+            });
+            this._sources.add(id);
+            this._countdown = {id, resolve};
+        });
+    }
+
+    _cancelCountdown() {
+        if (!this._countdown)
+            return;
+        const {id, resolve} = this._countdown;
+        this._countdown = null;
+        GLib.source_remove(id);
+        this._sources.delete(id);
+        resolve(false);
+    }
+
     _recordingChanged() {
+        if (!this._ui.screencast_in_progress)
+            this._cancelCountdown();
         if (!this._enabled || !this._adapted || isDisposed(this._ui))
             return;
         if (this._ui.screencast_in_progress) {
@@ -2398,7 +2531,8 @@ export class ScreenCaptureFeature {
                         this._timer = 0;
                     return GLib.SOURCE_REMOVE;
                 }
-                chip.update(Math.floor((GLib.get_monotonic_time() - this._recordStart) / 1000000));
+                if (!this._countdown)
+                    chip.update(Math.floor((GLib.get_monotonic_time() - this._recordStart) / 1000000));
                 return GLib.SOURCE_CONTINUE;
             });
             this._timer = id;
@@ -2467,6 +2601,12 @@ export class ScreenCaptureFeature {
     disable() {
         this._enabled = false;
         this._generation++;
+        // Locking or turning the feature off never leaves a recording about to start.
+        if (this._countdown) {
+            this._cancelCountdown();
+            if (!isDisposed(this._ui))
+                this._ui._setScreencastInProgress(false);
+        }
         this._glintPending = false;
         this._resetTextSession(false);
         this._resetMarkupSession(false);
@@ -2550,6 +2690,8 @@ export class ScreenCaptureFeature {
     _restore() {
         const ui = this._ui;
         this._restoreTextActors();
+        this._windowPicker.destroy();
+        this._windowPicker = null;
         this._clearFailedWindows();
         this._restoreRecordingArea();
         for (const {object, name, original, own} of this._patches.reverse()) {

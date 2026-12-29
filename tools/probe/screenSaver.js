@@ -217,6 +217,96 @@ async function checkGlanceOverlay(ext, check, until, {paintFrame, spec121Events}
     }
 }
 
+// On a large screen the betta starts at the screen's own size. Overload the GPU there, once with frames that queue up
+// and once with frames that block the Shell: both must step down to the usual size.
+async function checkSharpBetta(ext, check, dir, {poll, wait}) {
+    const {SaverHost} = await import(`file://${ext.path}/lib/screenSaver/host.js`);
+    const {ShaderScene} = await import(`file://${ext.path}/lib/screenSaver/shaderScene.js`);
+    const {drawsSharp, renderSize} = await import(`file://${ext.path}/lib/screenSaver/pacer.js`);
+    const newHost = () => new SaverHost({cover: Main.uiGroup, monitor: Main.layoutManager.primaryMonitor,
+        settings: ext.stateObj._settings, extension: ext.stateObj, power: {onBattery: false}});
+    const sizeOf = shader => [shader._width, shader._height].join('x');
+    const draw = ShaderScene.prototype._draw;
+    const pixels = await readback(ext, dir);
+    let host = newHost(), painted = 0;
+    const {pixelWidth, pixelHeight} = host._options;
+    const sharp = renderSize(pixelWidth, pixelHeight, 2).join('x'), usual = renderSize(pixelWidth, pixelHeight).join('x');
+    try {
+        if (!drawsSharp('prism', pixelWidth, pixelHeight, false))
+            return;
+        const id = await host.load('prism');
+        const {shader} = host._current;
+        check('the betta starts at the screen size', id === 'prism' && sizeOf(shader) === sharp, {id, size: sizeOf(shader), sharp});
+        const start = now();
+        for (let i = 0; i < 20; i++)
+            shader._draw(40, 12);
+        shader._framebuffer.finish();
+        const cost = (now() - start) / 20000;
+        const repeat = Math.max(1, Math.ceil(90 / cost));
+        host.start();
+        await wait(7000);
+        check('a GPU that keeps up stays at the screen size', cost > 15 || sizeOf(shader) === sharp, {cost, size: sizeOf(shader)});
+        host.destroy();
+
+        // Reading pixels waits for every queued frame, so the queued overload is timed in a run of its own.
+        for (const [mode, blocking, reads] of [['queued', false, false], ['queued, read back', false, true], ['blocking', true, true]]) {
+            ShaderScene.prototype._draw = function (...args) {
+                const heavy = sizeOf(this) === sharp;
+                for (let i = heavy ? repeat : 1; i > 0; i--)
+                    draw.apply(this, args);
+                if (heavy && blocking)
+                    this._framebuffer.finish();
+            };
+            host = newHost();
+            const loading = now();
+            const loaded = await host.load('prism');
+            const loadMs = (now() - loading) / 1000;
+            check(`${mode} overload: the first frame comes in time`, loaded === 'prism' && loadMs < 4000, {loaded, loadMs});
+            const {shader: slow} = host._current;
+            const frames = [];
+            painted = global.stage.connect('after-paint', (_stage, view) => {
+                const frame = {at: now() / 1000, size: sizeOf(slow), content: !!slow.actor.content, black: false};
+                frames.push(frame);
+                if (reads && host._pacer.sizeStep !== 2) {
+                    const box = view.layout;
+                    frame.black = !pixels(view.get_framebuffer(), Math.round(box.width * view.scale / 2 - WIDTH / 2),
+                        Math.round(box.height * view.scale / 2 - HEIGHT / 2)).some((value, index) => index % 4 !== 3 && value > 0);
+                }
+            });
+            const running = now();
+            host.start();
+            const stepped = await poll(() => sizeOf(slow) === usual, 15000, 10);
+            const stepMs = (now() - running) / 1000;
+            await wait(3500);
+            global.stage.disconnect(painted);
+            painted = 0;
+            const first = frames.findIndex(frame => frame.size === usual);
+            const gaps = frames.map((frame, i) => i ? frame.at - frames[i - 1].at : 0);
+            const details = {cost, repeat, stepMs, frames: frames.length, first, before: Math.max(0, ...gaps.slice(1, Math.max(1, first))),
+                gap: gaps[first], worst: gaps.indexOf(Math.max(...gaps)), after: Math.max(0, ...gaps.slice(first + 1)), end: sizeOf(slow), step: host._pacer.sizeStep};
+            check(`${mode} overload: steps down to the usual size and stays there`, stepped && sizeOf(slow) === usual &&
+                host._pacer.sizeStep === 1 && host._pacer.rateFactor === 1 && host._current.id === 'prism', details);
+            if (reads)
+                check(`${mode} overload: no black or empty frame`, first > 0 && frames.every(({black, content}) => !black && content));
+            // Up to two large frames are still on the GPU at the step, and the first small ones wait for them.
+            if (blocking || !reads) {
+                check(`${mode} overload: only the queued frames delay the step`, first > 0 &&
+                    gaps.slice(first, first + 2).every(gap => gap <= details.before * 2 + 34) &&
+                    Math.max(0, ...gaps.slice(first + 2)) < details.before, details);
+            } else {
+                check(`${mode} overload: at most the first read waits`, first > 0 &&
+                    Math.max(0, ...gaps.slice(first + 2)) < details.before, details);
+            }
+            host.destroy();
+        }
+    } finally {
+        ShaderScene.prototype._draw = draw;
+        if (painted)
+            global.stage.disconnect(painted);
+        host.destroy();
+    }
+}
+
 async function checkPhotoHold(ext, check, dir, wait) {
     const {SaverHost} = await import(`file://${ext.path}/lib/screenSaver/host.js`);
     const {photoZoom} = await import(`file://${ext.path}/lib/screenSaver/photoMotion.js`);
@@ -850,6 +940,7 @@ export async function screenSaverProbe(ext, verify, helpers) {
         heldReplies.shift()();
         await held(0);
         check('a late cookie is released after disable', !cookies.size);
+        await checkSharpBetta(ext, check, dir, helpers);
         await checkPhotoHold(ext, check, dir, wait);
     } finally {
         if (frameId)

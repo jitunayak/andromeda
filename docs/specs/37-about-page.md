@@ -732,8 +732,9 @@ addresses, the EDID serial. The module reads none of the files that hold them (`
   external at scale 1 with transform 1, gives `2560x1600, scale 1.67, 120 Hz, built-in` and
   `1920x1080, scale 1, 60 Hz, rotated, Dell AW2725Q`. A non-current mode is ignored. The serial never appears
   in the text.
-- **Bug form:** System info is optional (no `required`), so people who'd rather not share it, or whose Settings
-  won't open, can still file a bug.
+- **Bug form (user request 2026-12-29: "bug reporting requirements"):** System info is required, and so are the steps, how often it
+  happens, the enabled extensions and whether it happens with only Andromeda on. Someone whose Settings won't open writes the basics
+  by hand. Errors stay optional. Blank issues are off. This replaces the earlier decision to keep System info optional.
 
 ## *Rev 35* 1.0 Beta 8.0.5 (user request 2026-12-08: release right-to-left support after 8.0.4)
 
@@ -1308,3 +1309,11 @@ Dev: `"version": 74` stays, `"version-name": "nightly-12292026-4"`. Public: a qu
 **In:** 103 Rev 8 (Dictation on aarch64, public pull request 4 by jitunayak) and 25 (top bar buttons no longer lose clicks, reported by jitunayak).
 The user asked for both in one release, with credit to jitunayak in What's New and the README's shout-out line.
 Dev's What's New drops its oldest entry (cap 10). Checked with unit tests, lint, targeted probes and two outside reviews; no full sweep.
+
+## *Rev 107* nightly-12292026-5, still version 74 (2026-12-29)
+Dev: `"version": 74` stays, `"version-name": "nightly-12292026-5"`. Public: a quiet update under the same name with new What's New items, as in Rev 98.
+**In:** one release for all work of the day, as the user asked: 10 (drawer during the overview), 39 U, 59, 95 and 02 (a click on a window closes Phone Link, Swoop Share, the
+update card and Quick note), 36 (recording countdown and buttons, Window mode glass, Line and Oval, shutter in the middle at once), 31 Rev 47 (desktop previews), 152 Rev 5 (quiet
+taskbar), 162 Rev 8 and 93 Rev 19 (sharp betta), 136 Rev 11 and 12 (picker glass, smears), 115 Rev 2 (login clock, public issue 7), 166 (notch), 77 Rev 7 (Aurora Top Bar, public
+issue 6), 103 (Dictation memory on aarch64, public pull request 5 by jitunayak) and 18 (Drop-in keeps its place, public issue 8).
+Dev's What's New drops its oldest entry (cap 10). Checked with unit tests, lint, targeted probes on the combined commit and outside reviews; no full sweep. Never tried on a MacBook.

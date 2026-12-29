@@ -661,6 +661,8 @@ export default class Andromeda extends Extension {
         if (Main.sessionMode.currentMode !== 'gdm') {
             this._settingsSignals.push(this._settings.connect('changed::popup-blur-enabled',
                 () => this._exportGreeterBlur()));
+            for (const key of ['lock-clock-face', 'lock-clock-color', 'lock-clock-tone'])
+                this._settingsSignals.push(this._settings.connect(`changed::${key}`, () => this._exportGreeterClock()));
             this._syncFilesComputer(true);
         }
         // Power saver turns animations off across the shell, as GNOME's own "reduce animations"
@@ -676,8 +678,11 @@ export default class Andromeda extends Extension {
             }
         }
         this._syncFeatures();
-        if (isUserSession(Main.sessionMode))
+        if (isUserSession(Main.sessionMode)) {
             runtime.removeGoogleDrive(this._settings).catch(error => logError(error, 'Removing Google Drive'));
+            // An export from before the clock was part of it. Full exports don't run with Dynamic Color off.
+            this._exportGreeterClock();
+        }
         this._queueRetiredCleanup();
         Main.sessionMode.connectObject('updated', () => {
             const mode = Main.sessionMode.currentMode;
@@ -793,6 +798,17 @@ export default class Andromeda extends Extension {
             if (this._loadGeneration === generation)
                 return exportGreeterBlur(blur);
         }).catch(error => console.warn(`andromeda: can't export greeter blur: ${error.message}`));
+    }
+
+    _exportGreeterClock() {
+        if (!isUserSession(Main.sessionMode))
+            return;
+        const generation = this._loadGeneration;
+        return Promise.all([import('./lib/greeterExport.js'), import('./lib/lockClockGeometry.js')])
+            .then(([{exportGreeterClock}, {readClockSettings}]) => {
+                if (this._loadGeneration === generation)
+                    return exportGreeterClock(readClockSettings(this._settings));
+            }).catch(error => console.warn(`andromeda: can't export the greeter clock: ${error.message}`));
     }
 
     // enable() is synchronous once a module is loaded. Yield past its stack,

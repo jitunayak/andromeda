@@ -53,7 +53,8 @@ import {providerWidgets} from '../../lib/widgets/providers.js';
 import {widgetLongPress} from '../../lib/widgetDrag.js';
 import {NOTE_COLORS} from '../../lib/noteColors.js';
 import {BALL_COLORS, BALL_SIZES, ballColor, ballSize} from '../../lib/widgets/ballConfig.js';
-import {applicationsForType, archiveCommand, archiveFormats, desktopCall, deleteTree, openLocationInNewWindow} from '../../lib/desktopActions.js';
+import {PREVIEWER_ID, applicationsForType, archiveCommand, archiveFormats, desktopCall, deleteTree, openLocationInNewWindow, previewFile} from '../../lib/desktopActions.js';
+import {DesktopThumbnails} from '../../lib/desktopThumbnails.js';
 import {DesktopDropTarget} from '../../lib/desktopDrop.js';
 import {DesktopDragSurface} from '../../lib/desktopDragSurface.js';
 import {showBadgeShapes, showClockFaces, showWidgetPicker} from './widgetPicker.js';
@@ -63,10 +64,13 @@ import {quickShareAvailable, shareWithQuickShare} from '../../lib/quickShareEntr
 import {PendingLaunches} from '../../lib/pendingLaunches.js';
 import {acquireWindowEffects, isIconMotionWindow, monitorForIconRect, WindowIconMotion} from '../../lib/windowEffects.js';
 
+// Files still show their type's icon without the library.
+const {default: GnomeDesktop} = await import('gi://GnomeDesktop?version=4.0').catch(() => ({}));
+
 const unit = () => St.ThemeContext.get_for_stage(global.stage).scale_factor;
 const CLIPBOARD = St.ClipboardType.CLIPBOARD;
 const ATTRIBUTES = 'standard::name,standard::display-name,standard::type,standard::is-hidden,' +
-    'standard::icon,thumbnail::path,time::modified,time::modified-usec,access::can-execute,owner::user,unix::mode,metadata::trusted';
+    'standard::icon,standard::content-type,thumbnail::path,thumbnail::is-valid,time::modified,time::modified-usec,access::can-execute,owner::user,unix::mode,metadata::trusted';
 const PLACE_ATTRIBUTES = 'standard::display-name,standard::icon,standard::type';
 const FILES_DESKTOP_ID = 'org.gnome.Nautilus.desktop';
 const PROPERTIES_LAUNCH = Symbol('properties');
@@ -601,6 +605,10 @@ class DesktopItem extends St.Widget {
             } else if (key === Clutter.KEY_Menu || key === Clutter.KEY_F10 &&
                 event.get_state() & Clutter.ModifierType.SHIFT_MASK) {
                 feature.itemMenu(this);
+            } else if (key === Clutter.KEY_space && feature.canPreview(item)) {
+                // A held key would close the preview again.
+                if (!(event.get_flags() & Clutter.EventFlags.FLAG_REPEATED))
+                    feature.preview(item);
             } else if (key === Clutter.KEY_Delete) {
                 feature.deleteSelection();
             } else if (key === Clutter.KEY_Escape) {
@@ -824,6 +832,9 @@ export class DesktopFeature {
         this._folderDrop = this._pendingFolderDrop = null;
         this._folderRemoval = this._pendingFolderRemoval = null;
         this._files = new Map();
+        this._thumbnails = GnomeDesktop ? new DesktopThumbnails(GnomeDesktop, () => this._queueRender()) : null;
+        this._previewItem = this._previewWindow = null;
+        global.display.connectObject('notify::focus-window', () => this._watchPreview(), this);
         this._places = new Map();
         this._drives = new Map();
         this._mountOperations = new Set();
@@ -1340,6 +1351,7 @@ export class DesktopFeature {
             names.has(item.name) && !launchers.get(item.name)?.appId);
         changed ||= items.length !== this._store.items.length;
         this._files = new Map(visible.map(info => [info.get_name(), info]));
+        this._thumbnails?.sync(directory, visible);
         this._launchers = launchers;
         this._lastScanRecords = scanRecords;
         // A launcher deleted, moved away, or renamed or edited into something that isn't a
@@ -2498,7 +2510,7 @@ export class DesktopFeature {
             item.type === 'file' ? this._files.get(item.name) : null;
         const launcher = item.type === 'file' ? this._launchers.get(item.name) : null;
         const identity = item.type === 'app' ? [item.app, !!this._appSystem.lookup_app(item.app)] : this.name(item);
-        return JSON.stringify([identity, info?.get_attribute_byte_string('thumbnail::path'),
+        return JSON.stringify([identity, info?._desktopThumbnail?.key,
             info?.get_icon()?.to_string(), launcher?.modified, launcher?.trusted,
             launcher?.trusted ? appIcon(launcher.appInfo)?.to_string() : null,
             item.type === 'drive' ? this._drives.get(item.uri)?.mount.get_icon()?.to_string() : null,
@@ -2578,14 +2590,13 @@ export class DesktopFeature {
         } else {
             const info = this._files.get(item.name);
             const launcher = this._launchers.get(item.name);
-            const thumbnail = info?.get_attribute_byte_string('thumbnail::path');
             if (launcher?.trusted) {
                 icon = new IconPlate(this._shortcutIcon(item), 48, {themable: true});
             } else {
                 icon = new DeskIcon({icon_size: 48, x_align: Clutter.ActorAlign.CENTER,
                     gicon: info?.get_file_type() === Gio.FileType.DIRECTORY
-                    ? new Gio.ThemedIcon({name: 'folder'}) : thumbnail && !launcher?.appInfo
-                        ? new Gio.FileIcon({file: Gio.File.new_for_path(thumbnail)}) : info?.get_icon()});
+                    ? new Gio.ThemedIcon({name: 'folder'}) : launcher?.appInfo ? info?.get_icon()
+                        : info?._desktopThumbnail?.icon ?? info?.get_icon()});
             }
         }
         content.add_child(icon);
@@ -3107,6 +3118,45 @@ export class DesktopFeature {
             if (!launched)
                 this._pendingLaunches.forget(pending);
         }
+    }
+
+    canPreview(item) {
+        return item.type === 'file' && !this._launchers.get(item.name)?.appInfo;
+    }
+
+    // Space, as in Files: its previewer shows images, documents, video and more, and closes on Space or Escape.
+    preview(item) {
+        return this.run(async () => {
+            const cancellable = this._cancellable;
+            this._previewItem = item;
+            try {
+                await previewFile(this.directory.get_child(item.name).get_uri(),
+                    global.create_app_launch_context(0, -1), cancellable);
+            } catch (error) {
+                if (cancellable.is_cancelled())
+                    return;
+                if (error.matches?.(Gio.DBusError, Gio.DBusError.SERVICE_UNKNOWN))
+                    Main.notifyError('Unable to show a preview', 'Install Sushi, the previewer that Files uses, and try again.');
+                else
+                    Main.notifyError(`Unable to preview “${this.name(item)}”`, error.message);
+            }
+        });
+    }
+
+    // Closing a focused preview returns the keyboard to its icon, so Space, Enter and Delete keep working.
+    _watchPreview() {
+        const window = global.display.focus_window;
+        if (!this._previewItem || window === this._previewWindow || window?.get_wm_class() !== PREVIEWER_ID)
+            return;
+        this._previewWindow?.disconnectObject(this);
+        this._previewWindow = window;
+        let focused = false;
+        window.connectObject('unmanaging', () => { focused = window.has_focus(); }, 'unmanaged', () => {
+            const item = this._previewItem;
+            this._previewItem = this._previewWindow = null;
+            if (focused && this._interactive !== false && Main.modalCount === 0 && this._selected.has(item))
+                this._actors.get(item)?.grab_key_focus();
+        }, this);
     }
 
     open(item, actor = this._actors.get(item)) {
@@ -6202,6 +6252,10 @@ export class DesktopFeature {
             operation.close();
         this._mountOperations?.clear();
         this._drives?.clear();
+        this._previewWindow?.disconnectObject(this);
+        this._previewItem = this._previewWindow = null;
+        this._thumbnails?.destroy();
+        this._thumbnails = null;
         this._monitor?.disconnectObject(this);
         this._monitor?.cancel();
         this._monitor = null;

@@ -316,8 +316,8 @@ export async function screenCaptureProbe(ext, check, {wait, poll, paintFrame, sh
         await featureReady(ext, 'screen-capture');
         let feature = ext.stateObj._features.get('screen-capture');
         await until('adapter prepared', () => feature._adapted);
-        check('screen-capture: only interactive save is wrapped for screenshot shelf',
-            resultMethods.every(([name, method]) => name === '_saveScreenshot' ? ui[name] !== method : ui[name] === method));
+        check('screen-capture: save and recording methods are wrapped',
+            resultMethods.every(([name, method]) => ui[name] !== method));
         const launcher = new Gio.SubprocessLauncher({flags: Gio.SubprocessFlags.NONE});
         const display = global.context.get_wayland_compositor()?.get_wayland_display() ?? GLib.getenv('WAYLAND_DISPLAY');
         if (display)
@@ -482,6 +482,36 @@ export async function screenCaptureProbe(ext, check, {wait, poll, paintFrame, sh
         await shot('capture-text-scale', global.stage, 0);
         interfaceSettings.set_value('text-scaling-factor', savedText);
         ui._shotButton.checked = true;
+        ui._selectionButton.checked = true;
+        await wait(300);
+        const trace = async change => {
+            const button = ui._captureButton;
+            const start = [button.x, button.y];
+            const seen = [];
+            let eased = false;
+            change();
+            for (let i = 0; i < 40; i++) {
+                await wait(10);
+                eased ||= !!button.get_transition('x') || !!button.get_transition('y');
+                const at = [button.x, button.y];
+                if (`${at}` !== `${seen.at(-1) ?? start}`)
+                    seen.push(at);
+            }
+            return {start, seen, eased};
+        };
+        const jump = await trace(() => {
+            ui._screenButton.checked = true;
+        });
+        check('screen-capture: entering fullscreen jumps the shutter to the middle',
+            jump.seen.length === 1 && !jump.eased, jump);
+        if (ui._screenSelectors.length > 1) {
+            const other = ui._screenSelectors.find(actor => !actor.checked);
+            const glide = await trace(() => {
+                for (const actor of ui._screenSelectors)
+                    actor.checked = actor === other;
+            });
+            check('screen-capture: the shutter glides between monitors', glide.eased, glide);
+        }
         ui._selectionButton.checked = true;
         const x = monitor.x + monitor.width * 0.18, y = monitor.y + monitor.height * 0.3;
         await until('area hit target after mode transition', () => {
@@ -803,11 +833,53 @@ export async function screenCaptureProbe(ext, check, {wait, poll, paintFrame, sh
         const oldPath = ui._screencastPath;
         try {
             const start = async () => [true, files[0].get_path()];
-            ui._screencastProxy = {ScreencastAsync: start, ScreencastAreaAsync: start,
+            let starts = 0;
+            const counted = async () => { starts++; return start(); };
+            ui._screencastProxy = {ScreencastAsync: counted, ScreencastAreaAsync: counted,
                 StopScreencastAsync: async () => [false]};
+            const chipText = () => feature._chip?._time.text;
+            const sources = () => Main.messageTray.getSources()
+                .filter(source => source.icon?.get_names?.().includes('screenshooter-symbolic'));
+            const canceled = async (label, cancel) => {
+                for (const source of sources())
+                    source.destroy();
+                await open(1);
+                const starting = ui._startScreencast();
+                await wait(300);
+                check(`screen-capture: ${label} finds the countdown`, chipText() === '3' && starts === 0, {text: chipText(), starts});
+                cancel();
+                await starting;
+                await wait(3200);
+                check(`screen-capture: ${label} cancels the recording without a message`, starts === 0 && !feature._chip &&
+                    !feature._countdown && !ui.screencast_in_progress && !sources().length && !feature._stopPending,
+                {starts, chip: !!feature._chip, countdown: !!feature._countdown, progress: ui.screencast_in_progress,
+                    messages: sources().flatMap(source => source.notifications.map(item => item.title)), pending: feature._stopPending});
+            };
+            await canceled('a click on the chip', () => feature._chip.menu.toggle());
+            await canceled('the recording shortcut', () => ui.stopScreencast());
+
             await openMenu(tray);
             await open(1, tray);
-            await ui._startScreencast();
+            const began = GLib.get_monotonic_time();
+            const recording = ui._startScreencast();
+            await wait(300);
+            check('screen-capture: the countdown starts at 3 with the UI closed', chipText() === '3' && !ui.visible && starts === 0);
+            // The chip rises into the bar first.
+            await wait(400);
+            const luminance = color => [color.red, color.green, color.blue].map(value => value / 255)
+                .map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
+                .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
+            const ink = luminance(feature._chip._time.get_theme_node().get_foreground_color());
+            const pill = luminance(feature._chip.get_theme_node().get_background_color());
+            const contrast = (Math.max(ink, pill) + 0.05) / (Math.min(ink, pill) + 0.05);
+            check('screen-capture: the countdown is readable on its pill', contrast >= 4.5, {contrast});
+            await shot('capture-countdown', global.stage, 0);
+            await until('countdown 2', () => chipText() === '2');
+            await until('countdown 1', () => chipText() === '1');
+            await recording;
+            const waited = (GLib.get_monotonic_time() - began) / 1000;
+            check('screen-capture: recording starts once, after 3 seconds', starts === 1 && waited >= 2900 && waited < 4500 &&
+                feature._chip._icon.visible && chipText() === '0:00', {starts, waited, text: chipText()});
             check('screen-capture: recording start restores the menu grab and focus', !ui.visible && menuHasFocus(tray));
             await key(Clutter.KEY_Escape);
             await until('Escape closes the menu during recording', () => !tray.isOpen);
@@ -854,6 +926,58 @@ export async function screenCaptureProbe(ext, check, {wait, poll, paintFrame, sh
             await paintFrame();
             check('screen-capture: successful Stop removes timer and retains service path',
                 !feature._chip && !ui.screencast_in_progress && ui._screencastPath === files[0].get_path());
+
+            // Share and Delete on the result, with a fake Swoop Share entry.
+            const {setQuickShareEntry: setEntry} = await import(`file://${ext.path}/lib/quickShareEntry.js`);
+            const quickShare = ext.stateObj._features.get('quick-share');
+            const sent = [];
+            const recorded = async () => {
+                for (const source of sources())
+                    source.destroy();
+                ui._setScreencastInProgress(true);
+                await ui.stopScreencast();
+                await until('recording notification', () => sources()[0]?.notifications.length);
+                return sources()[0].notifications[0];
+            };
+            const labels = notification => notification.actions.map(item => item.label).join('/');
+            const press = (notification, label) => notification.actions.find(item => item.label === label).activate();
+            try {
+                setEntry({busy: () => false, share: selection => { sent.push(selection); return true; }});
+                let result = await recorded();
+                check('screen-capture: a finished recording offers Share and Delete',
+                    labels(result) === 'Show in Files/Share/Delete', labels(result));
+                await until('recording banner', () => Main.messageTray._banner?.notification === result && Main.messageTray._banner.mapped);
+                Main.messageTray._expandBanner(true);
+                await wait(600);
+                await shot('capture-recording-notification', global.stage, 0);
+                const buttons = Main.messageTray._banner._buttonBox.get_children();
+                check('screen-capture: the notification buttons show their whole labels', buttons.length === 3 &&
+                    buttons.every(item => !item.get_first_child().get_layout().is_ellipsized()));
+                press(result, 'Share');
+                await until('recording handed to Swoop Share', () => sent.length);
+                check('screen-capture: Share sends the recording', sent[0].paths.join() === files[0].get_path(), sent);
+                setEntry({busy: () => true, share: () => false});
+                press(await recorded(), 'Share');
+                await until('busy Share explains itself', () =>
+                    feature._snackbar?.get_first_child().text === "Swoop Share can't send this right now");
+                setEntry(null);
+                result = await recorded();
+                check('screen-capture: no Share while Swoop Share is off', labels(result) === 'Show in Files/Delete', labels(result));
+                press(result, 'Delete');
+                await until('recording in Trash', () => feature._snackbar?.get_first_child().text === 'Recording deleted');
+                check('screen-capture: Delete removes the recording', !files[0].query_exists(null));
+                feature._snackbar._button.emit('clicked', 1);
+                await until('Undo restores the recording', () => files[0].query_exists(null));
+                ui._showNotification('Screencast Failed');
+                await wait(100);
+                const failed = sources()[0]?.notifications.at(-1);
+                check('screen-capture: a failed recording keeps the stock buttons', !!failed && !labels(failed).includes('Delete'),
+                    failed && labels(failed));
+            } finally {
+                setEntry(quickShare ? {busy: () => quickShare._sendBusy(), share: selection => quickShare._showSendPanel(selection)} : null);
+                for (const source of sources())
+                    source.destroy();
+            }
         } finally {
             ui._screencastProxy = proxy;
             ui._screencastPath = oldPath;
@@ -884,7 +1008,7 @@ export async function screenCaptureProbe(ext, check, {wait, poll, paintFrame, sh
             glint.toggle();
             await until('Glint closed again', () => !glint.active && Main.modalCount === 0);
         }
-        for (const state of ['closed', 'open', 'menu', 'recording', 'shelf']) {
+        for (const state of ['closed', 'open', 'menu', 'countdown', 'recording', 'shelf']) {
             if (['open', 'menu', 'shelf'].includes(state))
                 await open();
             if (state === 'shelf') {
@@ -895,6 +1019,11 @@ export async function screenCaptureProbe(ext, check, {wait, poll, paintFrame, sh
             }
             if (state === 'menu')
                 feature._menuOpen(true);
+            let countdown = null;
+            if (state === 'countdown') {
+                ui._setScreencastInProgress(true);
+                countdown = feature._countDown();
+            }
             if (state === 'recording')
                 ui._setScreencastInProgress(true);
             const bound = ui._refreshButtonLayout.bind(ui);
@@ -909,6 +1038,8 @@ export async function screenCaptureProbe(ext, check, {wait, poll, paintFrame, sh
             check(`screen-capture: ${state} restores native recording controls and styling`,
                 nativeRecording.visible === nativeRecordingVisible &&
                 ui._screencastAreaIndicator.style_class === recordingAreaClasses);
+            if (countdown)
+                check('screen-capture: disable cancels the countdown', !await countdown && !ui.screencast_in_progress);
             if (state === 'recording') {
                 check('screen-capture: disable retains native recording', ui.screencast_in_progress);
                 ui._setScreencastInProgress(false);

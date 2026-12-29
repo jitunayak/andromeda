@@ -120,12 +120,14 @@ async function panelOverflow(ext, check) {
                 feature._dots.container.visible && !feature._syncLater);
             check(`panel-overflow: ${label} Quick Settings stays`,
                 !feature._hidden.includes(panel.statusArea.quickSettings.container));
+            // Hiding the sources restyles them, so another layout can still be pending with the positions already right.
+            await until(`${label} hidden sources are allocated`, () => fixtures.every(button => button.has_allocation()) &&
+                feature._dots.container.has_allocation());
             const dots = feature._dots.container.allocation;
             const dotCenter = (dots.x1 + dots.x2) / 2;
-            check(`panel-overflow: ${label} hidden sources allocated at dots`, fixtures.every(button => {
-                const rect = button.container.allocation;
-                return button.has_allocation() && Math.abs((rect.x1 + rect.x2) / 2 - dotCenter) < 1;
-            }));
+            const centers = fixtures.map(({container: {allocation}}) => (allocation.x1 + allocation.x2) / 2);
+            check(`panel-overflow: ${label} hidden sources sit at the dots`,
+                centers.every(center => Math.abs(center - dotCenter) < 1), {centers, dotCenter});
             const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
             const edge = panel._rightBox.allocation.x1 + (rtl ? dots.x2 : dots.x1);
             const left = panel._leftBox.allocation;

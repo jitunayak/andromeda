@@ -42,7 +42,11 @@ Precedent (public sources):
   after "Notification dot on app icon": title **"Show apps that need attention"**, subtitle **"Hop the icon
   and mark it red when an app asks for you"**. Add it to `lib/settingsIndex.js` like `taskbar-notification-dots`
   (keywords: taskbar, attention, urgent, flash, bounce, alert). Off = no hops, no red, no lone icon, no mark.
-- Do Not Disturb and Focus don't suppress it: the app is waiting for the user, not notifying.
+- **Do Not Disturb and Focus (Rev 5, user, 2026-12-29):** nothing moves while `show-banners` is false or a Focus session
+  runs (`focus-end-time` ≠ 0, breaks included), the same test as the notification dots (`taskbarQuiet` in
+  `lib/taskbarDots.js`). No hops, no pulse, no lone icon and no edge mark, also over fullscreen. The button keeps the still
+  red held state, so the waiting app is there when the user looks. Turning either on stops a run at once. When both are
+  off again, an app that still waits starts with a fresh 4 s pause. This replaces the first rule, which kept the hops.
 
 ### Held state (no motion)
 The glow, line, edge mark and preview ring are the same fixed red in every scheme and in light and dark:
@@ -229,5 +233,7 @@ with either setting, unless the overview shows the bar. The bar stays hidden. A 
   5. titles on: expect the window button styled and the app's other window buttons untouched. With the bar stashed,
      request attention from two windows of one app in order and click the first window's lone icon while it jumps.
      Expect the first window to focus and the second to keep waiting;
-  6. `taskbar-attention` false: no state.
+  6. `taskbar-attention` false: no state;
+  7. Do Not Disturb, then Focus: a run stops, a new request only turns red, a stashed bar shows neither lone icon nor mark,
+     and turning it off arms a fresh pause.
 - Check at scale 1, 1.667 and 2, compact and normal, bottom and side bars, light and dark.

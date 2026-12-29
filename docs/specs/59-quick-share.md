@@ -445,3 +445,10 @@ A panel reopened during its close fade is still mapped and skips seeding.
 ## Rev 2026-12-21 — Send from clipboard history
 Each clipboard history row can open the send panel with its item (spec 08, Rev 2026-12-21 Swoop Share).
 `lib/quickShareEntry.js` gains `shareTextWithQuickShare()`, and callers can say that the send came from the keyboard.
+
+## Rev 2026-12-29 — A click on a window hides the send panel
+The send panel hid over the desktop and the bars but not over an app window: Mutter hands a press on a client straight to
+the client, before any `Clutter.Event` filter, unless Shell holds a grab (spec 39 section U). It now takes the popup grab the
+receive panel already had. After a click off, the keyboard goes back to the window instead of the chip. A receive ask that
+arrives unfocused still takes no grab. One that arrives during a send waits on its chip, and a click there replaces the send panel.
+The press that closes a panel over a window or the desktop is swallowed; passing it on made Shell lose the next click. **Test:** the click-off checks in probe step `quickShare`.

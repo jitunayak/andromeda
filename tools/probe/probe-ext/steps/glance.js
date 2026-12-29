@@ -1981,7 +1981,8 @@ async function spec163Alerts(ext, check) {
         await shot('spec163-two-scroll', panel);
         click(calendar._glanceOpen);
         const day = new Date(calendar._calendar._selectedDate);
-        day.setHours(9, 0, 0, 0);
+        // Keep every meeting hours from the step's clock: one that is on or soon takes the watch's place in the card.
+        day.setHours(new Date(time).getHours() < 12 ? 15 : 0, 0, 0, 0);
         for (let i = 0; i < 8; i++)
             events.push({id: `spec163-${i}`, summary: `Meeting ${i + 1}`,
                 date: new Date(+day + i * 3600000), end: new Date(+day + i * 3600000 + 1800000)});

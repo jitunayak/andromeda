@@ -64,7 +64,7 @@ SIZE = re.compile(r'\b(?:scale_factor|set_size|translation_\w+|allocate\w*|[a-z_
 TEXT = re.compile(r'\bSt\.Label\b|\b(?:font[\w-]*|text[-_]scal[\w-]*|text-[\w-]+'
                   r'|letter-spacing|line-height|bold[\s_-]*text|_saveOriginals)\b', re.I)
 TEXT_CLASS = re.compile(r'(?:^|-)(?:font|label|text|title|subtitle)(?:-|$)')
-OVERVIEW_ONLY = set('overviewPrebuild overviewStateRace desksRev3 desksDrag desksWindowDrag desksPreviewHover overviewSnap desksNewDeskPill '
+OVERVIEW_ONLY = set('overviewPrebuild overviewStateRace drawerDuringOverview desksRev3 desksDrag desksWindowDrag desksPreviewHover overviewSnap desksNewDeskPill '
                     'desksCardScale desksPreviewFade desksLeftWall overviewDeskExit overviewExitShift deskLabel deskSwipeFollow snapAssist snapLanding deskAi'.split())
 GDM_MODES = ('gdm', 'gdm-card')
 GDM_STARTUP = 'startupModules'

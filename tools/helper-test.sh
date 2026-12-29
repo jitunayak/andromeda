@@ -2814,18 +2814,23 @@ theme.add_search_path(`${this.path}/missing-icons`);
 
     contract = temporary / 'greeter-theme-contract.js'
     write(contract, '''
-const {GREETER_ROLES, GREETER_OPTIONAL_ROLES, validateShellTheme} = await import(ARGV[0]);
-print(JSON.stringify([GREETER_ROLES, GREETER_OPTIONAL_ROLES, JSON.parse(ARGV[1]).map(validateShellTheme)]));
+const {GREETER_ROLES, GREETER_OPTIONAL_ROLES, validateShellTheme, validateClockStyle} = await import(ARGV[0]);
+print(JSON.stringify([GREETER_ROLES, GREETER_OPTIONAL_ROLES, JSON.parse(ARGV[1]).map(validateShellTheme),
+    JSON.parse(ARGV[2]).map(validateClockStyle)]));
 ''')
     theme = palette['theme']
     themes = [theme, {**theme, 'seed': 0xFFFFFFFF}, {**theme, 'seed': 1.0, 'extra': 'ignored'},
               {**theme, 'seed': -1}, {**theme, 'seed': 0x100000000}, {**theme, 'seed': 1.5},
               {**theme, 'seed': True}, {**theme, 'style': 'tonal-spot\n'}, {**theme, 'contrast': 'x' * 33},
               {**theme, 'light': 1}, {}, None]
-    required, optional, validated_themes = json.loads(command('gjs', '-m', contract,
-        (source / 'lib/greeterTheme.js').as_uri(), json.dumps(themes)).stdout)
+    clock = {'face': 'bubble', 'color': 'teal', 'tone': 60}
+    clocks = [clock, {**clock, 'tone': 60.0, 'extra': 'ignored'}, {**clock, 'tone': 101}, {**clock, 'tone': True},
+              {**clock, 'tone': 1.5}, {**clock, 'face': 'x; color: red'}, {**clock, 'color': None}, {}, None]
+    required, optional, validated_themes, validated_clocks = json.loads(command('gjs', '-m', contract,
+        (source / 'lib/greeterTheme.js').as_uri(), json.dumps(themes), json.dumps(clocks)).stdout)
     assert set(required) == admin.GREETER_ROLES and set(optional) == admin.GREETER_OPTIONAL_ROLES
     assert validated_themes == [admin.validate_shell_theme(theme) for theme in themes]
+    assert validated_clocks == [admin.validate_clock_style(clock) for clock in clocks]
     print('PASS: helper color roles and shell theme validation match GJS')
 
     def palette_line(data):
@@ -2837,6 +2842,7 @@ print(JSON.stringify([GREETER_ROLES, GREETER_OPTIONAL_ROLES, JSON.parse(ARGV[1])
                      palette_line({**palette, 'clockLight': 'red'}),
                      palette_line({key: value for key, value in palette.items() if key != 'error'}),
                      palette_line({**palette, 'blur': 'false'}),
+                     palette_line({**palette, 'clockStyle': {**clock, 'tone': 101}}),
                      palette_line({**palette, 'theme': {**theme, 'seed': 1.5}})]
     with patch.dict(os.environ, {'PKEXEC_UID': str(installing_user.pw_uid)}), \
             patch.object(admin.pwd, 'getpwuid', return_value=installing_user), \
@@ -2895,6 +2901,17 @@ print(JSON.stringify([GREETER_ROLES, GREETER_OPTIONAL_ROLES, JSON.parse(ARGV[1])
         for script in (source / 'tools/install-greeter-assets.js', installer):
             validated = command('gjs', '-m', script, '--validate', destination, input=export.read_text())
             assert json.loads(validated.stdout) == [palette, valid.as_uri()]
+        # An installed helper older than the session: roles and fields it doesn't know are dropped, and the colors stay.
+        write(export, json.dumps({**palette, 'wallpaperUri': valid.as_uri(), 'futureRole': '#123456',
+                                  'futureStyle': {'face': 'bubble'}}))
+        admin.copy_greeter_assets(assets)
+        assert json.loads((assets / 'palette.json').read_bytes()) == palette
+        assert (assets / 'wallpaper').read_bytes() == png
+        print('PASS: an older helper keeps the login colors of a newer export')
+        write(export, json.dumps({**palette, 'wallpaperUri': valid.as_uri(), 'clockStyle': clock}))
+        admin.copy_greeter_assets(assets)
+        assert json.loads((assets / 'palette.json').read_bytes()) == {**palette, 'clockStyle': clock}
+        write(export, json.dumps({**palette, 'wallpaperUri': valid.as_uri(), 'unused': 42}))
         for helper_file in (helper, packaged_helper):
             with patch.object(admin, 'HELPER', helper_file), \
                     patch.dict(os.environ, {'HOME': '/root', 'USER': 'root', 'XDG_CACHE_HOME': '/root/.cache'}), \

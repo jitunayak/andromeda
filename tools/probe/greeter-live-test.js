@@ -4,7 +4,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import System from 'system';
 import {exportGreeterBlur, LiveGreeterExport} from '../../lib/greeterExport.js';
-import {NEUTRAL_GREETER_PALETTE, readGreeterTheme} from '../../lib/greeterTheme.js';
+import {GREETER_ROLES, GREETER_OPTIONAL_ROLES, NEUTRAL_GREETER_PALETTE, readGreeterTheme} from '../../lib/greeterTheme.js';
 
 if (!ARGV.length) {
     const directory = GLib.dir_make_tmp('andromeda-live-test-XXXXXX');
@@ -47,8 +47,11 @@ async function blurPatches() {
     const cache = Gio.File.new_for_path(`${GLib.get_user_cache_dir()}/andromeda/greeter-palette.json`);
     cache.get_parent().make_directory_with_parents(null);
     const contents = file => new TextDecoder().decode(file.load_contents(null)[1]);
-    const fixtures = [{...palette, blur: true, extra: {nested: ['keep', 42]}},
-        {...palette, blur: true, wallpaperUri: source.get_uri(), theme: {seed: 123}, extra: 'cached'}];
+    const roles = Object.fromEntries([...GREETER_ROLES, ...GREETER_OPTIONAL_ROLES].filter(role => palette[role])
+        .map(role => [role, palette[role]]));
+    const theme = {seed: 123, style: 'standard', contrast: 'standard', light: true};
+    const fixtures = [{version: 1, ...roles, blur: true},
+        {version: 1, ...roles, blur: true, wallpaperUri: source.get_uri(), theme}];
     const files = [live, cache];
     const reset = () => files.forEach((file, i) => GLib.file_set_contents(file.get_path(), JSON.stringify(fixtures[i])));
     reset();

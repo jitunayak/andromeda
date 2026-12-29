@@ -3,7 +3,7 @@ import GLib from 'gi://GLib';
 
 import {blow, clockHour, fallbackScenes, mapDetail, pal, skyForIcon, sunOver, windForSpeed, WX}
     from '../lib/screenSaver/sceneData.js';
-import {nextMinuteDelay, Pacer, renderSize, sceneRate} from '../lib/screenSaver/pacer.js';
+import {drawsSharp, nextMinuteDelay, Pacer, renderSize, sceneRate} from '../lib/screenSaver/pacer.js';
 import {overlayInk} from '../lib/screenSaver/photoMotion.js';
 import {FILM_PLANES, FILM_SLOTS, FilmReader, filmSlot, FRAME_BYTES, nextSlot, packPlanes, RING_BYTES}
     from '../lib/screenSaver/film.js';
@@ -97,6 +97,13 @@ equal(renderSize(1600, 1000), [1600, 1000], 'native size below the cap');
 equal(renderSize(1600, 1000, .5), [800, 500], 'adaptive size factor');
 const [width, height] = renderSize(2560, 1600);
 assert(width * height <= 2300000 && width * height > 2290000, 'physical size cap');
+equal(renderSize(3840, 2160, 2), [3840, 2160], 'the sharp step draws every pixel at 4K');
+const [wide, high] = renderSize(7680, 4320, 2);
+assert(wide * high <= 8300000 && wide * high > 8290000, 'the sharp step stops at 4K');
+equal(renderSize(3840, 2160, 1), renderSize(3840, 2160), 'the next step is the usual size');
+equal([drawsSharp('prism', 3840, 2160, false), drawsSharp('prism', 3840, 2160, true),
+    drawsSharp('dunes', 3840, 2160, false), drawsSharp('prism', 1920, 1080, false)],
+[true, false, false, false], 'only the betta on AC on a large screen draws sharp');
 equal([sceneRate('dunes', 30, true), sceneRate('seashore', 25, true), sceneRate('prism', 30, true),
     sceneRate('dunes', 30, false)], [15, 25, 30, 30], 'animated rates on battery and AC');
 equal([125000, 179999, 180000, 180010].map(nextMinuteDelay), [55010, 11, 60010, 60000],
@@ -130,6 +137,30 @@ for (const [size, rate] of [[.75, 1], [.5, 1], [.5, .5]]) {
 pacer.reset();
 milliseconds += 3000;
 assert(!pacer.adapt() && pacer.rateFactor === .5, 'a quiet window never raises the rate');
+
+const sharpPacer = new Pacer(() => milliseconds, true);
+equal(sharpPacer.sizeStep, 2, 'a sharp run starts at the screen size');
+for (const [size, rate] of [[1, 1], [.75, 1], [.5, 1], [.5, .5]]) {
+    sharpPacer.painted();
+    sharpPacer.tick();
+    sharpPacer.tick();
+    milliseconds += 3000;
+    assert(sharpPacer.adapt(), 'a slow sharp run steps down');
+    equal([sharpPacer.sizeStep, sharpPacer.rateFactor], [size, rate], 'sharp size and rate sequence');
+}
+
+const ticksIn = (pacer, count) => {
+    for (let i = 0; i < count; i++) {
+        pacer.painted();
+        pacer.tick();
+    }
+    milliseconds += 3000;
+    return pacer.adapt(34);
+};
+const latePacer = new Pacer(() => milliseconds, true);
+assert(!ticksIn(latePacer, 80), 'a few late ticks keep the sharp size');
+assert(ticksIn(latePacer, 40) && latePacer.sizeStep === 1, 'blocked frames give up the sharp size');
+assert(!ticksIn(latePacer, 40), 'late ticks alone leave the usual size as before');
 
 equal(FILM_PLANES.map(({size, offset}) => [size, offset]),
     [[2304000, 0], [576000, 2304000], [576000, 2880000]], 'packed I420 planes');

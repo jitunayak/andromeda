@@ -121,6 +121,16 @@ Draw order inside one masked draw: blurred backdrop, luminance curve, tint, edge
   exactly Frosted glass on all of them. The taskbar has no edge, so it bends but has no highlight.
   Its corner pieces bend as the bar's rim does, measured from the bar's own shape, so they match it. Where the bar's square corners meet the
   screen's, its rim turns round the corner (`liquidLens()`) instead of folding in a crease that a piece couldn't continue.
+- *Rev 11 (2026-12-29):* The screenshot UI's Window mode has glass (spec 36, Rev 2026-12-29). Its full-screen backdrop passes `frosted: true`, so it
+  stays frosted while Liquid glass is on; the frame around the selected window is Liquid glass. The user approved this exception.
+- *Rev 12 (2026-12-29, found while filming; user: "yes fix the smear bug"):* With Liquid glass on, something passing quickly behind a panel left
+  faint colored bars in it. A frame paints only the damaged area, but the glass bends and blurs a change into pixels outside it. When only
+  part of a capture changed, `settle()` now queues one more redraw of all liquid glass on that view. All of it, so two surfaces whose areas
+  overlap can't keep waking each other. Idle glass still paints nothing. The redraws come at most every 100 ms
+  (`SETTLE_MS`), with one after the last change: beside a 30 fps video the taskbar's glass is drawn 38 times a second, not 60 (30 before).
+  That redraw can't ask for another one, whatever the surfaces' areas are. It is dropped on lock, on a monitor change, with Liquid glass or
+  Frosted glass off, and on disable.
+  Frosted glass alone is unchanged. Probe: `liquidGlass`, "something passing behind" and "idle again".
 - The soft shadow keeps its values and becomes a ring (`hasBlur()` in `lib/softShadow.js`), so it doesn't show through.
 - Gray text: while glass is drawn, `ink.textVariant` in `features/dynamicColor.js` is mixed 70% of the way from its usual color toward
   `ink.text`. Over the worst of six test wallpapers the usual gray reached only 3.3:1. With Dynamic Color off, `frosted-glass.css` carries the
@@ -321,7 +331,7 @@ Probe steps `frostedGlass*`, in `tools/probe/coverage.json` with the feature fil
 - If the pointer jumps more than 80 logical px in one frame, Glint's hint can be solid for a frame.
 - While a flattened surface fades in or out, its glass fades under its content, so it shows faintly through cards that are opaque at rest.
 - If drawing the glass ever fails, the surface can be see-through for one frame before its solid color is back.
-- Something that changes beside a surface but not under it shows in the blur at the next repaint under the surface.
+- Without Liquid glass, something that changes beside a surface but not under it shows in the blur at the next repaint under the surface.
 - Turning Frosted glass off next to a lone tiled window, or restoring a window within 200 ms of minimizing it, can leave the taskbar's corner
   piece out of step with the bar for the length of one fade.
 - While a touchpad swipe between desks is held still, something that moves right at a sliding corner piece, such as a video, can hide the

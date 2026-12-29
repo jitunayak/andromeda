@@ -8,7 +8,7 @@ if (['--validate', '--check-image'].includes(ARGV[0])) {
     let library = here.get_child('greeterTheme.js');
     if (here.get_basename() === 'tools' && !library.query_exists(null))
         library = here.get_parent().get_child('lib/greeterTheme.js');
-    const {GREETER_ROLES, GREETER_OPTIONAL_ROLES, validateShellTheme, greeterImageFits} =
+    const {GREETER_ROLES, GREETER_OPTIONAL_ROLES, validateShellTheme, validateClockStyle, greeterImageFits} =
         await import(library.get_uri());
     if (ARGV[0] === '--check-image')
         System.exit(greeterImageFits(Gio.File.new_for_path(ARGV[1])) ? 0 : 1);
@@ -34,6 +34,9 @@ if (['--validate', '--check-image'].includes(ARGV[0])) {
     const theme = validateShellTheme(data.theme);
     if (theme)
         palette.theme = theme;
+    const clockStyle = validateClockStyle(data.clockStyle);
+    if (clockStyle)
+        palette.clockStyle = clockStyle;
     if (typeof data.blur === 'boolean')
         palette.blur = data.blur;
     const uri = data.wallpaperUri;

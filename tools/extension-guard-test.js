@@ -25,6 +25,7 @@ const TILING_ASSISTANT = 'tiling-assistant@leleat-on-github';
 const WIGGLE = 'wiggle@mechtifs';
 const BLUR = 'blur-my-shell@aunetx';
 const LOGO_MENU = 'logomenu@aryan_k';
+const AURORA_TOP_BAR = 'aurora-topbar@aurorasilicon.org';
 const MAGIC_LAMP = 'compiz-alike-magic-lamp-effect@hermes83.github.com';
 const IN_PICTURE = 'in-picture@filiprund.cz';
 const HOT_EDGE = 'hotedge@jonathan.jdoda.ca';
@@ -380,12 +381,13 @@ async function settle() {
 
 {
     const {feature, manager, settings, notifications, flush} = fixture({},
-        {'enabled-extensions': [LOGO_MENU, BLUR, MAGIC_LAMP]});
+        {'enabled-extensions': [LOGO_MENU, BLUR, MAGIC_LAMP, AURORA_TOP_BAR]});
     const blurHint = {key: 'frosted-glass-enabled',
         text: 'For blurred menus, panels and a blurred taskbar, turn on Frosted glass in Andromeda settings.'};
     for (const [uuid, name, has, hint] of [[LOGO_MENU, 'Logo Menu', 'a launcher'],
         [BLUR, 'Blur my Shell', 'its own look for the top bar, overview and lock screen', blurHint],
-        [MAGIC_LAMP, 'Compiz alike magic lamp effect', 'its own minimize animation']]) {
+        [MAGIC_LAMP, 'Compiz alike magic lamp effect', 'its own minimize animation'],
+        [AURORA_TOP_BAR, 'Aurora Top Bar', 'its own clock and notch support']]) {
         equal(guard.BLOCKED_EXTENSIONS[uuid], hint ? {name, has, hint} : {name, has},
             'Bazzite desktop duplicates are always blocked');
         manager.add(uuid, ExtensionState.ACTIVE, true, name);
@@ -396,11 +398,12 @@ async function settle() {
     assert(!isBlocked(HOT_EDGE, settings), 'Hot Edge is never blocked');
     feature.enable();
     flush();
-    equal(manager.disables, [LOGO_MENU, BLUR, MAGIC_LAMP], 'Startup disables the installed duplicates');
+    equal(manager.disables, [LOGO_MENU, BLUR, MAGIC_LAMP, AURORA_TOP_BAR], 'Startup disables the installed duplicates');
     equal(notifications.map(({title, body, actions}) => [title, body, actions.map(action => action.label)]), [
         ["Andromeda turned off Logo Menu", 'Andromeda already has a launcher, so Logo Menu stays off.', []],
         ["Andromeda turned off Blur my Shell", 'Andromeda already has its own look for the top bar, overview and lock screen, so Blur my Shell stays off. For blurred menus, panels and a blurred taskbar, turn on Frosted glass in Andromeda settings.', ['Open Settings']],
         ["Andromeda turned off Compiz alike magic lamp effect", 'Andromeda already has its own minimize animation, so Compiz alike magic lamp effect stays off.', []],
+        ["Andromeda turned off Aurora Top Bar", 'Andromeda already has its own clock and notch support, so Aurora Top Bar stays off.', []],
     ], 'The duplicates use D');
     equal(settings.get_strv(WARNINGS_SHOWN), [FROSTED_GLASS_HINT], 'A blocked Blur my Shell notice with the hint records it');
     assert(guard.readGuardDisabled(settings).has(MAGIC_LAMP), 'Uninstall can turn Magic Lamp back on');

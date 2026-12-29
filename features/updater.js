@@ -164,6 +164,9 @@ export class UpdaterFeature extends UpdatePill {
                 actions._session.LogoutAsync(0).catch(logError);
             }
         } else {
+            // Installing asks for a password, so let go of input first. The chip shows the progress.
+            if (id === 'install')
+                this._closeCard();
             const cancellable = this._cancellable;
             runUpdateWorker(id, {target, cancellable}).then(ok => {
                 if (!ok && !cancellable.is_cancelled())

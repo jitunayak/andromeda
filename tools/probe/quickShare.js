@@ -696,6 +696,35 @@ async function quickShareReceiveProbe(ext, feature, check, {
         }
         service.emit('transfer', arrivalId, 'declined', {});
         await poll(() => receiveChipGone() && !Main.modalCount);
+
+        // An ask that arrives while the send panel is open waits on its chip. One click there replaces the
+        // send panel, and the two never hold a grab each.
+        const modals = Main.modalCount;
+        feature._showSendPanel({paths: ['/tmp/Notes.txt'], files: ['/tmp/Notes.txt'], size: 100});
+        const sendOpen = await poll(() => feature._sendPanel?.isOpen && feature._sendPanel.actor.opacity === 255, 3000);
+        check('Quick Share: the open send panel holds one grab', sendOpen && Main.modalCount === modals + 1 &&
+            global.stage.get_grab_actor() === feature._sendPanel.actor, {sendOpen, modals: Main.modalCount});
+        if (sendOpen) {
+            const send = feature._sendPanel;
+            const waitingId = 'probe-while-sending';
+            service.emit('incoming', waitingId, offer);
+            const waiting = feature._receivePanel;
+            const waits = await poll(() => waiting?._chip?.mapped && waiting._chip.reactive && waiting._chip.opacity === 255, 3000);
+            check('Quick Share: an ask during a send waits on its chip', waits && send.isOpen && !waiting.isOpen &&
+                Main.modalCount === modals + 1, {waits, send: send.isOpen, receive: waiting?.isOpen, modals: Main.modalCount});
+            moveTo(waiting._chip);
+            await paintFrame();
+            pressPointer(Clutter.ButtonState.PRESSED);
+            pressPointer(Clutter.ButtonState.RELEASED);
+            check('Quick Share: one click on the ask replaces the send panel and leaves one grab', await poll(() =>
+                waiting.isOpen && !waiting._unfocused && !send.isOpen && Main.modalCount === modals + 1 &&
+                global.stage.get_grab_actor() === waiting.actor), {send: send.isOpen, receive: waiting.isOpen, modals: Main.modalCount});
+            service.emit('transfer', waitingId, 'declined', {});
+            await poll(receiveChipGone);
+            send.destroy(false);
+            check('Quick Share: ending both panels leaves no grab', await poll(() => Main.modalCount === modals &&
+                !global.stage.get_grab_actor()), {modals: Main.modalCount});
+        }
         global.stage.set_key_focus(previousFocus);
 
         allowBanners = false;
@@ -1014,6 +1043,68 @@ async function probeIconChipFollow(ext, IconChip, gicon, check, {paintFrame, pol
 }
 
 // Real Shell actors with an isolated adapter: no activation or LAN discovery.
+// A press off the send panel hides it, over an app window too, and lets go of input.
+async function checkSendClickOff(ext, check, panel, {paintFrame, poll, pointer}) {
+    const child = Gio.Subprocess.new(['gjs', '-m', `${ext.path}/tools/probe/taskbar-window.js`,
+        'org.gnome.AndromedaSendClickOff'], Gio.SubprocessFlags.NONE);
+    const pause = ms => new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
+        resolve();
+        return GLib.SOURCE_REMOVE;
+    }));
+    const click = async (x, y) => {
+        const now = () => GLib.get_monotonic_time();
+        pointer.notify_absolute_motion(now(), Math.round(x), Math.round(y));
+        await pause(80);
+        pointer.notify_button(now(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.PRESSED);
+        await pause(40);
+        pointer.notify_button(now(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.RELEASED);
+        await pause(500);
+    };
+    const center = actor => {
+        const {x, y, right, bottom} = bounds(actor);
+        return [(x + right) / 2, (y + bottom) / 2];
+    };
+    const modals = Main.modalCount;
+    const {quickSettings, dateMenu} = Main.panel.statusArea;
+    try {
+        let window;
+        check('Quick Share: click-off window is mapped', await poll(() => (window = global.get_window_actors().find(actor =>
+            actor.mapped && actor.meta_window.get_pid() === Number(child.get_identifier()))?.meta_window), 5000));
+        const area = Main.layoutManager.getWorkAreaForMonitor(Main.layoutManager.primaryIndex);
+        window.move_to_monitor(Main.layoutManager.primaryIndex);
+        window.move_frame(true, area.x + 40, area.y + 60);
+        await pause(500);
+        const frame = window.get_frame_rect();
+        const targets = [
+            ['an app window', [frame.x + 100, frame.y + 180]],
+            ['the desktop', [area.x + area.width / 2, area.y + area.height - 120]],
+            ['its own chip', null],
+            ['the clock', center(dateMenu), dateMenu],
+            ['Quick Settings', null, quickSettings],
+        ];
+        for (const [name, point, button] of targets) {
+            Main.activateWindow(window);
+            await poll(() => global.display.focus_window === window && Main.modalCount === modals);
+            await click(...center(panel._chip));
+            const opened = await poll(() => panel.isOpen && panel.actor.opacity === 255);
+            await paintFrame();
+            await click(...point ?? center(button ?? panel._chip));
+            const reached = button ? button.menu.isOpen : Main.modalCount === modals && !global.stage.get_grab_actor() &&
+                global.stage.key_focus === null && global.display.focus_window === window;
+            check(`Quick Share: a click on ${name} hides the send panel`, opened && !panel.isOpen && !panel.actor.visible && reached,
+                {opened, open: panel.isOpen, reached, modals: Main.modalCount, focus: `${global.stage.key_focus}`,
+                    window: global.display.focus_window === window});
+            panel.hide(false);
+            button?.menu.close({animate: false});
+            await pause(500);
+        }
+    } finally {
+        child.force_exit();
+        await poll(() => !global.get_window_actors().some(actor =>
+            actor.meta_window.get_pid() === Number(child.get_identifier())));
+    }
+}
+
 export async function quickShareProbe(ext, check, {
     paintFrame, poll, shot, probeScale, windowMotionDone, motionPreferenceSettled, shellLogOffset, shellErrorsSince,
 }) {
@@ -1209,6 +1300,7 @@ export async function quickShareProbe(ext, check, {
             global.stage.key_focus === panel._closeButton && panel._closeButton.has_style_pseudo_class('focus')));
         panel.hide();
         await poll(() => !surface.visible);
+        await checkSendClickOff(ext, check, panel, {paintFrame, poll, pointer});
         a11y.set_string('reduced-motion', 'reduce');
         await poll(() => motion.reducedMotion === St.ReducedMotion.REDUCE);
         await checkPanelMotion(check, 'reduced-motion send opens', surface, () => panel.show(true),

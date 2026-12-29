@@ -876,7 +876,23 @@ async function quickInsert(ext, check) {
         check('quick-insert: flipped sheet stays within work area and above pointer', feature._placement.above &&
             feature._surfaces.y >= area.y + 16 * scale &&
             sheetBottom <= area.y + area.height - 16 * scale + 1 &&
-            Math.abs(sheetBottom - (global.get_pointer()[1] - 8 * scale)) <= 1);
+            sheetBottom <= global.get_pointer()[1] - 8 * scale + 1);
+        for (const [place, pointerY] of [['low', area.y + area.height - 80 * scale], ['middle', area.y + area.height / 2]]) {
+            feature.close(false);
+            await until(`window focus before steady ${place} sheet`, () => global.display.focus_window === window);
+            await movePointer(area.x + area.width / 2, pointerY);
+            feature._toggle();
+            await until(`steady ${place} sheet open`, opened);
+            const tops = [feature._surfaces.y], heights = [feature._sheet.height];
+            for (const [category, text] of [['emoji', ''], ['all', ''], ['clipboard', ''], ['emoji', ''], ['all', '12 * 7 + 3'], ['all', '']]) {
+                feature._setCategory(category);
+                await query(text);
+                tops.push(feature._surfaces.y);
+                heights.push(feature._sheet.height);
+            }
+            check(`quick-insert: ${place} sheet keeps its top while its height changes`,
+                new Set(heights).size > 1 && tops.every(top => Math.abs(top - tops[0]) <= 1), {tops, heights});
+        }
         if (mode === 'shots') {
             await until('flipped zero-state allocated', () => feature._list.has_allocation());
             await shot('quick-insert-flipped', feature._root, 0);

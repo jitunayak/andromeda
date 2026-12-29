@@ -1745,7 +1745,8 @@ export class PreferencesPages {
                 'Large clock in wallpaper colors, centered or beside notifications, and blur only when swiping up to unlock',
                 [pinKeypad]),
         ]));
-        const style = new Adw.ActionRow({name: 'clock-style', title: 'Clock style', focusable: true});
+        const style = new Adw.ActionRow({name: 'clock-style', title: 'Clock style',
+            subtitle: 'For the lock screen, and the login screen when Andromeda is shown there', focusable: true});
         const color = new Adw.ActionRow({name: 'clock-color', title: 'Clock color',
             subtitle: 'Match the wallpaper theme or choose your own color', focusable: true});
         this._clockPicker?.destroy();

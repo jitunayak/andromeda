@@ -449,7 +449,8 @@ class InstallWallpaperTest(unittest.TestCase):
                      'systemctl', 'gnome-extensions', 'gnome-shell', 'curl', 'uname'):
             (self.bin / name).symlink_to(stub.name)
         for name in ('bash', 'python3', 'mkdir', 'touch', 'rm', 'cat', 'id', 'ps', 'mktemp'):
-            (self.bin / name).symlink_to(shutil.which(name))
+            # Only the system's own tools: a wrapper earlier on PATH can disappear during the run.
+            (self.bin / name).symlink_to(shutil.which(name, path='/usr/bin:/bin') or shutil.which(name))
 
     def install_environment(self, **environment):
         return {'HOME': str(self.home), 'XDG_STATE_HOME': str(self.state),

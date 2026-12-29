@@ -76,6 +76,9 @@ Mutter or GJS code. Linked from AGENTS.md.
   a later or signal handler to decide visibility; remember the result of your own allocate.
 - `Clutter.Event.add_filter(global.stage, ...)` calls `clutter_actor_get_stage()` on every event's
   actor, which is NULL for pointer events over clients (CRITICAL on every drag); pass `null` as the stage.
+- No filter or `captured-event` sees a press on a client window unless Shell holds a grab: Mutter gives it to the client first. A
+  popup that closes on an outside press needs `Main.pushModal(..., {actionMode: Shell.ActionMode.POPUP})`. When its filter releases
+  the grab for a press over a window, return `EVENT_STOP`: the client gets the release, and Shell loses the next click otherwise.
 - An offscreen effect's pre-paint sizes its FBO from the paint volume of the effects before it only, including disabled ones, never
   from its own `modify_paint_volume`. To bound an offscreen, add a separate volume effect just before it.
 - A `Gtk.Window`'s `destroy` signal doesn't fire on `window.destroy()` or a user close while JS still references the window, so cleanup there never runs; use `close-request`. Presenting that window again leaves one that can't be closed.

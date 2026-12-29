@@ -277,8 +277,11 @@ export const PhoneFeature = GObject.registerClass({
         const uri = await devices?.mount(id);
         const device = devices?.list.find(item => item.id === id);
         if (uri && device?.connected && device.paired && device.mountUri === uri &&
-            this._enabled && this.devices === devices && isUserSession(Main.sessionMode))
+            this._enabled && this.devices === devices && isUserSession(Main.sessionMode)) {
+            // The open panel holds a grab, which would keep input from the new Files window.
+            this.close();
             this._openUri(uri);
+        }
     }
 
     _openUri(uri) {

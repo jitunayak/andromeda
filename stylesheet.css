@@ -8184,8 +8184,14 @@
 .andromeda-screen-capture .screenshot-ui-area-indicator-selection { border-width: 2px; border-radius: 0; box-shadow: none; }
 /* Keep stock handle dimensions/hit testing, suppress all of their paint. */
 .andromeda-screen-capture .screenshot-ui-area-selector-handle { background-color: transparent; background-image: none; border-color: transparent; box-shadow: none; }
-.andromeda-screen-capture .screenshot-ui-window-selector { background-color: rgba(20,20,20,0.54); }
-.andromeda-screen-capture .screenshot-ui-window-selector-window-border { border-width: 0; border-radius: 16px; box-shadow: none; }
+/* Without glass, this tint alone has to hide the screen behind the previews. */
+.andromeda-screen-capture .screenshot-ui-window-selector { background-color: rgba(20,20,20,0.9); }
+/* Stock leaves 200px for a panel that isn't there. The toolbar is at the top of the primary monitor. */
+.andromeda-screen-capture .screenshot-ui-window-selector .screenshot-ui-window-selector-window-container { margin: 64px 96px 52px; }
+.andromeda-screen-capture .screenshot-ui-window-selector:primary-monitor .screenshot-ui-window-selector-window-container { margin: 132px 96px 52px; }
+.andromeda-capture-window-frame { background-color: rgba(20,20,20,0.9); border-radius: 24px; }
+.andromeda-capture-window-name { color: #eeeeee; font-size: 10.5pt; font-weight: 600; }
+.andromeda-screen-capture .screenshot-ui-window-selector-window-border { border: 1px solid rgba(255,255,255,0.2); border-radius: 16px; box-shadow: none; }
 .andromeda-screen-capture .screenshot-ui-window-selector-window .screenshot-ui-window-selector-check { color: transparent; background-color: transparent; }
 /* Four plain shades under stock's capture-excluded stage actor. Only the
    separate square boundary paints at the recorded rectangle. */
@@ -8196,6 +8202,9 @@
 .andromeda-capture-chip { height: 40px; border-radius: 20px; padding: 0 12px; font-weight: 500; }
 .andromeda-capture-chip StLabel { font-size: 10.5pt; }
 .andromeda-capture-chip StIcon { icon-size: 20px; }
+/* On the content, because stock's #panel .panel-button color outranks the chip's own. */
+.andromeda-capture-chip .andromeda-capture-content { color: #203245; }
+.andromeda-capture-chip.andromeda-capture-light .andromeda-capture-content { color: #ffffff; }
 .andromeda-capture-stop-popup { min-width: 0; -boxpointer-gap: 8px; }
 /* Stop Recording popup with a 64 dp capsule, an even 12 dp ring and no shadow. */
 .andromeda-capture-stop-popup .popup-menu-content { min-width: 0; border-radius: 32px; padding: 12px; box-shadow: none; }
@@ -8243,7 +8252,8 @@
 .andromeda-capture-stop:focus { box-shadow: inset 0 0 0 2px #b6c9df; }
 .andromeda-capture-stop:hover { background-image: linear-gradient(to bottom, rgba(238,238,238,.08), rgba(238,238,238,.08)); }
 .andromeda-capture-stop:active { background-image: linear-gradient(to bottom, rgba(238,238,238,.12), rgba(238,238,238,.12)); }
-.andromeda-screen-capture .screenshot-ui-window-selector-window:hover .screenshot-ui-window-selector-window-border, .andromeda-screen-capture .screenshot-ui-window-selector-window:focus .screenshot-ui-window-selector-window-border, .andromeda-screen-capture .screenshot-ui-window-selector-window:checked .screenshot-ui-window-selector-window-border { background-color: rgba(182,201,223,0.32); }
+.andromeda-screen-capture .screenshot-ui-window-selector-window:hover .screenshot-ui-window-selector-window-border { background-color: rgba(182,201,223,0.32); }
+.andromeda-screen-capture .screenshot-ui-window-selector-window:checked .screenshot-ui-window-selector-window-border { background-color: transparent; border-color: #b6c9df; }
 .andromeda-capture-light .andromeda-capture-toolbar, .andromeda-capture-toolbar.andromeda-capture-light, .andromeda-capture-light .andromeda-capture-dimensions, .andromeda-capture-dimensions.andromeda-capture-light { background-color: #fafafa; color: #1b1b1b; }
 .andromeda-capture-light .andromeda-capture-settings, .andromeda-capture-settings.andromeda-capture-light { background-color: #f0f0f0; color: #1b1b1b; }
 .andromeda-capture-light .andromeda-capture-toggle, .andromeda-capture-toggle.andromeda-capture-light { background-color: #dce3ec; color: #35475a; }
@@ -8254,7 +8264,8 @@
 .andromeda-menus-light .andromeda-notification-error-badge { background-color: #ba1a1a; color: #ffffff; }
 .andromeda-capture-stop-popup.andromeda-capture-light .popup-menu-content, .andromeda-capture-stop-popup .popup-menu-content.andromeda-capture-light { background-color: #e8e8e8; color: #1b1b1b; }
 .andromeda-capture-light .andromeda-capture-icon-button, .andromeda-capture-icon-button.andromeda-capture-light { background-color: transparent; color: #1b1b1b; }
-.andromeda-screen-capture.andromeda-capture-light .screenshot-ui-area-indicator-shade, .andromeda-screen-capture .screenshot-ui-area-indicator-shade.andromeda-capture-light, .andromeda-screen-capture.andromeda-capture-light .screenshot-ui-window-selector { background-color: rgba(250,250,250,0.54); }
+.andromeda-screen-capture.andromeda-capture-light .screenshot-ui-area-indicator-shade, .andromeda-screen-capture .screenshot-ui-area-indicator-shade.andromeda-capture-light { background-color: rgba(250,250,250,0.54); }
+.andromeda-screen-capture.andromeda-capture-light .screenshot-ui-window-selector { background-color: rgba(250,250,250,0.9); }
 .andromeda-screen-capture.andromeda-capture-light .screenshot-ui-area-indicator-selection, .andromeda-screen-capture .screenshot-ui-area-indicator-selection.andromeda-capture-light { border-color: #4e6075; }
 .andromeda-capture-light .andromeda-capture-grip, .andromeda-capture-grip.andromeda-capture-light { color: #4e6075; }
 .andromeda-capture-light .andromeda-capture-toggle:focus, .andromeda-capture-toggle:focus.andromeda-capture-light { box-shadow: inset 0 0 0 2px #4e6075; }
@@ -8272,7 +8283,11 @@
 .andromeda-capture-light .andromeda-capture-stop:focus, .andromeda-capture-stop:focus.andromeda-capture-light { box-shadow: inset 0 0 0 2px #4e6075; }
 .andromeda-capture-light .andromeda-capture-stop:hover, .andromeda-capture-stop:hover.andromeda-capture-light { background-image: linear-gradient(to bottom, rgba(27,27,27,.08), rgba(27,27,27,.08)); }
 .andromeda-capture-light .andromeda-capture-stop:active, .andromeda-capture-stop:active.andromeda-capture-light { background-image: linear-gradient(to bottom, rgba(27,27,27,.12), rgba(27,27,27,.12)); }
-.andromeda-screen-capture.andromeda-capture-light .screenshot-ui-window-selector-window:hover .screenshot-ui-window-selector-window-border, .andromeda-screen-capture .screenshot-ui-window-selector-window:hover .screenshot-ui-window-selector-window-border.andromeda-capture-light, .andromeda-screen-capture.andromeda-capture-light .screenshot-ui-window-selector-window:focus .screenshot-ui-window-selector-window-border, .andromeda-screen-capture .screenshot-ui-window-selector-window:focus .screenshot-ui-window-selector-window-border.andromeda-capture-light, .andromeda-screen-capture.andromeda-capture-light .screenshot-ui-window-selector-window:checked .screenshot-ui-window-selector-window-border, .andromeda-screen-capture .screenshot-ui-window-selector-window:checked .screenshot-ui-window-selector-window-border.andromeda-capture-light { background-color: rgba(78,96,117,0.32); }
+.andromeda-screen-capture.andromeda-capture-light .andromeda-capture-window-frame { background-color: rgba(250,250,250,0.9); border: 1px solid rgba(27,27,27,0.3); }
+.andromeda-screen-capture.andromeda-capture-light .andromeda-capture-window-name { color: #1b1b1b; }
+.andromeda-screen-capture.andromeda-capture-light .screenshot-ui-window-selector-window-border { border-color: rgba(27,27,27,0.12); }
+.andromeda-screen-capture.andromeda-capture-light .screenshot-ui-window-selector-window:hover .screenshot-ui-window-selector-window-border { background-color: rgba(78,96,117,0.32); }
+.andromeda-screen-capture.andromeda-capture-light .screenshot-ui-window-selector-window:checked .screenshot-ui-window-selector-window-border { background-color: transparent; border-color: #4e6075; }
 .andromeda-capture-toolbar-viewport { border-radius: 1000px; }
 .andromeda-capture-text-word { background-color: rgba(255,255,255,0.14); border-radius: 3px; }
 .andromeda-capture-text-selection { background-color: rgba(182,201,223,0.40); border-radius: 4px; }

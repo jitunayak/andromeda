@@ -10,7 +10,7 @@ import {QuickToggle} from 'resource:///org/gnome/shell/ui/quickSettings.js';
 import {startDecodeHeartbeat} from './wallpaperDecodeGap.js';
 
 export async function greeterUserScenes(ext, check,
-    {User, poll, paintFrame, probeScale, contrastRatio, sampleGreeterBackdrop, log, expectCard = false}) {
+    {User, poll, paintFrame, probeScale, contrastRatio, sampleGreeterBackdrop, log, shot, expectCard = false}) {
     const dialog = Main.screenShield._dialog;
     const login = ext.stateObj._features.get('login-screen')._dialogs.get(dialog);
     const {_userList: list, _authPrompt: prompt} = dialog;
@@ -25,8 +25,10 @@ export async function greeterUserScenes(ext, check,
     const uid = new Gio.Credentials().get_unix_user();
     const coverStripe = 0xfa9660ff;
     const fixtures = [
-        {name: 'Scene-light', uid, time: 2, seed: 0xff2b6b31, light: true, color: 0x293d56ff},
-        {name: 'Scene-dark', uid: uid + 1, time: 1, seed: 0xff7542be, light: false, color: 0x27193aff},
+        {name: 'Scene-light', uid, time: 2, seed: 0xff2b6b31, light: true, color: 0x293d56ff,
+            clockStyle: {face: 'overlap', color: 'auto', tone: 75}},
+        {name: 'Scene-dark', uid: uid + 1, time: 1, seed: 0xff7542be, light: false, color: 0x27193aff,
+            clockStyle: {face: 'analog', color: 'teal', tone: 60}},
         {name: 'Scene-invalid', uid: uid + 2, time: 0, invalid: true},
         {name: 'Scene-foreign', uid: uid + 3, time: 0, foreign: true},
         {name: 'Scene-missing', uid: uid + 4, time: 0, missing: true},
@@ -309,7 +311,8 @@ export async function greeterUserScenes(ext, check,
             fixture.identity = String(fixtures.indexOf(fixture) + 1).repeat(64);
             const state = folder.get_child('state').get_path();
             const cover = folder.get_child('cover.jpg').get_path();
-            GLib.file_set_contents(state, JSON.stringify({identity: fixture.identity, theme: fixture.theme}));
+            GLib.file_set_contents(state, JSON.stringify({identity: fixture.identity, theme: fixture.theme,
+                clockStyle: fixture.clockStyle}));
             if (fixture.invalid) {
                 GLib.file_set_contents(cover, 'invalid JPEG');
             } else {
@@ -367,6 +370,45 @@ export async function greeterUserScenes(ext, check,
         for (const user of users)
             list.addUser(user);
         check(`${label}: curtain uses most recent LoginTime`, await settle() && onScene(fixtures[0], false));
+        const inks = () => login._curtain.digits.get_children().map(child => child.style ?? '');
+        const {clock: firstInk, clockSecond, clockLight, clockLightSecond} = fixtures[0].palette;
+        check(`${label}: curtain clock uses the most recent user's style and both inks`,
+            await poll(() => login._clockStyle.face === 'overlap' && inks().length === 2 &&
+                [[firstInk, clockSecond], [clockLight, clockLightSecond]].some(pair =>
+                    pair.every((color, i) => inks()[i].includes(color))), 4000), {style: login._clockStyle, inks: inks()});
+        const {CLOCK_FACES} = await import(`file://${ext.path}/lib/lockClockGeometry.js`);
+        const {clockInks} = await import(`file://${ext.path}/lib/lockClockColors.js`);
+        const sceneClock = login._scene.clockStyle;
+        for (const face of CLOCK_FACES.keys()) {
+            const previous = login._curtain.digits;
+            login._scene.clockStyle = {face, color: 'teal', tone: 60};
+            login.queueSync();
+            const rebuilt = await poll(() => login._clockStyle.face === face && login._clockStyle.color === 'teal');
+            await paintFrame();
+            await settle();
+            const digits = login._curtain.digits;
+            const [x, y] = digits.get_transformed_position();
+            const [width, height] = digits.get_transformed_size();
+            const monitor = Main.layoutManager.primaryMonitor;
+            check(`${label}: login clock ${face} is rebuilt on screen`, rebuilt && digits !== previous && digits.mapped &&
+                width > 0 && height > 0 && x >= monitor.x && y >= monitor.y && x + width <= monitor.x + monitor.width &&
+                y + height <= monitor.y + monitor.height, {x, y, width, height});
+            if (!['analog', 'weather'].includes(face)) {
+                check(`${label}: login clock ${face} keeps its own color`, inks()[0].includes(clockInks('teal', 60)[0]),
+                    {inks: inks()});
+            }
+            if (GLib.getenv('PROBE_MODE') === 'shots')
+                await shot(`login-clock-${face}`, global.stage, 0);
+        }
+        login._scene.clockStyle = {face: 'missing', color: 'red; color: blue', tone: 400};
+        login.queueSync();
+        check(`${label}: an unknown style gives the default clock`,
+            await poll(() => login._clockStyle.face === 'default' && login._clockStyle.color === 'auto'));
+        login._scene.clockStyle = sceneClock;
+        login.queueSync();
+        await poll(() => login._clockStyle.face === 'overlap');
+        await paintFrame();
+        await settle();
 
         // Replay the startup cover over the settled curtain. Each replay holds the cover's takeover of
         // the curtain backdrop and its fade until the body releases them, and records every painted frame.
@@ -855,6 +897,8 @@ export async function greeterUserScenes(ext, check,
                 darkTexture = login._background.content;
                 check(`${label}: clock ink sampled again for the selected wallpaper`,
                     login._sampleWallpaper === login._wallpaper && login._curtain.digits.get_first_child().style !== firstClock);
+                check(`${label}: the curtain keeps the preselected user's clock behind another user's password page`,
+                    login._clockStyle.face === 'overlap');
             }
             let reverseMixed = false, earlyDevice = false;
             minimumPanelContrast = Infinity;

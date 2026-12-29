@@ -17,7 +17,7 @@ const {data, girth} = piece.value;
 assert(data.length % 36 === 0 && data.every(Number.isFinite), 'finite triangles with twelve floats per vertex');
 assert(girth.length === 72 && girth.every(Number.isFinite), '24 body sections');
 const hash = GLib.compute_checksum_for_data(GLib.ChecksumType.SHA256, new Uint8Array(data.buffer));
-assert(hash === '8fb10994dfca31950d703be070405a11a9150bde35044a90fce8c4fd0db65ced', 'prism-betta8 mesh');
+assert(hash === '41cb4ce13d8de8634e2e5885cb211a1b1c04938ba22cf36ff584a86b41730057', 'betta mesh');
 
 // The five sharp panes in scene order. Check the crossing point against the moving rounded outline.
 const panes = [

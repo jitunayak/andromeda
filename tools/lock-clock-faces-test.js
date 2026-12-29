@@ -4,7 +4,7 @@ import Pango from 'gi://Pango';
 import PangoCairo from 'gi://PangoCairo';
 
 import {ensureClockFonts} from '../lib/clockFonts.js';
-import {CLOCK_FACES, CLOCK_SANS, clockRowsGeometry, clockWeatherSizes} from '../lib/lockClockGeometry.js';
+import {CLOCK_FACES, CLOCK_SANS, clockRowsGeometry, clockWeatherSizes, parseClockStyle} from '../lib/lockClockGeometry.js';
 import {LOCK_CLOCK_FACES, clockFaceSize, clockInks, overlapRows, parseClockSettings}
     from '../lib/lockClockFaces.js';
 import {TonalPalette} from '../lib/material-color-utilities/palettes/tonal_palette.js';
@@ -103,6 +103,25 @@ assert(conditions.visible && conditions.children[0].gicon === icon &&
 weather.sync(now, true, null);
 assert(!conditions.visible, 'Weather falls back to line when data disappears');
 print('Lock clock weather: line fallback and badge data PASS');
+
+// The login screen has no wallpaper CSS, so it passes both inks.
+const styles = face => face.actor.children.map(child => child.style);
+const overlap = createClockFace(root.get_path(), 'overlap', null);
+overlap.resize(158);
+overlap.setInks(['#d8e2ff', '#909dc3']);
+assert(styles(overlap)[0].includes('color: #d8e2ff') && styles(overlap)[1].includes('color: #909dc3'),
+    'Overlap paints each row in its own ink');
+const stacked = createClockFace(root.get_path(), 'default', null);
+stacked.resize(158);
+stacked.setInks(['#d8e2ff', '#909dc3']);
+assert(styles(stacked).every(style => style.includes('color: #d8e2ff')), 'Other faces use the first ink for both rows');
+stacked.setInks(null);
+assert(styles(stacked).every(style => !/(^| )color:/.test(style)), 'No inks returns to the CSS colors');
+for (const bad of [null, undefined, 'bubble', {}, {face: 'nope', color: 1, tone: 400}]) {
+    const {face, color, tone} = parseClockStyle(bad);
+    assert(face === 'default' && color === 'auto' && tone === 75, 'An invalid exported clock gives the default');
+}
+print('Login clock: both inks, CSS fallback and invalid exports PASS');
 
 const fontMap = PangoCairo.FontMap.new();
 assert(ensureClockFonts(root.get_path(), fontMap) && ensureClockFonts('/unused', fontMap),

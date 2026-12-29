@@ -35,6 +35,7 @@ Requires:       libadwaita
 Recommends:     webkitgtk6.0
 Recommends:     fuse-sshfs
 Recommends:     nautilus-python
+Recommends:     sushi
 Recommends:     poppler-glib
 Recommends:     ddcutil
 Recommends:     fwupd

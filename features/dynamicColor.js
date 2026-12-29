@@ -10,7 +10,8 @@ import {setDynamicShell, setShellVariant, stockStyleVariant, wantsLightShell} fr
 import {readGreeterTheme} from '../lib/greeterTheme.js';
 import {buildScheme as createScheme, greeterPaletteData, knownScheme, GOOGLE_BLUE}
     from '../lib/greeterScheme.js';
-import {exportGreeterBlur, LiveGreeterExport} from '../lib/greeterExport.js';
+import {exportGreeterBlur, exportGreeterClock, queueCacheWrite, LiveGreeterExport} from '../lib/greeterExport.js';
+import {readClockSettings} from '../lib/lockClockGeometry.js';
 import {resolveWallpaper, wallpaperSlideTimeout} from '../lib/wallpaper.js';
 import {watchStockSlideshow, unwatchStockSlideshow, isStockWallpaperUri} from '../lib/wallpaperSlides.js';
 import {ColorApplyHold} from '../lib/colorApplyHold.js';
@@ -68,7 +69,7 @@ const SHELL_SETTINGS = [
 const GENERATOR_FILES = [
     'features/dynamicColor.js', 'lib/accentPortal.js', 'lib/adwaitaTint.js', 'lib/adwaitaTintMarker.js',
     'lib/appColorIcons.js', 'lib/appColors.js',
-    'lib/appWindowShape.js', 'lib/browserTheme.js', 'lib/buttonLayout.js', 'lib/colorApplyHold.js', 'lib/dconfStored.js', 'lib/dynamicColorManifest.js', 'lib/greeterExport.js', 'lib/motionJournal.js', 'lib/reducedMotionHold.js', 'lib/shellIconTheme.js',
+    'lib/appWindowShape.js', 'lib/browserTheme.js', 'lib/buttonLayout.js', 'lib/colorApplyHold.js', 'lib/dconfStored.js', 'lib/dynamicColorManifest.js', 'lib/greeterExport.js', 'lib/lockClockGeometry.js', 'lib/motionJournal.js', 'lib/reducedMotionHold.js', 'lib/shellIconTheme.js',
     'lib/desktopActions.js', 'lib/desktopStore.js', 'lib/noteColors.js', 'lib/notesFormatting.js', 'lib/notesModel.js',
     'lib/greeterScheme.js', 'lib/greeterTheme.js', 'lib/ownedFiles.js', 'lib/retiredWallpapers.js', 'lib/sessionMode.js', 'lib/shellStyle.js', 'lib/slots.js',
     'lib/wallpaper.js', 'lib/wallpaperPreview.js', 'lib/wallpaperSlides.js',
@@ -1803,6 +1804,7 @@ function screenCaptureRules(c, scheme) {
     surface('.andromeda-capture-toggle', 'secondaryContainer', 'onSecondaryContainer', toggleLayer(c.secondaryContainer, c.onSecondaryContainer));
     surface('.andromeda-capture-toggle:checked', 'secondary', 'onSecondary', toggleLayer(c.secondary, c.onSecondary));
     surface('.andromeda-capture-icon-button:checked, .andromeda-capture-chip', 'secondary', 'onSecondary');
+    paint('.andromeda-capture-chip .andromeda-capture-content', {'color': hex(c.onSecondary)});
     surface('.andromeda-capture-action', 'secondary', 'onSecondary');
     surface('.andromeda-capture-shutter', 'primary', 'onPrimary');
     surface('.andromeda-capture-tooltip', 'tertiaryFixed', 'onTertiaryFixed');
@@ -1813,14 +1815,19 @@ function screenCaptureRules(c, scheme) {
         paint(`.andromeda-capture-icon-button:${state}, .andromeda-capture-menu-row:${state}`,
             {'background-color': rgba(c.onSurface, alpha), 'background-image': 'none'});
     }
-    paint('.andromeda-screen-capture .screenshot-ui-area-indicator-shade, .andromeda-capture-recording-shade, .andromeda-screen-capture .screenshot-ui-window-selector', {'background-color': rgba(c.surface, 0.54)});
+    paint('.andromeda-screen-capture .screenshot-ui-area-indicator-shade, .andromeda-capture-recording-shade', {'background-color': rgba(c.surface, 0.54)});
+    paint('.andromeda-screen-capture .screenshot-ui-window-selector, .andromeda-capture-window-frame', {'background-color': rgba(c.surface, 0.9)});
+    paint('.andromeda-capture-window-name', {'color': hex(c.onSurface)});
     paint('.andromeda-screen-capture .screenshot-ui-area-indicator-selection', {'border-color': hex(c.primary)});
     paint('.andromeda-capture-recording-boundary', {'border-color': hex(c.primary)});
     paint('.andromeda-capture-grip', {'color': hex(c.primary)});
     paint('.andromeda-capture-text-word', {'background-color': scheme.isDark ? 'rgba(255,255,255,0.14)' : rgba(c.primary, 0.12)});
     paint('.andromeda-capture-text-selection', {'background-color': rgba(c.primary, scheme.isDark ? 0.40 : 0.30)});
     paint('.andromeda-capture-text-handle', {'background-color': hex(c.primary)});
-    paint('.andromeda-screen-capture .screenshot-ui-window-selector-window:hover .screenshot-ui-window-selector-window-border, .andromeda-screen-capture .screenshot-ui-window-selector-window:focus .screenshot-ui-window-selector-window-border, .andromeda-screen-capture .screenshot-ui-window-selector-window:checked .screenshot-ui-window-selector-window-border', {'background-color': rgba(c.primary, 0.32)});
+    const preview = '.andromeda-screen-capture .screenshot-ui-window-selector-window';
+    paint(`${preview}-border`, {'border-color': rgba(c.onSurface, scheme.isDark ? 0.2 : 0.12)});
+    paint(`${preview}:hover ${preview.split(' ')[1]}-border`, {'background-color': rgba(c.primary, 0.32)});
+    paint(`${preview}:checked ${preview.split(' ')[1]}-border`, {'background-color': 'transparent', 'border-color': hex(c.primary)});
     for (const name of ['toggle', 'icon-button', 'shutter', 'menu-row', 'stop', 'action', 'preview', 'shelf-close', 'share-close'])
         paint(`.andromeda-capture-${name}.andromeda-capture-${name}:focus`,
             {'box-shadow': `inset 0 0 0 2px ${hex(c.primary)}`});
@@ -3796,7 +3803,8 @@ export class DynamicColorFeature {
             return;
         const theme = {seed: inputs.seed, style: inputs.shellStyle, contrast: inputs.contrast, light: inputs.isLight};
         const blurAtExport = this._settings.get_boolean('popup-blur-enabled');
-        const palette = greeterPaletteData(dark, light, theme, {blur: blurAtExport});
+        const clockStyle = readClockSettings(this._settings);
+        const palette = greeterPaletteData(dark, light, theme, {blur: blurAtExport, clockStyle});
         // Slideshow identities list the XML followed by the image sampled for the palette.
         const wallpaperUri = inputs.wallpaper?.[1]?.[0] ?? inputs.wallpaperUri;
         const json = `${JSON.stringify({...palette, wallpaperUri}, null, 2)}\n`;
@@ -3804,7 +3812,7 @@ export class DynamicColorFeature {
             const directory = GLib.build_filenamev([GLib.get_user_cache_dir(), 'andromeda']);
             const file = Gio.File.new_for_path(`${directory}/greeter-palette.json`);
             if (json !== this._greeterExport)
-                await writeText(file, json);
+                await queueCacheWrite(() => writeText(file, json));
             if (this._current(inputs))
                 this._greeterExport = json;
         } catch (e) {
@@ -3818,12 +3826,15 @@ export class DynamicColorFeature {
         if (!monitor || !inputs.wallpaperUri)
             return;
         const scale = global.display.get_monitor_scale(Main.layoutManager.primaryIndex);
-        const userPalette = greeterPaletteData(dark, light, theme, {blur: blurAtExport, perUser: true});
+        const userPalette = greeterPaletteData(dark, light, theme, {blur: blurAtExport, clockStyle, perUser: true});
         this._trackWork(this._liveGreeter.queue(palette, Gio.File.new_for_uri(inputs.wallpaperUri),
             {width: Math.ceil(monitor.width * scale), height: Math.ceil(monitor.height * scale)}, userPalette));
         const blur = this._settings.get_boolean('popup-blur-enabled');
         if (palette.blur !== blur)
             this._trackWork(exportGreeterBlur(blur));
+        const clock = readClockSettings(this._settings);
+        if (Object.keys(clock).some(key => clock[key] !== clockStyle[key]))
+            this._trackWork(exportGreeterClock(clock));
     }
 
     // Custom gives the shell and apps their own styles; the others apply to both.

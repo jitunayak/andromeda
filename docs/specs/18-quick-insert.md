@@ -437,3 +437,10 @@ files in 0.2 to 0.7 s on that index, each file once (it can be in several graphs
 - **Known limit:** Tracker's client connects synchronously inside its async call, so a hung LocalSearch could hold the Shell up. Not seen in use.
 - **Known limit:** LocalSearch indexes word stems, so "runn" misses "running.txt" while "run" and "running" find it.
 - **Known limit:** with more than 100 matches by content, a match by name can be left out.
+
+## *Rev 2026-12-29* The sheet keeps its place (public issue 8 by jitunayak)
+The place was worked out again from each category's height, so switching between Emoji and a short Clipboard list moved the sheet, even from
+one side of the pointer to the other. Now the side and the top are chosen once per opening, from the tallest the sheet can get, and only the
+bottom edge moves. The top is the fixed edge above the pointer too, because the category tabs are there. This replaces "bottom at pointer
+y - 8" for a sheet above the pointer: a short one now leaves a gap down to the pointer. Something taller than planned (the snippet editor,
+Rewrite) moves the sheet up only as far as it must, and it stays there.

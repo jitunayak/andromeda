@@ -715,3 +715,9 @@ The admin install step runs `dconf update`. GSettings then emits `changed` for e
 no value changed. About took these as channel changes and ran `check` during the update; the worker refused it ("An update is
 already running") and About showed the `Could not check for updates.` toast. About now checks only when the selected channel,
 or the branch while on Dev, differs from the last one it saw.
+
+## Rev 2026-12-29 — A click on a window closes the card
+The card closed over the desktop and the bars but stayed open over an app window (spec 39 section U has the cause). It now takes a
+popup grab while open. What's New, Details, Log Out and Install close the card first, so nothing they open meets the grab; the chip
+shows the install. A password dialog at the end of a build opens over an open card with a grab of its own. Locking and disabling
+release the grab. **Test:** probe step `updateChip`.

@@ -1383,7 +1383,7 @@ const monitorManager = {
         get_monitors: () => [{get_connector: () => monitor.connector}],
     })),
 };
-const shellGlobal = {display, backend: {get_monitor_manager: () => monitorManager},
+const shellGlobal = {display, window_group: {contains: () => false}, backend: {get_monitor_manager: () => monitorManager},
     create_app_launch_context: () => null, stage: Object.assign(new Signals(), {
     get_key_focus: () => keyFocus,
     set_key_focus(actor) {
@@ -2943,8 +2943,8 @@ for (const hide of [
     assert(panel._chip.accessible_name === 'Swoop Share, looking for devices' && panel._closeButton.accessible_name === 'Close',
         'chip announces discovery and the X is named Close');
     press(panel._closeButton);
-    press(panel._chip);
-    assert(panel.actor.visible && eventFilters.size === 1, 'presses inside the panel or chip leave the outside filter armed');
+    assert(panel.actor.visible && eventFilters.size === 1 && grabActor === panel.actor,
+        'a press inside the panel leaves its grab and the outside filter armed');
     const calls = secondService.calls.length;
     const count = posts().length;
     const row = panel._deviceRows.get(device.path);
@@ -3108,6 +3108,11 @@ const receiveTransfer = (id, state, info = {}) => secondService.emit('transfer',
     chip.emit('key-press-event', key(clutter.KEY_Return));
     assert(!send.actor.visible && panel.actor.visible && keyFocus === firstCancel && eventFilters.size === 1,
         'opening receive with the keyboard hides send and focuses Cancel');
+    // The send panel's grab keeps Tab off the chips, so a keyboard user opens this with send closed.
+    panel.hide();
+    chip.grab_key_focus();
+    chip.emit('key-press-event', key(clutter.KEY_Return));
+    assert(grabActor === panel.actor && keyFocus === firstCancel, 'receive opens again from its chip');
     const calls = secondService.calls.length;
     panel._keyPress(key(clutter.KEY_Escape));
     assert(!panel.actor.visible && keyFocus === chip && !eventFilters.size, 'Escape hides receive and restores chip focus');

@@ -316,7 +316,7 @@ async function phoneLink(ext, check) {
                     const modals = Main.modalCount;
                     key(Clutter.KEY_Return);
                     const opened = await poll(() => fixture.panelOpen);
-                    check(`phone-link: ${edge} Enter opens ordinary popup`, opened && Main.modalCount === modals);
+                    check(`phone-link: ${edge} Enter opens the panel with one popup grab`, opened && Main.modalCount === modals + 1);
                     const area = Main.layoutManager.getWorkAreaForMonitor(current.monitorIndex);
                     pointer.notify_absolute_motion(0, area.x + area.width - 8, area.y + 8);
                     pointer.notify_button(0, Clutter.BUTTON_PRIMARY, Clutter.ButtonState.PRESSED);

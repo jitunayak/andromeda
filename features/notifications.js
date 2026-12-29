@@ -2593,7 +2593,8 @@ export class NotificationsFeature {
         this._list.remove_style_class_name('chromeos-notifications-list');
         this._restore(this._listPosition);
         const {parent, pad} = this._clockIndicatorPosition;
-        parent.insert_child_below(pad, this._dateMenu._clockDisplay);
+        // Another extension's box can hold the indicator, without the stock clock in it.
+        parent.insert_child_at_index(pad, 0);
         // clockPosition may have inserted its replacement after the stock clock.
         parent.add_child(this._dateMenu._indicator);
         if (this._dndPosition)

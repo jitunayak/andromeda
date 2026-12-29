@@ -9,6 +9,36 @@ only Large left so is the Size section: no `lock-clock-size` key, no Large/Small
 search entries. Every face uses its Large size and placement. Someone who had picked Small gets the Large clock
 after the update; the leftover dconf value is ignored. The size parts below are history.
 
+**Rev 2 (2026-12-29, user request and public issue 7; an exception to the feature freeze):** the login screen uses the
+lock screen's clock style, color and tone. This replaces "the lock screen only" above and the login screen rule under Hooks.
+
+- There is no separate setting. The greeter can't read the user's settings, so the session adds
+  `clockStyle: {face, color, tone}` to the greeter export: the shared `palette.json`, and the account's own `state`.
+  `extension.js` patches both when one of the three keys changes, also with Dynamic Color off; full exports carry it too.
+  It also runs once when the session starts, for exports made before Rev 2, and writes nothing when the clock is already there.
+- An account only reads and patches exports in directories and files it owns, through the bounded no-follow reader, and writes
+  back only known fields. This also covers the blur patch and the full export's shared directory.
+- Full exports and patches of the session's cached palette go through one queue, so a patch can't bring back an older palette.
+- GDM reads `palette.json` through one opened file with an owner, type and size check. The owner must be the directory's owner
+  or root: after another account takes over the login screen, it stays neutral until that account's first export.
+- The full export reads the wallpaper once into a private copy, and decodes and publishes that copy. A wallpaper without a local
+  path is not exported. The file is opened off the main thread, and disabling the export stops waiting for it, so a network
+  mount that is gone can't freeze the desktop or block the next export.
+- Known limit: the export follows links. If another account controls the wallpaper's folder, it can point the wallpaper at a
+  private image of the exporting account before the export opens it, and that image is then published for the login screen.
+- A helper from before Rev 2 drops the new fields and keeps the login colors; the login screen then takes the clock from the live
+  export, or shows the default clock.
+- The clock belongs to the account whose wallpaper the curtain shows: the last signed-in one, else the shared export (Other
+  user, disabled user list, high contrast, or no usable export for that account). The curtain always returns to the last signed-in
+  account, so picking another account doesn't change the clock behind the password page; it would only switch during the swipe back.
+- Automatic uses the wallpaper's inks, now with the second ink for Overlap and Analog (`clockSecond`, `clockLightSecond`).
+- A missing or invalid style, or a face that fails to build, leaves a working clock (the default, or the one already shown).
+- The login screen has no weather, so the Weather face shows only the time.
+- Known limit: with Dynamic Color never used there is no export, so the login screen keeps the default clock.
+- Needs `gdm-install.sh configure` for the system copy.
+- Tests: `greeterUserScenes` (gdm) draws all ten faces and checks colors and accounts; `tools/greeter-user-test.js`,
+  `tools/lock-login-test.js`, `tools/lock-clock-faces-test.js` and `tools/helper-test.sh` cover the export and validation.
+
 Reference: Googlebook ships Android's clock picker (`WallpaperPickerGoogleRelease`) and seven face
 plugins (`SystemUIClocks-BigNum/Calligraphy/Growth/Inflate/Metro/NumOverlap/Weather`), next to the default
 `DIGITAL_CLOCK_FLEX`. Those faces depend on Google fonts and artwork we can't ship (Google Sans Flex,
