@@ -1,5 +1,14 @@
 # 134 — Magic Lamp minimize
 
+**Rev 3 (user, 2026-12-28): a window close to the taskbar no longer turns into a flat, wide strip.** User: "when a window is close to the
+app and you're minimizing it, the app really stretches out which is not ideal. macOS handles this differently".
+- Cause: the far edge moved toward the line while the near edge already waited there, so the whole window was squashed into what was left,
+  at almost its full width.
+- Every window now keeps at least its own height and slides past the line, where it is cut off. It still stretches first when it has to
+  reach the line. The slide ends 64 px past the line, so the shadow goes in too.
+- A window whose `span` is under half its width also narrows as a whole during the pinch (`narrow`), more the less room it has.
+- Unchanged: the 400 ms, the curves, the neck, Shrink and GNOME.
+
 **Rev 2 (user, 2026-12-16): GNOME's own animation is a third choice.** User: "for the minimize and maximize animation, allow changing it to
 stock GNOME as well".
 - `minimize-effect` gets the value `gnome`, shown last in the list as "GNOME". The default stays `magic-lamp`.
@@ -72,11 +81,12 @@ At progress `t` (0 = window at rest, 1 = in the icon), for a point at `u` (0 at 
 ```
 a = PINCH(clamp(t / 0.55))              PINCH = cubic-bezier(0.35, 0, 0.25, 1)
 b = SLIDE(clamp((t − 0.18) / 0.82))     SLIDE = cubic-bezier(0.5, 0, 0.85, 0.55)
-F = mix(far,  line, b)
-N = mix(near, line, a)                  if N is behind F along d, N = F
+F = far + d · (span + 64) · b
+N = F + d · mix(height, max(height, span), a)       height = (near − far) · d
 along  = v < 0 ? F + v · (N − F) : mix(F, N, v)      never past limit
 p = clamp((along − far) / (line − far))
-q = a · p² / (p² + (1 − p)²)
+narrow = a · max(0, 1 − span / (0.5 · (hi − lo)))
+q = mix(narrow, 1, a · p² / (p² + (1 − p)²))
 across = mix(mix(lo, center − neck/2, q), mix(hi, center + neck/2, q), u)
 ```
 
@@ -94,18 +104,18 @@ Bottom: frame 100,120 800×600; monitor bottom 960; `center` 768, `neck` 36.
 | t | | | | | |
 |---|---|---|---|---|---|
 | 0 | 100.00, 120.00 | 900.00, 120.00 | 100.00, 720.00 | 900.00, 720.00 | 500.00, 420.00 |
-| 0.25 | 100.01, 124.54 | 900.00, 124.54 | 548.67, 887.16 | 821.31, 887.16 | 578.25, 505.85 |
-| 0.5 | 111.64, 220.18 | 897.96, 220.18 | 746.59, 958.74 | 786.60, 958.74 | 664.26, 589.46 |
-| 0.75 | 311.52, 464.29 | 862.90, 464.29 | 750.00, 960.00 | 786.00, 960.00 | 728.05, 712.15 |
+| 0.25 | 100.02, 124.89 | 900.00, 124.89 | 549.24, 892.05 | 821.21, 892.05 | 579.39, 508.47 |
+| 0.5 | 113.72, 227.81 | 897.59, 227.81 | 746.59, 960.00 | 786.60, 960.00 | 697.17, 647.18 |
+| 0.75 | 349.47, 490.52 | 856.25, 490.52 | 750.00, 960.00 | 786.00, 960.00 | 766.95, 910.52 |
 | 1 | 750.00, 960.00 | 786.00, 960.00 | 750.00, 960.00 | 786.00, 960.00 | 768.00, 960.00 |
 
 Left: frame 100,120 800×600; monitor left 0; `center` 400, `neck` 36 (here across is y and along is x).
 
 | t | | | | | |
 |---|---|---|---|---|---|
-| 0.25 | 120.01, 895.13 | 719.99, 895.13 | 302.26, 30.35 | 509.92, 30.35 | 413.43, 462.74 |
-| 0.5 | 124.69, 792.66 | 714.59, 792.66 | 380.63, 0.52 | 419.58, 0.52 | 407.72, 396.59 |
-| 0.75 | 205.26, 531.12 | 621.73, 531.12 | 382.00, 0.00 | 418.00, 0.00 | 402.98, 265.56 |
+| 0.25 | 120.01, 894.79 | 719.99, 894.79 | 302.33, 25.14 | 509.83, 25.14 | 413.34, 459.96 |
+| 0.5 | 125.47, 785.03 | 713.69, 785.03 | 380.63, 0.00 | 419.58, 0.00 | 405.29, 335.29 |
+| 0.75 | 219.51, 504.89 | 605.29, 504.89 | 382.00, 0.00 | 418.00, 0.00 | 400.08, 54.89 |
 
 ## Drawing (`lib/lampEffect.js`)
 - A `Clutter.ShaderEffect` on the window actor. For each pixel the shader looks up where in the window it came from, the inverse of `lampSheet`'s

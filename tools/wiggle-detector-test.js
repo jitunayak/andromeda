@@ -210,4 +210,26 @@ for (const touchpad of [false, true]) {
     cooldown.feed(zigzag(5, 80, 60), 410);
     assert.equal(cooldown.triggers, 2);
 }
+for (const touchpad of [false, true]) {
+    const test = fixture(2, touchpad, {cooldownMs: 0});
+    const sustained = [];
+    let time = 0;
+    test.detector.connect('sustained', () => sustained.push(time));
+    // 2 Hz strokes last 250 ms: too slow to trigger, still the same shake.
+    for (const [x, y, t] of sine(2, 300, 125)) {
+        time = t;
+        test.detector.feed(x, y, t, touchpad);
+    }
+    assert.equal(test.triggers, 0);
+    assert.deepEqual(test.signals, [], 'slow strokes are not qualifying reversals');
+    assert(sustained.length >= 7 && sustained.every((t, i) => !i || t - sustained[i - 1] < 500),
+        'slow strokes sustain a shake within its 500 ms hold');
+
+    const still = fixture(2, touchpad, {cooldownMs: 0});
+    let count = 0;
+    still.detector.connect('sustained', () => count++);
+    still.feed(sample(1000, 100, t => [600 * t, 0]));
+    still.feed(sine(5, 14, 125), 2000);
+    assert.equal(count, 0, 'ordinary motion and tremor do not sustain');
+}
 console.log(`Wiggle detector: ${rows.length} gesture traces at all levels on both device kinds, plus stateful checks PASS`);

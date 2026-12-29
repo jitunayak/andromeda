@@ -1091,7 +1091,7 @@ export class NotificationsFeature {
         } else {
             surface = message;
             const phone = this._phoneSections.device(message.notification);
-            cards = this._phoneSections.sections.get(phone?.id)?.getCards().filter(card => card.visible) ?? [];
+            cards = this._phoneSections.sections.get(phone?.id)?.getRows() ?? [];
         }
         const state = this._messages.get(message);
         if (!state || !cards.includes(surface))
@@ -1507,13 +1507,9 @@ export class NotificationsFeature {
             x_expand: true, y_expand: true}));
         state.circle.child = icons;
         icons.add_child(sourceIcon);
-        state.phoneIcon = this._phoneSections.icon(20);
-        state.phoneFallbackIcon = state.phoneIcon.gicon;
-        state.phoneIcon.add_style_class_name('andromeda-notification-app-icon');
-        state.phoneIcon.visible = false;
-        state.phoneIconEffect = new NotificationCircleEffect();
-        state.phoneIcon.add_effect(state.phoneIconEffect);
-        icons.add_child(state.phoneIcon);
+        state.phoneIcon = this._phoneAppIcon();
+        state.phoneIcon.actor.visible = false;
+        icons.add_child(state.phoneIcon.actor);
         sourceIcon.add_style_class_name('andromeda-notification-app-icon');
         message._icon.add_style_class_name('andromeda-notification-thumbnail');
         state.iconAlign = [message._icon.x_align, message._icon.y_align, message._icon.y_expand];
@@ -1618,6 +1614,28 @@ export class NotificationsFeature {
             'action-added', () => this._queueSync(group ?? message),
             'action-removed', () => this._queueSync(group ?? message),
             'destroy', () => { state.notification = null; }, state);
+    }
+
+    _phoneAppIcon() {
+        const actor = this._phoneSections.icon(20);
+        actor.add_style_class_name('andromeda-notification-app-icon');
+        const effect = new NotificationCircleEffect();
+        actor.add_effect(effect);
+        return {actor, effect, fallback: actor.gicon};
+    }
+
+    _hasPhoneAppIcon(notification, {fallback}) {
+        return !!notification.gicon && !notification.gicon.equal(fallback);
+    }
+
+    _syncPhoneAppIcon(icon, notification) {
+        const {actor, effect, fallback} = icon;
+        const ownIcon = this._hasPhoneAppIcon(notification, icon);
+        // Preserve the daemon's .symbolic.png hint: St recolors masks from
+        // CSS foreground on restyle, while ordinary bitmaps stay untinted.
+        actor.gicon = ownIcon ? notification.gicon : fallback;
+        effect.enabled = ownIcon;
+        actor[ownIcon ? 'add_style_class_name' : 'remove_style_class_name']('andromeda-notification-phone-icon');
     }
 
     _buildCardContent(message, state) {
@@ -1858,19 +1876,9 @@ export class NotificationsFeature {
             this._finishMessage(message, state);
         const phone = !!this._phoneSections?.device(message.notification);
         state.sourceIcon.visible = phone ? false : state.sourceIconVisible;
-        state.phoneIcon.visible = phone;
-        if (phone) {
-            const icon = message.notification.gicon ?? state.phoneFallbackIcon;
-            const ownIcon = !icon.equal(state.phoneFallbackIcon);
-            // Preserve the daemon's .symbolic.png hint: St recolors masks from
-            // CSS foreground on restyle, while ordinary bitmaps stay untinted.
-            state.phoneIcon.gicon = icon;
-            state.phoneIconEffect.enabled = ownIcon;
-            if (ownIcon)
-                state.phoneIcon.add_style_class_name('andromeda-notification-phone-icon');
-            else
-                state.phoneIcon.remove_style_class_name('andromeda-notification-phone-icon');
-        }
+        state.phoneIcon.actor.visible = phone;
+        if (phone)
+            this._syncPhoneAppIcon(state.phoneIcon, message.notification);
         this._syncPhoneBody(message);
         this._syncMessageText(message, state);
         this._syncTimestamp(message, state);

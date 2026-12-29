@@ -108,9 +108,14 @@ export async function magicLampProbe(ext, check, {featureReady, taskbarInputRead
             rows++;
             const hit = across => side ? magenta(along, across) : magenta(across, along);
             const limit = side ? monitor.y + monitor.height : monitor.x + monitor.width;
-            const ok = hit(start + 3) && hit(end - 3) && !(start > 4 && hit(start - 3)) && !(end < limit - 4 && hit(end + 3));
+            // A side can run several px across within one row of pixels.
+            const next = sheet.row(rest + 1);
+            const [left, right] = [3 + Math.abs(next.start - start), 3 + Math.abs(next.end - end)];
+            // The title's squeezed letters can lie right along a side.
+            const ok = [0, 2, 4].some(by => hit(start + left + by)) && [0, 2, 4].some(by => hit(end - right - by)) && !(start > left + 1 && hit(start - left)) &&
+                !(end < limit - right - 1 && hit(end + right));
             if (!ok)
-                misses.push({rest, along, start, end, hits: [start - 3, start + 3, end - 3, end + 3].map(hit)});
+                misses.push({rest, along, start, end, hits: [start - left, start + left, end - right, end + right].map(hit)});
         }
         return {rows, misses};
     };
@@ -201,7 +206,7 @@ export async function magicLampProbe(ext, check, {featureReady, taskbarInputRead
     };
 
     // One full way there and back, then the sides at three paused moments.
-    const roundTrip = async (name, window, extra = {}) => {
+    const roundTrip = async (name, window, extra = {}, moments = [0.3, 0.5, 0.75]) => {
         const frame = rectOf(window.get_frame_rect());
         Main.activateWindow(window);
         await rest(`${name}: before`, window);
@@ -234,7 +239,7 @@ export async function magicLampProbe(ext, check, {featureReady, taskbarInputRead
         const again = record(window, () => window.minimize());
         const paused = await lampStarted(`${name}: second minimize`, window);
         const geometry = geometryOf(window, extra);
-        for (const progress of [0.3, 0.5, 0.75]) {
+        for (const progress of moments) {
             await pauseAt(paused, progress);
             const capture = await monitorPixels();
             const result = matchSides(sampler(capture, layout.primaryMonitor.width), geometry, progress);
@@ -315,6 +320,15 @@ export async function magicLampProbe(ext, check, {featureReady, taskbarInputRead
             await until(`${edge}: placed`, () => window.get_frame_rect().width === 520 * unit && settled(),
                 () => rectOf(window.get_frame_rect()));
             await roundTrip(`${edge} floating`, window);
+            if (edge === 'bottom') {
+                // Mostly below the screen edge, with only its top above the taskbar (Rev 3).
+                window.move_resize_frame(true, monitor.x + Math.round(monitor.width * 0.1),
+                    monitor.y + monitor.height - 190 * unit, 700 * unit, 400 * unit);
+                await until('low window: placed', () => window.get_frame_rect().width === 700 * unit &&
+                    window.get_frame_rect().y === monitor.y + monitor.height - 190 * unit && settled(),
+                () => rectOf(window.get_frame_rect()));
+                await roundTrip('bottom low', window, {}, [0.2, 0.3, 0.5]);
+            }
             window.maximize();
             await until(`${edge}: maximized`, () => window.is_maximized() && settled());
             await roundTrip(`${edge} maximized`, window);

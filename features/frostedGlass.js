@@ -7,6 +7,8 @@ import {GlassRenderer} from '../lib/glass.js';
 import {setGlassRegistry} from '../lib/glassRegistration.js';
 import {getShadeReveal} from '../lib/shadeReveal.js';
 
+const LIQUID_CLASS = 'andromeda-liquid';
+
 export class FrostedGlassFeature {
     constructor(extension) {
         this._extension = extension;
@@ -20,7 +22,22 @@ export class FrostedGlassFeature {
         this._theme = null;
         St.Settings.get().connectObject('notify::high-contrast', () => this._sync(), this);
         this._extension.powerSaver.subscribe(this, () => this._sync());
+        this._extension._settings.connectObject('changed::liquid-glass-enabled', () => this._syncLiquid(),
+            'changed::liquid-glass-strength', () => this._syncLiquid(), this);
         this._sync();
+    }
+
+    // Experimental: Quick Settings and the volume and brightness pop-ups bend what's behind their rim.
+    _syncLiquid() {
+        if (!this._renderer)
+            return;
+        const settings = this._extension._settings;
+        const on = settings.get_boolean('liquid-glass-enabled');
+        this._renderer.liquid = on ? settings.get_int('liquid-glass-strength') / 100 : null;
+        if (Main.uiGroup.has_style_class_name(LIQUID_CLASS) !== on)
+            Main.uiGroup[on ? 'add_style_class_name' : 'remove_style_class_name'](LIQUID_CLASS);
+        for (const {render} of this._hosts.values())
+            render.effect.redraw();
     }
 
     _sync() {
@@ -38,6 +55,7 @@ export class FrostedGlassFeature {
         this._renderer = new GlassRenderer(this._themeContext, layout => Main.sessionMode.isLocked ||
             !Main.layoutManager.monitors.some(monitor =>
                 monitor.x === layout.x && monitor.y === layout.y && monitor.inFullscreen));
+        this._syncLiquid();
         setGlassRegistry(this);
         this._renderer.warm(Main.uiGroup, Main.layoutManager.primaryMonitor);
     }
@@ -58,6 +76,7 @@ export class FrostedGlassFeature {
             return;
         this._themeContext.disconnectObject(this);
         setGlassRegistry(null);
+        Main.uiGroup.remove_style_class_name(LIQUID_CLASS);
         this._renderer.destroy();
         this._renderer = null;
         this._theme.unload_stylesheet(this._sheet);
@@ -120,6 +139,7 @@ export class FrostedGlassFeature {
     disable() {
         this._extension.powerSaver.unsubscribe(this);
         St.Settings.get().disconnectObject(this);
+        this._extension._settings.disconnectObject(this);
         this._stop();
     }
 }

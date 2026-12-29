@@ -333,8 +333,8 @@ notifications next to the computer's"); **B chosen**.
 4. **Section cards** follow spec 03's grouped stack on their own (first top 28, last bottom 28,
    inner 4, gap 2), 2 px below the header. Phone cards keep the daemon's icon, title and body;
    the meta line shows only the time (the header already names the source, so no
-   "· Phone Link"). Grouping per phone app is out of scope: one card per notification, newest
-   first.
+   "· Phone Link"). ~~Grouping per phone app is out of scope: one card per notification, newest
+   first.~~ Superseded by section R.
 5. **Clear** dismisses only that phone's notifications with the normal dismissed reason, so the
    existing dismiss sync tells the phone (`closeNotification`). **Clear all** in the footer
    clears both parts as today.
@@ -345,8 +345,7 @@ notifications next to the computer's"); **B chosen**.
    header, unpairing moves any remaining cards back to the computer's part (or they are
    withdrawn by the daemon), battery updates in place. Disabling Phone Link removes the
    sections and restores stock behavior; every patched method falls back to the original.
-8. **Out of scope:** lock screen notifications (unchanged), per-app grouping inside a phone
-   section, Do Not Disturb per phone.
+8. **Out of scope:** lock screen notifications (unchanged), Do Not Disturb per phone.
 9. **Tests:** unit-test the pure part (split a notification list into computer + phone
    sections from ids and a device list; order; hidden empty parts). Nested check with
    `tools/phone-demo.sh` + `fake-phone.sh ping` (pair first): tray shows the section with the
@@ -763,6 +762,29 @@ connected card gets the tile. No daemon, schema or settings change.
 - The send waits for the panel's nearby discovery to start, as picking the linked row does. If Connect is slow to answer, so is the send.
 - If the phone disconnects in the moment between the chooser closing and the send starting, the panel says it couldn't send.
 - Turning Swoop Share off while the card is open leaves the tile until the card's next update; clicking it only closes the card.
+
+## R. One group per phone app (Rev 2026-12-28, user request)
+
+User (2026-12-28, screenshot of a camera app's "Person Detected" cards filling the tray): "we need a way to group duplicate
+notifications from the same app since this causes our notifications to get really flooded". Replaces "one card per
+notification" in H.4.
+
+1. **Groups.** In a phone section, two or more notifications from the same phone app (section I's app name) fold into one
+   card, like a computer group (spec 03): the app's newest card with the count in its pill. The group sits where its newest
+   card would. Notifications without an app name stay single, and so does an ongoing call.
+2. **Open.** The pill opens the group in place: a header (app icon, app name, counted pill) and every card as a row with
+   its full text, as one card. The header's pill folds it again. Same height motion as section J. Groups start folded and
+   stay as the user left them until fewer than two cards remain.
+3. **Dismiss.** Swiping a folded group, or its dismiss button, dismisses all of its notifications on the phone too. Open
+   rows leave one at a time; the last one becomes a normal card.
+4. **Collapsed section** (J) is unchanged: the newest card counts the whole section.
+5. **Seen.** Showing a folded group marks all of its cards as seen, so the bell's dot clears.
+6. **Tests:** `tools/phone-notification-sections-test.js` (order and rows); probe `phone-notif-section`.
+
+**Known limits:**
+- Two apps with the same name (a personal and a work profile) share a group.
+- A folded group whose newest card was expanded jumps to the next card's height when the phone removes only that one.
+- Banners still show one per notification.
 
 ## Out of scope
 

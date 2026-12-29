@@ -194,7 +194,8 @@ export class CursorShakeFeature {
         this._state = new CursorShake();
         this._detector = new WiggleDetector(2, {cooldownMs: 0});
         this._detector.connect('triggered', () => this._start());
-        this._detector.connect('reversal', () => this._reverse());
+        this._detector.connect('sustained', () => this._extend(this._state.sustain(now())));
+        this._detector.connect('reversal', () => this._extend(this._state.reverse(now())));
 
         this._actor = new Clutter.Actor({name: 'andromeda-cursor-shake', reactive: false,
             content: new CursorSpriteContent()});
@@ -503,10 +504,9 @@ export class CursorShakeFeature {
         }
     }
 
-    _reverse() {
+    _extend(grow) {
         if (!this._state.active)
             return;
-        const grow = this._state.reverse(now());
         if (grow)
             this._ease(grow, Clutter.AnimationMode.EASE_OUT_QUAD);
         this._queueHold();

@@ -1281,3 +1281,11 @@ Dev: `"version": 74` stays, `"version-name": "nightly-12272026"`. Public: a quie
 **In:** Rev 101 (the slimmer logo) and 23 round 9 (less background work; no What's New item, nothing to see).
 Dev's What's New drops its oldest entry (cap 10). Checked with a full sweep of the previous build, targeted probes, and the update against
 the previous build in quiet runs at 1.667, 2 and Large Text: both pass the same steps.
+
+## *Rev 103* nightly-12292026, still version 74 (2026-12-29)
+Dev: `"version": 74` stays, `"version-name": "nightly-12292026"`. Public: a quiet update under the same name with new What's New items, as in Rev 98,
+released from a branch without the core and addons split (user: keep it out of the beta): `tools/release-stable.sh --branch <name>` (122 Rev 13).
+**In, both:** 39 (phone notification groups), Liquid glass (experimental, off by default; the user allowed it on master and in the beta), 07 Rev 53 (brighter boot bar),
+104 Rev 4 (cursor shake), 134 (Magic Lamp for low, wide windows) and the reverted battery icon change (01; no What's New item).
+**In, Dev only:** the core and addons split (no What's New item, nothing to see).
+Dev's What's New drops its oldest entry (cap 10). Checked with unit tests, lint and targeted probes; no full sweep.

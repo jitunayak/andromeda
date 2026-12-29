@@ -100,6 +100,15 @@ theme's own images and draw the theme's larger image of the same cursor instead.
 - The pivot stays the small sprite's hotspot. The theme rounds hotspots per size (up to 2.5 px apart at 5x), but the artwork
   itself moves by at most about 0.5 px in the swap (measured), so moving it to the larger image's hotspot would add a jump.
 
+## Rev 4 (2026-12-29): slower strokes keep the size
+
+**User report:** "if you keep wiggling, the cursor drops its size back to normal." Only strokes fast enough to trigger
+(200 ms) extended the hold, so a shake that slowed to about 2.5 back-and-forths per second shrank after 500 ms.
+- While enlarged, a stroke that reverses the one before it, is at least **16 px** long and takes at most **400 ms** also
+  extends the hold (`WiggleDetector` emits `'sustained'`). It interrupts a shrink, but never starts or grows the effect.
+- Trigger, growth and the 500 ms hold are unchanged, and so is Glint's wiggle. One-way motion and small tremors don't extend it.
+- Probe `cursorShake`: 2 Hz strokes after a shake keep the copy enlarged, over a client and across its edge.
+
 ## Behavior
 
 - **Trigger:** the same wiggle gesture Glint uses (`lib/wiggleDetector.js`), at fixed level 2 (Medium:

@@ -1,6 +1,6 @@
 // No display, settings or D-Bus: gjs -m tools/phone-notification-sections-test.js
 import {findPhoneNotificationLink, splitPhoneNotifications, phoneNotificationApp, foldPhoneNotificationBody,
-    phoneNotificationStack} from '../lib/phoneNotificationSections.js';
+    groupPhoneNotifications, phoneNotificationRows, phoneNotificationStack} from '../lib/phoneNotificationSections.js';
 
 const assert = (value, message) => { if (!value) throw new Error(message); };
 const pixel = {id: 'pixel', name: 'Pixel', paired: true, connected: true, battery: {level: 72}};
@@ -56,6 +56,25 @@ assert(phoneNotificationStack(stackCards).visible[0].id === 'new-pixel' &&
     phoneNotificationStack(stackCards.slice(1)).visible[0].id === 'old-pixel', 'removing newest promotes the next card');
 assert(phoneNotificationStack([descriptions[2], ...stackCards]).visible[0] === descriptions[2], 'arrival becomes newest without expanding');
 print('Collapsed phone stack: empty/1/2/3/9 cards, plate cap, newest-only visibility, promotion and arrivals PASS');
+
+const tapo = (id, timestamp) => ({...description(id, timestamp, 'pixel'), app: 'Tapo'});
+const mail = (id, timestamp) => ({...description(id, timestamp, 'pixel'), app: 'Mail'});
+const flood = splitPhoneNotifications([tapo('t1', 1), mail('m', 2), tapo('t3', 3), description('plain-1', 4, 'pixel'),
+    tapo('t5', 5), description('plain-2', 6, 'pixel')], devices).phones[0].notifications;
+const ids = items => items.map(item => item.id).join();
+assert(ids(flood) === 'plain-2,t5,t3,t1,plain-1,m', "an app's cards follow its newest one; cards without an app stay alone");
+const groups = groupPhoneNotifications(flood, item => item.app);
+assert(groups.map(group => ids(group.items)).join('|') === 'plain-2|t5,t3,t1|plain-1|m', 'one group per app');
+const rowText = rows => rows.map(({header, card, count, row, starts}) =>
+    `${header ?? card.id}${header ? ':header' : ''}${count ? `(${count})` : ''}${row ? ':row' : ''}${starts ? '' : '+'}`).join();
+assert(rowText(phoneNotificationRows(groups, true)) === 'plain-2,t5(3),plain-1,m', 'folded: newest card with the count');
+assert(rowText(phoneNotificationRows(groups, true, app => app === 'Tapo')) ===
+    'plain-2,Tapo:header,t5:row+,t3:row+,t1:row+,plain-1,m', 'open: a header and every card');
+assert(rowText(phoneNotificationRows(groups, true, app => app === 'Tapo', () => true)) ===
+    'plain-2,t5(3),t3:row+,t1:row+,plain-1,m', 'folding: the newest card takes the header\'s place');
+assert(rowText(phoneNotificationRows(groups, false, () => true)) === 'plain-2(6)', 'a collapsed section counts everything');
+assert(phoneNotificationRows([], true).length === 0 && phoneNotificationRows([], false).length === 0, 'no cards, no rows');
+print('Phone app groups: order, folded, open, folding and collapsed section PASS');
 
 for (const [category, app] of [
     ['x-andromeda-phone-app:Messages', 'Messages'],

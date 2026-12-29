@@ -7,7 +7,7 @@ die() {
 }
 
 usage() {
-    die 'Usage: tools/release-stable.sh [--dry-run] [--yes] [--quiet [--add-items | --catalog <file>] [--rename-from <name>]] [--version-name <name>] "<version-name>: <summary>"'
+    die 'Usage: tools/release-stable.sh [--dry-run] [--yes] [--branch <name>] [--quiet [--add-items | --catalog <file>] [--rename-from <name>]] [--version-name <name>] "<version-name>: <summary>"'
 }
 
 dry_run=false
@@ -17,12 +17,18 @@ quiet=false
 add_items=false
 public_rename_from=
 catalog_file=
+branch=master
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --dry-run) dry_run=true ;;
         --yes) yes=true ;;
         --quiet) quiet=true ;;
         --add-items) add_items=true ;;
+        # A release from another Dev branch than master (spec 122 Rev 13).
+        --branch)
+            [[ $# -ge 2 && $2 != -* ]] && git check-ref-format "refs/heads/$2" || usage
+            branch=$2
+            shift ;;
         --catalog)
             [[ $# -ge 2 && -n $2 ]] || usage
             catalog_file=$2
@@ -59,7 +65,7 @@ export GIT_TERMINAL_PROMPT=0
 export LC_ALL=C
 tools_dir=$(dirname "$(realpath "${BASH_SOURCE[0]}")")
 cd "$(git rev-parse --show-toplevel)"
-[[ $(git symbolic-ref --quiet HEAD) == refs/heads/master ]] || die 'Check out master first.'
+[[ $(git symbolic-ref --quiet HEAD) == "refs/heads/$branch" ]] || die "Check out $branch first."
 changes=$(git status --porcelain)
 [[ -z $changes ]] || die 'Commit or stash your changes first.'
 head=$(git rev-parse --verify HEAD)
@@ -74,12 +80,12 @@ else
     dev_url='^(https://github\.com/|ssh://(git@)?github\.com/|(git@)?github\.com:)kentallenduke/andromeda-dev(\.git)?$'
     [[ $(git remote get-url origin) =~ $dev_url ]] || die "This checkout's origin isn't the Dev repository."
 fi
-listing=$(git -c http.followRedirects=false ls-remote --refs "$origin" refs/heads/master)
-[[ $listing == "$head"$'\trefs/heads/master' ]] || die 'Push master to the Dev repository first.'
+listing=$(git -c http.followRedirects=false ls-remote --refs "$origin" "refs/heads/$branch")
+[[ $listing == "$head"$'\t'"refs/heads/$branch" ]] || die "Push $branch to the Dev repository first."
 
 tools/check-public.sh "$head"
 changes=$(git status --porcelain)
-[[ -z $changes && $(git symbolic-ref --quiet HEAD) == refs/heads/master && $(git rev-parse HEAD) == "$head" ]] ||
+[[ -z $changes && $(git symbolic-ref --quiet HEAD) == "refs/heads/$branch" && $(git rev-parse HEAD) == "$head" ]] ||
     die 'The checkout changed during the public check. Review it and release again.'
 
 # Git can apply URL rewrites when a destination is passed literally.

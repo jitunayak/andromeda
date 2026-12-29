@@ -18,7 +18,11 @@ assert.deepEqual(shake.shrink(1640), {scale: 1, duration: 300});
 assert.equal(shake.active, true, 'cursor is still enlarged during shrink');
 assert.deepEqual(shake.reverse(1720), {scale: 5, duration: 120}, 'a reversal interrupts shrink');
 assert.deepEqual(shake.shrink(2220), {scale: 1, duration: 300});
+assert.deepEqual(shake.sustain(2300), {scale: 5, duration: 120}, 'a slow stroke interrupts shrink too');
+assert.equal(shake.sustain(2700), null, 'a slow stroke never grows the cursor');
+assert.equal(shake.holdUntil, 3200, 'a slow stroke extends the hold');
 shake.reset();
+assert.equal(shake.sustain(2800), null, 'a slow stroke never starts the effect');
 assert.equal(shake.active, false);
 assert.equal(shake.holdUntil, null);
 

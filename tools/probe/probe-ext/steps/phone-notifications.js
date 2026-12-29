@@ -81,6 +81,107 @@ async function phoneDismissMotion(tray, source, middle, below, check) {
     }
 }
 
+// A camera app that posts once per event must not flood the tray (spec 39 R).
+async function phoneAppGroups(tray, sections, source, device, actions, add, check) {
+    const prefix = 'phone-notif-section: app group';
+    const now = GLib.DateTime.new_now_local();
+    const post = (id, seconds, phoneApp = 'Tapo') => {
+        const notification = add(source, `${device.id}|${id}`, `Person detected ${id}`,
+            {datetime: now.add_seconds(seconds), body: '"Kitchen": Person was detected at 18:12:04, tap to see the clip'});
+        notification.phoneApp = phoneApp;
+        return notification;
+    };
+    const settle = async () => {
+        await wait(150);
+        await poll(() => !tray._popupMotion.running && !tray._removalMotion.running &&
+            ![...sections.sections.values()].some(item => item.motion.running), 3000);
+        await paintFrame();
+    };
+    const card = notification => sections.messages.get(notification);
+    const count = notification => tray._messages.get(card(notification)).count;
+    tray._panel.menu.close({animate: false});
+    await wait(300);
+    const oldest = post('tapo-1', 1);
+    const mail = post('mail', 2, 'Mail');
+    const second = post('tapo-2', 3);
+    const third = post('tapo-3', 4);
+    const newest = post('tapo-4', 5);
+    const tapo = [newest, third, second, oldest];
+    for (const notification of tapo)
+        notification.acknowledged = false;
+    tray._queueSync();
+    tray._panel.menu.open();
+    await wait(600);
+    await settle();
+    const section = sections.sections.get(device.id);
+    const header = section.groupHeaders.get('Tapo');
+    const foldedHeight = section.stack.height;
+    check(`${prefix}: folds to its newest card with a count`, card(newest).visible && count(newest) === 4 &&
+        [third, second, oldest].every(item => !card(item).visible) && !header.visible &&
+        card(mail).visible && count(mail) === 0, {count: count(newest)});
+    check(`${prefix}: opening the tray marks the folded cards as seen`, tapo.every(item => item.acknowledged));
+    await shot('phone-notif-app-folded', global.stage, 0);
+    tray._messages.get(card(newest)).expand.emit('clicked', 1);
+    await settle();
+    const rows = section.getRows();
+    check(`${prefix}: opens to a header and every card in order`, rows[0] === header &&
+        tapo.every((item, i) => rows[i + 1] === card(item)) && rows[5] === card(mail) &&
+        tapo.every(item => tray._messages.get(card(item)).row && card(item).opacity === 255) &&
+        section.stack.height > foldedHeight && !section.stack.clip_to_allocation);
+    check(`${prefix}: open group is one card`, header.style.includes('28px 28px 0px 0px') &&
+        card(oldest).style.includes('0px 0px 4px 4px') &&
+        Math.abs(card(newest).allocation.y1 - header.allocation.y2) <= 1);
+    check(`${prefix}: section chevron stays up`, section.chevron.rotation_angle_z === 180);
+    await shot('phone-notif-app-open', global.stage, 0);
+    tray._messages.get(card(second)).dismiss.button.emit('clicked', 1);
+    await wait(400);
+    await settle();
+    check(`${prefix}: open rows leave one by one`, !source.notifications.includes(second) &&
+        [newest, third, oldest].every(item => source.notifications.includes(item)) && header.visible &&
+        header.pill.count.text === '3');
+    header.fold.emit('clicked', 1);
+    await paintFrame();
+    tray._messages.get(card(newest)).expand.emit('clicked', 1);
+    await settle();
+    check(`${prefix}: mid-ease toggle settles open`, header.visible && card(oldest).visible && card(oldest).opacity === 255);
+    header.fold.emit('clicked', 1);
+    await settle();
+    check(`${prefix}: folds back`, !header.visible && !card(oldest).visible && count(newest) === 3 &&
+        card(newest).opacity === 255 && Math.abs(section.stack.height - foldedHeight) <= 1,
+    {height: section.stack.height, foldedHeight});
+    const late = post('tapo-5', 6);
+    tray._queueSync();
+    await settle();
+    check(`${prefix}: an arrival takes the front of a folded group`, card(late).visible && count(late) === 4 && !card(newest).visible);
+    section.setExpanded(false);
+    await settle();
+    check(`${prefix}: collapsed section counts every card`, count(late) === section.getCards().length &&
+        section.getRows().length === 1 && card(late).visible);
+    section.setExpanded(true);
+    await settle();
+    actions.length = 0;
+    tray._messages.get(card(late)).dismiss.button.emit('clicked', 1);
+    await wait(400);
+    await settle();
+    check(`${prefix}: dismissing a folded group dismisses all of it`, source.notifications.includes(mail) &&
+        [late, newest, third, oldest].every(item => !source.notifications.includes(item)) &&
+        !section.groupHeaders.has('Tapo') &&
+        actions.filter(([, action]) => action === 'closeNotification').length === 4, {actions: actions.length});
+    const pair = [post('pair-1', 7), post('pair-2', 8)];
+    tray._queueSync();
+    await settle();
+    tray._messages.get(card(pair[1])).expand.emit('clicked', 1);
+    await settle();
+    tray._messages.get(card(pair[1])).dismiss.button.emit('clicked', 1);
+    await wait(400);
+    await settle();
+    check(`${prefix}: the last card stands alone again`, !section.groupHeaders.has('Tapo') && card(pair[0]).visible &&
+        !tray._messages.get(card(pair[0])).row && count(pair[0]) === 0);
+    for (const notification of [pair[0], mail])
+        notification.destroy(MessageTray.NotificationDestroyedReason.REPLACED);
+    await settle();
+}
+
 // UI fixtures do not pair, mount or send files on the real LAN. Run the separate
 // kdeconnectd loopback/real-phone scenarios in spec 39 F/G.11 with Claude.
 async function phoneNotifSection(ext, check) {
@@ -247,6 +348,12 @@ async function phoneNotifSection(ext, check) {
             }
             await poll(() => renderer() === before, 5000);
         }
+        section.setExpanded(true);
+        await poll(() => !section.motion.running, 3000);
+        await phoneAppGroups(tray, sections, source, pixel, actions, add, check);
+        actions.length = 0;
+        section.setExpanded(false);
+        await poll(() => !section.motion.running, 3000);
         middle.destroy(MessageTray.NotificationDestroyedReason.REPLACED);
         await wait(600);
         check(`${prefix}: removal while collapsed leaves one plate`, sections.collapsed.has(pixel.id) &&

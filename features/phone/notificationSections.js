@@ -13,8 +13,9 @@ import * as NotificationDaemon from 'resource:///org/gnome/shell/ui/notification
 
 import {stable} from '../../lib/a11y.js';
 import {PHONE_BUS_NAME} from '../../lib/phoneDevices.js';
-import {phoneNotificationStack, splitPhoneNotifications} from '../../lib/phoneNotificationSections.js';
-import {NotificationHeightMotion} from '../../lib/notificationMotion.js';
+import {groupPhoneNotifications, phoneNotificationRows, phoneNotificationStack,
+    splitPhoneNotifications} from '../../lib/phoneNotificationSections.js';
+import {NotificationHeightMotion, notificationPill, syncNotificationPill} from '../../lib/notificationMotion.js';
 
 const PhoneNotificationPlatesLayout = GObject.registerClass(
 class PhoneNotificationPlatesLayout extends Clutter.LayoutManager {
@@ -63,7 +64,7 @@ class PhoneNotificationStackLayout extends Clutter.LayoutManager {
         const [, height] = cards.get_preferred_height(box.get_width());
         cards.allocate(new Clutter.ActorBox({x1: box.x1, x2: box.x2, y1: box.y1, y2: box.y1 + height}));
         if (plates.visible) {
-            const top = cards.get_first_child()?.get_preferred_height(box.get_width())[1] ?? 0;
+            const top = cards.get_children().find(child => child.visible)?.get_preferred_height(box.get_width())[1] ?? 0;
             const [, extra] = plates.get_preferred_height(box.get_width());
             plates.allocate(new Clutter.ActorBox({x1: box.x1, x2: box.x2,
                 y1: box.y1 + top, y2: box.y1 + top + extra}));
@@ -79,6 +80,37 @@ class PhoneNotificationStack extends St.Widget {
     }
 });
 
+// The top row of an open app group, like the header of a computer group.
+const PhoneNotificationGroupHeader = GObject.registerClass(
+class PhoneNotificationGroupHeader extends St.BoxLayout {
+    _init(section, app) {
+        super._init({style_class: 'andromeda-phone-notification-group-header', x_expand: true, visible: false});
+        stable(this);
+        this._tray = section._owner.tray;
+        this.icon = this._tray._phoneAppIcon();
+        this.add_child(new St.Bin({style_class: 'andromeda-notification-group-icon', child: this.icon.actor,
+            y_align: Clutter.ActorAlign.CENTER}));
+        const title = new St.Label({text: app, style_class: 'andromeda-phone-notification-group-title',
+            x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+        title.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+        this.add_child(title);
+        this.pill = notificationPill();
+        this.pill.chevron.rotation_angle_z = 180;
+        this.fold = new St.Button({style_class: 'andromeda-notification-expand', child: this.pill.box,
+            can_focus: true, y_align: Clutter.ActorAlign.CENTER});
+        this.fold.connectObject('clicked', () => section.setGroupExpanded(app, false), this);
+        this.add_child(this.fold);
+    }
+
+    sync(notifications) {
+        // The phone doesn't send its icon with every notification.
+        this._tray._syncPhoneAppIcon(this.icon,
+            notifications.find(notification => this._tray._hasPhoneAppIcon(notification, this.icon)) ?? notifications[0]);
+        syncNotificationPill(this.pill, this.fold, notifications.length);
+        this.fold.accessible_name = `Collapse ${notifications.length} notifications`;
+    }
+});
+
 const PhoneNotificationSection = GObject.registerClass(
 class PhoneNotificationSection extends St.BoxLayout {
     _init(owner, id) {
@@ -88,6 +120,8 @@ class PhoneNotificationSection extends St.BoxLayout {
         this._owner = owner;
         this.deviceId = id;
         this.phoneSectionOrder = 0;
+        this.groupHeaders = new Map();
+        this._openGroups = new Set();
         this.header = stable(new St.BoxLayout({style_class: 'andromeda-phone-notification-header'}));
         this.header.add_child(new St.Bin({style_class: 'andromeda-phone-notification-circle',
             y_align: Clutter.ActorAlign.CENTER, child: owner.icon(16)}));
@@ -131,38 +165,119 @@ class PhoneNotificationSection extends St.BoxLayout {
         this.syncExpanded(false);
     }
 
-    setExpanded(expanded) {
-        if (!this._owner.phone?._enabled)
-            return;
+    _stopRemovals() {
         const removals = this._owner.tray._removalMotion;
         for (const actor of [...this.cards.get_children(), this.platesButton])
             removals.finish(actor);
+        this._owner.tray._popupMotion.stop();
+    }
+
+    // The section and its app groups share one height motion.
+    _retarget(target) {
+        if (this._motionTarget !== target)
+            this.motion.finish();
+        this._motionTarget = target;
+    }
+
+    setExpanded(expanded) {
+        if (!this._owner.phone?._enabled)
+            return;
+        this._stopRemovals();
+        this._retarget(null);
         if (expanded)
             this._owner.collapsed.delete(this.deviceId);
         else
             this._owner.collapsed.add(this.deviceId);
-        this._owner.tray._popupMotion.stop();
         this.syncExpanded(true);
+    }
+
+    setGroupExpanded(app, expanded) {
+        if (!this._owner.phone?._enabled || !this._expanded || this._openGroups.has(app) === expanded)
+            return;
+        this._stopRemovals();
+        this._retarget(app);
+        const {items: cards} = this._groups().find(group => group.app === app);
+        const header = this.groupHeaders.get(app);
+        const focus = global.stage.key_focus;
+        const moveFocus = !expanded && focus && [header, ...cards].some(actor => actor.contains(focus));
+        this._openGroups[expanded ? 'add' : 'delete'](app);
+        this.motion.run(expanded, value => this._syncLayout(true, {app, value}),
+            () => expanded ? cards : cards.slice(1), () => [], !this._owner.tray._shadeReveal.running);
+        if (moveFocus)
+            this._owner.tray._messages.get(cards[0])?.expand.grab_key_focus();
+        else if (expanded && focus && cards[0].contains(focus))
+            header.fold.grab_key_focus();
     }
 
     getCards() {
         return this.cards.get_children().filter(card => card instanceof MessageList.NotificationMessage);
     }
 
-    _syncLayout(expanded) {
-        const cards = this.getCards();
-        const {visible, plates} = phoneNotificationStack(cards, expanded);
-        for (const [i, card] of cards.entries()) {
-            card.visible = visible.includes(card);
-            card[i === 0 ? 'remove_style_class_name' : 'add_style_class_name']('andromeda-notification-spaced');
-            this._owner.tray._corners.setBase(card, !this._expanded ? [28, 28, 28, 28] :
-                [i === 0 ? 28 : 4, i === 0 ? 28 : 4, i === cards.length - 1 ? 28 : 4, i === cards.length - 1 ? 28 : 4]);
+    // Visible cards and group headers, without the slots of leaving cards.
+    getRows() {
+        return this.cards.get_children().filter(row => row.visible &&
+            (row instanceof MessageList.NotificationMessage || row instanceof PhoneNotificationGroupHeader));
+    }
+
+    _groups() {
+        return groupPhoneNotifications(this.getCards(), card => this._owner.apps.get(card));
+    }
+
+    // The cards that a dismissal of this one takes along: a folded group leaves as one card.
+    foldedGroup(card) {
+        const group = this._expanded && this._groups().find(({items}) => items[0] === card);
+        return group && !this._openGroups.has(group.app) ? group.items : [card];
+    }
+
+    ensureGroupHeader(app, notifications) {
+        let header = this.groupHeaders.get(app);
+        if (!header) {
+            header = new PhoneNotificationGroupHeader(this, app);
+            this.groupHeaders.set(app, header);
+            this.cards.add_child(header);
         }
-        this.platesButton.visible = plates > 0 || this._owner.tray._removalMotion.has(this.platesButton);
+        header.sync(notifications);
+        return header;
+    }
+
+    removeGroupHeader(app) {
+        this.groupHeaders.get(app).destroy();
+        this.groupHeaders.delete(app);
+        this._openGroups.delete(app);
+    }
+
+    _syncLayout(expanded, group = null) {
+        const tray = this._owner.tray;
+        const cards = this.getCards();
+        const groups = this._groups();
+        const rows = phoneNotificationRows(groups, expanded,
+            app => group?.app === app ? group.value : this._openGroups.has(app),
+            app => !this._openGroups.has(app) || (!this._expanded && app === groups[0].app));
         // Collapsed, the newest card's pill counts the whole stack, as a computer group's does.
-        const state = cards[0] && this._owner.tray._messages.get(cards[0]);
-        if (state)
-            this._owner.tray._syncMessage(cards[0], state, false, this._owner.stackCount(this.deviceId, cards.length));
+        if (!this._expanded && rows.length)
+            rows[0].count = cards.length > 1 ? cards.length : 0;
+        const shown = new Map(rows.map(row => [row.card ?? this.groupHeaders.get(row.header), row]));
+        for (const header of this.groupHeaders.values())
+            header.visible = shown.has(header);
+        for (const card of cards) {
+            const {row = false, count = 0} = shown.get(card) ?? {};
+            card.visible = shown.has(card);
+            const state = tray._messages.get(card);
+            if (state)
+                tray._syncMessage(card, state, row, count);
+        }
+        [...shown].forEach(([actor, {starts}], i) => {
+            const top = i === 0 ? 28 : starts ? 4 : 0;
+            const bottom = i === rows.length - 1 ? 28 : rows[i + 1].starts ? 4 : 0;
+            actor[i > 0 && starts ? 'add_style_class_name' : 'remove_style_class_name']('andromeda-notification-spaced');
+            actor[rows[i - 1]?.header ? 'add_style_class_name' : 'remove_style_class_name']('andromeda-notification-row-first');
+            tray._corners.setBase(actor, this._expanded ? [top, top, bottom, bottom] : [28, 28, 28, 28]);
+        });
+        const {plates} = phoneNotificationStack(cards, expanded);
+        this.platesButton.visible = plates > 0 || tray._removalMotion.has(this.platesButton);
+        // A group's motion doesn't turn the section's chevron.
+        if (!this.motion.running)
+            this.chevron.rotation_angle_z = this._expanded ? 180 : 0;
     }
 
     syncExpanded(animate) {
@@ -188,12 +303,11 @@ class PhoneNotificationSection extends St.BoxLayout {
         this.collapse.accessible_name = `${expanded ? 'Collapse' : 'Expand'} ${this.nameButton.label} notifications`;
         this._expanded = expanded;
         if (changed && animate) {
-            this.motion.run(expanded, value => this._syncLayout(value), () => cards.slice(1),
+            this.motion.run(expanded, value => this._syncLayout(value), () => [...cards.slice(1), ...this.groupHeaders.values()],
                 () => [this.chevron], !this._owner.tray._shadeReveal.running,
                 () => plates ? [this.platesButton] : []);
         } else if (!this.motion.running) {
             this._syncLayout(expanded);
-            this.chevron.rotation_angle_z = expanded ? 180 : 0;
         }
     }
 
@@ -210,6 +324,8 @@ export class PhoneNotificationSections {
         this.phone = null;
         this.sections = new Map();
         this.messages = new Map();
+        // Each card's phone app. A card can outlive its notification for a frame.
+        this.apps = new Map();
         this.collapsed = new Set();
         this._clearing = new Set();
         this._devices = new Map();
@@ -229,9 +345,15 @@ export class PhoneNotificationSections {
             `${this.tray._extension.path}/icons/phone-symbolic.svg`)}), icon_size: size});
     }
 
+    // An ongoing call never folds behind a missed one.
+    _app(notification) {
+        return notification.remoteId === 'call' ? '' : notification.phoneApp ?? '';
+    }
+
     refresh() {
         const descriptions = Main.messageTray.getSources().flatMap(source => source.notifications.map(notification => ({
             notification, deviceId: notification.deviceId, remoteId: notification.remoteId,
+            app: this._app(notification),
             isPhoneSource: source instanceof NotificationDaemon.GtkNotificationDaemonAppSource && source._appId === PHONE_BUS_NAME,
             timestamp: notification.datetime.to_unix() * 1000000 + notification.datetime.get_microsecond(),
         })));
@@ -255,6 +377,7 @@ export class PhoneNotificationSections {
         const wasEmpty = view.empty;
         const couldClear = view.canClear;
         const collapsed = new Map();
+        const ungrouped = new Map();
         this.syncing = true;
         try {
             for (const [id, section] of this.sections) {
@@ -263,13 +386,15 @@ export class PhoneNotificationSections {
                 if (cards.length !== notifications.length || cards.some((card, i) => card.notification !== notifications[i]?.notification))
                     section.motion.finish();
                 const leaving = cards.filter(card => !this.device(card.notification));
-                const card = leaving[0];
+                const shown = leaving.filter(item => item.visible);
+                const card = shown[0] ?? leaving[0];
                 const wrapper = section.get_parent();
                 // Reclassifying live notifications (unpairing or switching Phone Link off)
-                // removes their phone views immediately.
+                // removes their phone views immediately. A folded group leaves as one card.
                 const animate = duration && this.phone?._enabled && wrapper.mapped &&
                     !this._clearing.has(id) && !this.tray._clearingItems.has(wrapper) &&
-                    leaving.length === 1 && !this._live.has(card.notification);
+                    (this.collapsed.has(id) ? leaving : shown).length === 1 &&
+                    !leaving.some(item => this._live.has(item.notification));
                 if (!notifications.length) {
                     if (animate) {
                         const rows = view.layout_manager._rows(view)
@@ -286,13 +411,30 @@ export class PhoneNotificationSections {
                     wrapper.destroy();
                     continue;
                 }
+                const sizes = new Map(groupPhoneNotifications(notifications, ({app}) => app)
+                    .map(({app, items}) => [app, items.length]));
+                const rows = section.getRows();
+                const closeRow = row => {
+                    const slot = new Clutter.Actor();
+                    const margin = row.margin_top || (row === rows[0] ? rows[1]?.margin_top : 0) || 0;
+                    this._closeSlot(section.cards, slot, row.allocation.get_height() + margin, duration,
+                        section.cards.get_children().indexOf(row));
+                    return slot;
+                };
                 if (animate && this.collapsed.has(id)) {
                     collapsed.set(section, card === cards[0] ? card.allocation.get_height() : null);
-                } else if (animate && card.visible) {
-                    const slot = new Clutter.Actor();
-                    const index = section.cards.get_children().indexOf(card);
-                    const margin = card.margin_top || cards[1]?.margin_top || 0;
-                    this._closeSlot(section.cards, slot, card.allocation.get_height() + margin, duration, index);
+                } else if (animate) {
+                    const app = this.apps.get(card);
+                    // The next card of a folded group takes the front without a gap.
+                    if (section.groupHeaders.get(app)?.visible || !app || !sizes.has(app))
+                        closeRow(card);
+                }
+                for (const [app, header] of [...section.groupHeaders]) {
+                    if (sizes.get(app) >= 2)
+                        continue;
+                    if (animate && header.visible)
+                        ungrouped.set(section, {slot: closeRow(header), height: section.stack.allocation.get_height()});
+                    section.removeGroupHeader(app);
                 }
                 for (const message of leaving)
                     message.destroy();
@@ -319,8 +461,21 @@ export class PhoneNotificationSections {
                 section.clear.accessible_name = `Clear ${device.name || 'Phone'} notifications`;
                 // Keep shrinking slots in place while the live cards are sorted.
                 const slots = section.cards.get_children().map((child, i) => [child, i])
-                    .filter(([child]) => !(child instanceof MessageList.NotificationMessage));
-                notifications.forEach(({notification}, i) => {
+                    .filter(([child]) => !(child instanceof MessageList.NotificationMessage) &&
+                        !(child instanceof PhoneNotificationGroupHeader));
+                let position = 0;
+                const place = actor => {
+                    if (section.cards.get_child_at_index(position) !== actor)
+                        section.cards.set_child_at_index(actor, position);
+                    position++;
+                };
+                const groups = groupPhoneNotifications(notifications, ({app}) => app);
+                const headers = new Map(groups.filter(({items}) => items.length > 1).map(({app, items}) =>
+                    [items[0], section.ensureGroupHeader(app, items.map(({notification}) => notification))]));
+                notifications.forEach(item => {
+                    const {notification, app} = item;
+                    if (headers.has(item))
+                        place(headers.get(item));
                     let message = this.messages.get(notification);
                     if (!message) {
                         message = new MessageList.NotificationMessage(notification);
@@ -334,20 +489,41 @@ export class PhoneNotificationSections {
                             destroyed = true;
                         }, message);
                         message.connectObject('notify::mapped', () => {
-                            if (message.mapped && !destroyed)
-                                notification.acknowledged = true;
+                            if (!message.mapped || destroyed)
+                                return;
+                            notification.acknowledged = true;
+                            // The count shows the cards folded behind this one, so they are seen too.
+                            for (const card of section.foldedGroup(message)) {
+                                if (this._live.has(card.notification))
+                                    card.notification.acknowledged = true;
+                            }
                         }, 'notify::translation-x', () => {
                             if (message.translation_x !== 0)
                                 section.motion.finish();
-                        }, 'destroy', () => this.messages.delete(notification), this);
+                        }, 'destroy', () => {
+                            this.messages.delete(notification);
+                            this.apps.delete(message);
+                        }, this);
+                        // Swipe, dismiss button and keyboard all close the card.
+                        const close = message.close;
+                        message.close = () => {
+                            const others = message.notification && this.phone?._enabled
+                                ? section.foldedGroup(message).filter(card => card !== message) : [];
+                            close.call(message);
+                            for (const card of others)
+                                card.notification?.destroy(MessageTray.NotificationDestroyedReason.DISMISSED);
+                        };
                         section.cards.add_child(message);
                         this.tray._styleMessage(message);
                         this.tray._extension._features.get('notification-swipe')?._watchMessage(message, null, false, true);
                     }
-                    if (section.cards.get_child_at_index(i) !== message)
-                        section.cards.set_child_at_index(message, i);
-                    const state = this.tray._messages.get(message);
-                    this.tray._syncMessage(message, state, false, i === 0 ? this.stackCount(device.id, notifications.length) : 0);
+                    this.apps.set(message, app);
+                    place(message);
+                    // At rest, the layout below syncs every card.
+                    if (section.motion.running) {
+                        const state = this.tray._messages.get(message);
+                        this.tray._syncMessage(message, state, state.row, state.count);
+                    }
                 });
                 for (const [slot, i] of slots) {
                     if (section.cards.get_child_at_index(i) !== slot)
@@ -357,6 +533,12 @@ export class PhoneNotificationSections {
                     this._promoteCard(section, collapsed.get(section), notifications.length, duration);
                 } else {
                     section.syncExpanded(false);
+                }
+                const closing = ungrouped.get(section);
+                if (closing) {
+                    // The last card gets its icon and time back. Take that height from the header's slot.
+                    const [, height] = section.stack.get_preferred_height(section.stack.allocation.get_width());
+                    this.tray._removalMotion.extendSlot(closing.slot, Math.max(-closing.slot.natural_height, closing.height - height));
                 }
             });
             const ordered = [...view.messages.filter(message => message.phoneSectionOrder === undefined),
@@ -440,16 +622,20 @@ export class PhoneNotificationSections {
         }
     }
 
-    stackCount(id, count) {
-        return this.collapsed.has(id) && count > 1 ? count : 0;
-    }
-
-    // The counted pill on a collapsed stack's newest card expands the section.
+    // The counted pill expands the collapsed section or the folded app group behind the card.
     expandStack(message) {
-        const section = [...this.sections.values()].find(item => item.getCards()[0] === message);
-        if (!this.phone?._enabled || !section || !this.stackCount(section.deviceId, section.getCards().length))
+        const section = [...this.sections.values()].find(item => item.getCards().includes(message));
+        if (!this.phone?._enabled || !section)
             return false;
-        section.setExpanded(true);
+        if (this.collapsed.has(section.deviceId)) {
+            if (section.getCards().length < 2)
+                return false;
+            section.setExpanded(true);
+            return true;
+        }
+        if (section.foldedGroup(message).length < 2)
+            return false;
+        section.setGroupExpanded(this.apps.get(message), true);
         return true;
     }
 
@@ -473,6 +659,7 @@ export class PhoneNotificationSections {
             message.destroy();
         }
         this.messages.clear();
+        this.apps.clear();
         for (const section of this.sections.values())
             section.get_parent().destroy();
         this.sections.clear();

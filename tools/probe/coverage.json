@@ -29,6 +29,16 @@
       "scaled": true,
       "secs": {"glassSlide": 20}
     },
+    "liquid-glass": {
+      "globs": ["features/frostedGlass.js", "features/osd.js", "lib/glass.js", "lib/glassMath.js", "lib/unifiedMenus.js",
+        "tools/probe/liquidGlass.js"],
+      "css": ["andromeda-liquid"],
+      "steps": ["liquidGlass"],
+      "modes": [],
+      "needs": [],
+      "scaled": true,
+      "secs": {"liquidGlass": 30}
+    },
     "panel-glass": {
       "globs": ["features/qsEdit.js", "features/frostedGlass.js", "lib/glass.js", "lib/glassMath.js", "lib/glassRegistration.js",
         "lib/unifiedMenus.js", "frosted-glass.css", "tools/probe/panelGlass.js"],
@@ -1092,7 +1102,7 @@
       "modes": ["phone-notif-section"],
       "needs": [],
       "scaled": true,
-      "secs": {"phone-notif-section": 16}
+      "secs": {"phone-notif-section": 34}
     },
     "phone-silent": {
       "globs": ["features/phone/notifications.js", "features/phone/panel.js", "features/taskbar.js",

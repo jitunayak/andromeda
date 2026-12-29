@@ -119,6 +119,41 @@ class ReleaseStableTest(unittest.TestCase):
         self.git("commit", "-qm", "Unpublished change", "--allow-empty")
         self.assert_refused("Push master to the Dev repository first.")
 
+    def _pushed_branch(self):
+        self.git("switch", "-qc", "beta")
+        (self.checkout / "tracked.txt").write_text("Beta version\n")
+        self.git("commit", "-qam", "Change the beta branch")
+        self.git("--git-dir", self.private, "fetch", "-q", self.checkout, "HEAD:refs/heads/beta")
+
+    def test_branch_releases_its_own_tree(self):
+        self._pushed_branch()
+        self.release("--yes", "--branch", "beta")
+        self.assertEqual(self.git("show", f"{self.tip()}:tracked.txt", cwd=self.public), "Beta version")
+        self.assertEqual(self.git("show", "-s", "--format=%P", self.tip(), cwd=self.public), self.old)
+
+    def test_branch_refuses_another_checkout(self):
+        self._pushed_branch()
+        self.git("switch", "-q", "master")
+        result = self.release("--yes", "--branch", "beta", check=False)
+        self.assertIn("Check out beta first.", result.stderr)
+        self.assertEqual(self.tip(), self.old)
+
+    def test_branch_refuses_unpublished_and_stale_branches(self):
+        self.git("switch", "-qc", "beta")
+        result = self.release("--yes", "--branch", "beta", check=False)
+        self.assertIn("Push beta to the Dev repository first.", result.stderr)
+        self.git("--git-dir", self.private, "fetch", "-q", self.checkout, "HEAD:refs/heads/beta")
+        self.git("commit", "-qm", "Not pushed", "--allow-empty")
+        result = self.release("--yes", "--branch", "beta", check=False)
+        self.assertIn("Push beta to the Dev repository first.", result.stderr)
+        self.assertEqual(self.tip(), self.old)
+
+    def test_branch_refuses_a_missing_or_invalid_name(self):
+        for flags in (("--branch", "--yes"), ("--branch", "a..b"), ("--branch", "")):
+            with self.subTest(flags=flags):
+                self.assertIn("Usage:", self.release(*flags, check=False).stderr)
+        self.assertEqual(self.tip(), self.old)
+
     def test_refuses_public_check_hit(self):
         marker = "~" + "/ct/fixture"
         (self.checkout / "tracked.txt").write_text(f"{marker}\n")

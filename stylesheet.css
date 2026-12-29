@@ -909,7 +909,17 @@
 }
 .andromeda-phone-notification-name:active, .andromeda-phone-notification-clear:active,
 .andromeda-phone-notification-collapse:active { background-color: rgba(31, 31, 31, 0.12); }
-.andromeda-phone-notification-cards .message.andromeda-notification-spaced { margin-top: 2px; }
+.andromeda-phone-notification-cards .message.andromeda-notification-spaced,
+.andromeda-phone-notification-group-header.andromeda-notification-spaced { margin-top: 2px; }
+.andromeda-phone-notification-group-header {
+    min-height: 40px;
+    padding: 8px 16px;
+    spacing: 16px;
+    background-color: #e2e2e2;
+    color: #1F1F1F;
+}
+.andromeda-static-dark .andromeda-phone-notification-group-header { background-color: #202020; color: #E3E3E3; }
+.andromeda-phone-notification-group-title { font-size: 10.5pt; font-weight: 600; }
 .andromeda-phone-notification-plates { padding: 0; border-width: 0; background-color: transparent; box-shadow: none; }
 .andromeda-phone-notification-plate-one {
     height: 32px;
@@ -1098,6 +1108,7 @@
 }
 .andromeda-notification-expand { margin: 16px 16px 0 0; }
 .andromeda-notification-expand:rtl { margin: 16px 0 0 16px; }
+.andromeda-phone-notification-group-header .andromeda-notification-expand { margin: 0; }
 .andromeda-notification-pill-content { spacing: 0; }
 .andromeda-notification-count { font-size: 9pt; font-weight: 600; }
 .andromeda-notification-expand StIcon,

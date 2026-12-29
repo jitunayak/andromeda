@@ -1221,7 +1221,7 @@ try {
     'the clock key defaults to on and has no preferences or search row');
     const appearanceGroups = widgets[1].children;
     assert(appearanceGroups.map(group => group.title).join('|') ===
-        'Menus and panels|Theme colors|Dark theme|Desktop layout|App drawer|Desks|Animations|Shapes|Display',
+        'Menus and panels|Liquid glass|Theme colors|Dark theme|Desktop layout|App drawer|Desks|Animations|Shapes|Display',
     'Appearance starts with Menus and panels and places App drawer after Desktop layout');
     const [surfaceRow] = appearanceGroups[0].children;
     const [solidTile, glassTile] = surfaceRow.child.children;
@@ -1236,6 +1236,8 @@ try {
         assert(settings.get_boolean('frosted-glass-enabled') === value, 'a click on a surface tile saves it');
     }
     settings.reset('frosted-glass-enabled');
+    assert(schema.get_key('liquid-glass-enabled').get_default_value().deep_unpack() === false &&
+        schema.get_key('liquid-glass-strength').get_default_value().deep_unpack() === 50, 'Liquid glass is off by default');
     const shownPreviews = () => surfacePreviews.map(preview => preview.filename).join();
     const previewPaths = theme => ['solid', 'glass'].map(id =>
         `${temporary.get_path()}/data/previews/settings-${theme}-${id}.jpg`).join();

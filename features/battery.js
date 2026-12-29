@@ -172,18 +172,16 @@ export function paintBattery(cr, state, fg, height) {
     const scale = height / BODY_HEIGHT;
     cr.scale(scale, scale);
 
-    // Body: translucent frame, then a rounded fill clipped to the body.
-    // We round the right edge where AOSP cuts it straight.
+    // Body: translucent frame, then the fill clipped to the level.
     cr.setSourceRGBA(...(isFull ? colors.fill : frameColor));
     roundRect(cr, BODY_WIDTH, BODY_HEIGHT, CORNER_RADIUS);
     cr.fill();
     if (!isFull && state.level > 0) {
-        const width = Math.ceil(state.level / 100 * BODY_WIDTH);
         cr.save();
-        roundRect(cr, BODY_WIDTH, BODY_HEIGHT, CORNER_RADIUS);
+        cr.rectangle(0, 0, Math.ceil(state.level / 100 * BODY_WIDTH), BODY_HEIGHT);
         cr.clip();
         cr.setSourceRGBA(...colors.fill);
-        roundRect(cr, width, BODY_HEIGHT, Math.min(CORNER_RADIUS, width / 2));
+        roundRect(cr, BODY_WIDTH, BODY_HEIGHT, CORNER_RADIUS);
         cr.fill();
         cr.restore();
     }

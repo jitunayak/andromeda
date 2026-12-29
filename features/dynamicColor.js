@@ -1527,9 +1527,10 @@ function notificationCardRules(c, scheme) {
         '.unlock-dialog-notification-source.critical']
         .map(selector => `.unlock-dialog.chromeos-lock .unlock-dialog-notifications-container ${selector}`);
     const group = '.chromeos-notifications-menu .andromeda-notification-group';
+    const phoneGroup = '.andromeda-phone-notification-cards .andromeda-phone-notification-group-header';
     const receiveCard = '.andromeda-quick-share-panel.andromeda-share-receive-panel .andromeda-share-receive-card';
     const popupCards = ['.chromeos-notifications-tray .message.notification-banner', group,
-        '.andromeda-phone-notification-cards .message.andromeda-notification', receiveCard];
+        '.andromeda-phone-notification-cards .message.andromeda-notification', phoneGroup, receiveCard];
     const cards = [...popupCards, ...lockRows];
     const states = (selectors, suffix) => selectors.map(selector => `${selector}${suffix}`).join(', ');
     const within = (selectors, children) => selectors.flatMap(selector =>
@@ -1540,8 +1541,8 @@ function notificationCardRules(c, scheme) {
     css += rule(states(lockRows, ''), {'color': hex(c.onSurface)});
     css += rule(states(popupCards, ''), {'color': ink.text});
     css += rule(states(cards, ''), {'background-color': hex(card)});
-    // The receive card is the panel's own surface, so it has no hover or press layer.
-    const pressable = cards.filter(selector => selector !== receiveCard && selector !== group);
+    // The receive card is the panel's own surface, so it has no hover or press layer. A phone group's header has none either.
+    const pressable = cards.filter(selector => ![receiveCard, phoneGroup, group].includes(selector));
     css += rule(states(pressable, ':hover'), {'background-color': hover});
     css += rule(states(pressable, ':active'), {'background-color': pressed});
     css += rule(`${group}:hover, ${group}.andromeda-notification-hover`, {'background-color': hover});
@@ -1608,7 +1609,8 @@ function notificationCardRules(c, scheme) {
         css += rule(within(popupCards, [`${primary}:${state}`]),
             {'background-color': layer(c.primary, c.onPrimary, opacity)});
     }
-    css += rule(`${group} .message.andromeda-notification-row .andromeda-notification-content`, {'border-color': ink.divider});
+    css += rule([group, '.andromeda-phone-notification-cards'].map(selector =>
+        `${selector} .message.andromeda-notification-row .andromeda-notification-content`).join(', '), {'border-color': ink.divider});
     css += rule('.andromeda-notification-group .message-group-title', {'color': ink.text});
     css += rule('.andromeda-phone-notification-header', {'color': ink.text});
     css += rule('.andromeda-phone-notification-circle', {'background-color': hex(card)});
@@ -1703,6 +1705,29 @@ function qsUnavailableRules(c, scheme) {
         css += rule(`${target} .quick-toggle-subtitle`, {'color': 'inherit'});
     }
     return css;
+}
+
+// Liquid glass is lighter than the panel's own color, so in dark style the tiles, which are darker than the panel,
+// would sink into it. Repeats the Quick Settings fills under its class with a lighter tile, keeping their order.
+const LIQUID_SCOPE = /quick-settings|quick-toggle|chromeos-(qs|osd|details)|andromeda-qs/;
+function liquidRules(css, c, scheme) {
+    const {panel, tile, iconContainer} = bubbleColors(c, scheme);
+    const lit = scheme.isDark ? layer(panel, '#ffffff', 0.13) : tile;
+    let out = '';
+    if (scheme.isDark) {
+        const fills = new Map([[tile, lit], [iconContainer, layer(lit, '#ffffff', 0.1)],
+            [rgba(argbOf(tile), 0.38), rgba(argbOf(lit), 0.38)],
+            ...[0.08, 0.12].map(alpha => [tileLayer(tile, c.onSurface, scheme, alpha), tileLayer(lit, c.onSurface, scheme, alpha)])]);
+        for (const {selector, declarations} of parseRules(css)) {
+            const fill = declarations.find(([property]) => property === 'background-color')?.[1];
+            const selectors = selector.split(',').map(part => part.trim()).filter(part => LIQUID_SCOPE.test(part));
+            if (!fill || !selectors.length)
+                continue;
+            out += rule(selectors.map(part => `.andromeda-liquid${/^\.andromeda-(runtime|menus-light|shell)\b/.test(part) ? '' : ' '}${part}`)
+                .join(', '), {'background-color': fills.get(fill) ?? fill});
+        }
+    }
+    return out + rule('.andromeda-liquid .quick-settings .andromeda-qs-build', {'color': popupInk(scheme).text});
 }
 
 function qsEditRules(c, scheme) {
@@ -4221,7 +4246,8 @@ export class DynamicColorFeature {
         return remember(cache, key, {
             shell,
             // Preserve the cascade within the sheet: the generated colors follow the base rules.
-            extension: ownCss + filterStylesheet(ownColors + extensionRoles + dash, isLight, greeter),
+            extension: ownCss + filterStylesheet(ownColors + extensionRoles + dash +
+                liquidRules(shellRoles + extensionRoles, roles, scheme), isLight, greeter),
             dots: [...dotFiles],
         }, 8);
     }

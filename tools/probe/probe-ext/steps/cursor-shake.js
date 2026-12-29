@@ -169,6 +169,27 @@ async function cursorShake(ext, check) {
         const elapsed = (GLib.get_monotonic_time() - lastStroke) / 1000;
         check('cursor-shake: hold and shrink take approximately 800 ms', elapsed >= 720 && elapsed <= 1150, {elapsed});
 
+        // Strokes slower than the trigger keep the size, also across the client's edge (the cursor changes there).
+        const frame = window.get_frame_rect();
+        for (const [place, slowX] of [['over the client', x], ['across the client edge', frame.x]]) {
+            await shake(slowX, y, 9);
+            await until(`shake starts ${place}`, shown, undefined, 400);
+            const drops = [];
+            const started = GLib.get_monotonic_time();
+            for (let i = 0; i < 100; i++) {
+                move(slowX - 100 * Math.cos(2 * Math.PI * i * 25 / 500), y);
+                await wait(25);
+                if (!shown() || feature._state.holdUntil === null)
+                    drops.push({ms: Math.round((GLib.get_monotonic_time() - started) / 1000), shown: shown(),
+                        sprite: tracker.get_sprite()?.get_width() ?? null});
+            }
+            check(`cursor-shake: slower strokes keep the cursor enlarged ${place}`, drops.length === 0,
+                {count: drops.length, first: drops.slice(0, 5)});
+            await until(`cursor returns after slower strokes ${place}`, hidden, undefined, 1200);
+        }
+        move(x, y);
+        await paintFrame();
+
         const surface = new St.Widget({name: 'cursor-shake-probe-surface', reactive: true,
             x: x - 120, y: y - 80, width: 240, height: 160});
         const matchedShape = shape => shown() && copyTexture()?.get_width() === sharpWidth &&

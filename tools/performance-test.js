@@ -893,7 +893,7 @@ function colorFixture(holdWrites = false) {
             dots.set(file.get_basename(), '<svg/>');
             return `${roles.primary}:${style}`;
         },
-        recolorRules: value => value, extensionRoleRules: roles => roles.primary, dashRule: () => '',
+        recolorRules: value => value, extensionRoleRules: roles => roles.primary, dashRule: () => '', liquidRules: () => '',
     };
     deps.IconThemeReload = new Function('GLib', 'GObject', 'RELOAD_ICON_THEME', 'writeReloadIconTheme', 'restoreReloadIconTheme',
         iconThemeReloadSource.replace('export class', 'return class'))(

@@ -2177,3 +2177,14 @@ VM with a test policy: a symlink-keyed action never matches; `pkexec <symlink> b
   the updater's `install-update`) and requires each to match exactly one action with its own message, both as given and with the
   symlink resolved; it fails on the previous policy. `tools/helper-test.sh` and `tools/package-test.sh` check the new actions.
 - The helper's comment above the `--wifi-direct` symlink check still describes the old policy; the check itself is unchanged.
+
+## *Rev 53* A brighter track on the boot bar (user pick 2026-12-28)
+User report: "it's too hard to see the remaining part of the progress bar because it's so dark". Picked from mockups: "just change
+the progress bar so it has a brighter track, keep the rest of it".
+
+- `tools/build-boot-frames.py`: `TRACK_ALPHA` goes from .22 to .46, so the unfilled part is about `#757575` on black instead of
+  `#383838`. Contrast with the black screen goes from 1.8:1 to 4.6:1, and the white bar on it is also 4.6:1. This replaces every
+  earlier "alpha 0.22" for the track in this spec.
+- Regenerated: `plymouth/progress-*.png` (startup and updates) and `plymouth/loop/throbber-*.png` (restart and shutdown). Shape, size,
+  position, gap, motion and the ending are unchanged; the `startup-animation-*` frames show a full bar, so they are identical.
+- An installed boot animation gets the new frames from `refresh-boot-animation`, which the package runs after an update.

@@ -2378,6 +2378,12 @@ async function run() {
             await glintActionsProbe(ext, check, {featureReady, paintFrame, poll, probeDesktop, probeScale, shot, wait});
         });
     }
+    if (!mode || only.includes('liquidGlass')) {
+        await step('liquidGlass', async () => {
+            const {liquidGlassProbe} = await import(`file://${ext.path}/tools/probe/liquidGlass.js`);
+            await liquidGlassProbe(ext, check, {poll, probeDesktop, probeScale, shot, wait});
+        });
+    }
     if (!mode || only.includes('panelGlass')) {
         await step('panelGlass', async () => {
             const {panelGlassProbe} = await import(`file://${ext.path}/tools/probe/panelGlass.js`);

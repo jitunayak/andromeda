@@ -364,11 +364,46 @@ export class PreferencesPages {
         return group;
     }
 
+    _createLiquidGlassGroup(settings) {
+        const enabled = this._switch(settings, 'liquid-glass-enabled', 'Liquid glass',
+            "Quick Settings and the volume pop-up bend what's behind their edges");
+        const row = new Adw.ActionRow({title: 'Strength'});
+        const scale = new Gtk.Scale({
+            orientation: Gtk.Orientation.HORIZONTAL,
+            adjustment: new Gtk.Adjustment({lower: 0, upper: 100, step_increment: 5, page_increment: 10}),
+            digits: 0, round_digits: 0, draw_value: false, width_request: 240,
+            valign: Gtk.Align.CENTER,
+        });
+        scale.add_mark(0, Gtk.PositionType.BOTTOM, 'Frosted');
+        scale.add_mark(50, Gtk.PositionType.BOTTOM, null);
+        scale.add_mark(100, Gtk.PositionType.BOTTOM, 'Clear');
+        let syncing = false;
+        const sync = () => {
+            syncing = true;
+            scale.set_value(settings.get_int('liquid-glass-strength'));
+            syncing = false;
+        };
+        sync();
+        scale.connect('value-changed', () => {
+            if (!syncing && !this._uninstalling)
+                settings.set_int('liquid-glass-strength', Math.round(scale.get_value()));
+        });
+        const id = settings.connect('changed::liquid-glass-strength', sync);
+        row.connect('destroy', () => settings.disconnect(id));
+        row.add_suffix(scale);
+        row.activatable_widget = scale;
+        const group = this._group('Liquid glass', [enabled, row], 'Experimental. Needs Frosted glass.');
+        settings.bind('liquid-glass-enabled', row, 'sensitive', Gio.SettingsBindFlags.GET);
+        settings.bind('frosted-glass-enabled', group, 'sensitive', Gio.SettingsBindFlags.GET);
+        return group;
+    }
+
     _createAppearancePage(settings) {
         const page = new Adw.PreferencesPage({name: 'appearance', title: 'Appearance', icon_name: 'applications-graphics-symbolic'});
         this._surfacePicker?.destroy();
         this._surfacePicker = createSurfacePicker(settings, this.path);
         page.add(this._surfacePicker.group);
+        page.add(this._createLiquidGlassGroup(settings));
         page.add(this._createColorGroup(settings));
         page.add(this._createDarkThemeGroup(settings));
         page.add(this._group('Desktop layout', [

@@ -667,6 +667,15 @@
       <default>false</default>
       <summary>Frosted glass on menus, panels and the taskbar</summary>
     </key>
+    <key name="liquid-glass-enabled" type="b">
+      <default>false</default>
+      <summary>Bend what's behind Quick Settings and the volume pop-up (experimental)</summary>
+    </key>
+    <key name="liquid-glass-strength" type="i">
+      <range min="0" max="100"/>
+      <default>50</default>
+      <summary>Strength of liquid glass, from frosted to clearest</summary>
+    </key>
     <key name="window-tiling-quarters" type="b">
       <default>true</default>
       <summary>Drag a window into a screen corner to fill a quarter of the screen</summary>

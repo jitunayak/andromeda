@@ -2,7 +2,7 @@
 import GLib from 'gi://GLib';
 
 import {GLASS_SIGMA, GlassChainPool, captureRectangle, damageRectangle,
-    kawaseMargin, kawaseParams, reserveCaptureHeight, roamingBounds, roundCaptureSize} from '../lib/glassMath.js';
+    kawaseMargin, kawaseParams, liquidKawase, liquidParams, reserveCaptureHeight, roamingBounds, roundCaptureSize} from '../lib/glassMath.js';
 import {registerGlassProvider, setGlassRegistry, unregisterGlassProvider} from '../lib/glassRegistration.js';
 import {getOffscreenRedirect, redirectGlassHost, setOffscreenRedirect} from '../lib/offscreenRedirect.js';
 
@@ -24,6 +24,17 @@ for (const [scale, expectedLevels, expectedMargin] of [[1, 4, 104], [5 / 3, 5, 1
     equal(levels, expectedLevels, `Kawase levels at ${scale}`);
     const margin = kawaseMargin(levels, offset);
     equal(margin, expectedMargin, `capture includes the filter support at ${scale}`);
+}
+for (const [dark, tint] of [[true, 0.52], [false, 0.58]]) {
+    const {sigma, bend, shine, tint: none} = liquidParams(0, dark);
+    equal([sigma, bend, shine, none], [GLASS_SIGMA, 0, 0, tint], 'liquid glass at zero is frosted glass');
+}
+near(liquidParams(0.5, true).sigma, 5, 'the default strength keeps shapes behind the glass visible');
+near(liquidParams(0.5, true).tint, 0.3, 'the default strength tints lightly');
+equal(liquidKawase(GLASS_SIGMA), kawaseParams(GLASS_SIGMA), 'heavy blurs keep the frosted passes');
+for (let strength = 0; strength <= 1; strength += 0.05) {
+    const {sigma, tint} = liquidParams(strength, true);
+    equal(sigma >= 3 && tint >= 0.2 && liquidKawase(sigma).levels >= 2, true, `liquid limits at ${strength}`);
 }
 equal([1, 63, 64, 65, 128, 129].map(roundCaptureSize), [64, 64, 64, 128, 128, 192], '64-pixel buckets');
 const view = {x: -200, y: 100, width: 120, height: 90};

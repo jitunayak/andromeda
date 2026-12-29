@@ -348,3 +348,9 @@ check that Dev's `version` stayed the same (Rev 11); a higher one shows "Update 
 quotes and backslashes, non-string values refused, no catalog yet). `tools/release-stable-test.py` keeps the end-to-end cases. `tools/tips-model-test.js`:
 row texts for public and Dev, notes with several entries under one name. `tools/tips-catalog-test.js` runs on the public tree too, so
 name plus date must be unique and newest first by date, then by name.
+
+## *Rev 13* A public release from another Dev branch (2026-12-29)
+Master now has the core and addons split, which the user keeps out of the public beta for now. `tools/release-stable.sh --branch <name>` releases
+that Dev branch instead of master. The branch must be checked out and match the Dev repository; every other check stays, and the default is still master.
+Until the split goes public, public releases come from a branch that starts before it, with each public change picked onto it.
+**Tests:** `tools/release-stable-test.py` covers a pushed branch, another checkout, an unpushed or stale branch and a wrong name.

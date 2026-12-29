@@ -39,15 +39,15 @@ const point = (sheet, edge, u, v, rect = frame) => {
 const vectors = {
     bottom: {
         0: [[100, 120], [900, 120], [100, 720], [900, 720], [500, 420]],
-        0.25: [[100.01, 124.54], [900, 124.54], [548.67, 887.16], [821.31, 887.16], [578.25, 505.85]],
-        0.5: [[111.64, 220.18], [897.96, 220.18], [746.59, 958.74], [786.6, 958.74], [664.26, 589.46]],
-        0.75: [[311.52, 464.29], [862.9, 464.29], [750, 960], [786, 960], [728.05, 712.15]],
+        0.25: [[100.02, 124.89], [900, 124.89], [549.24, 892.05], [821.21, 892.05], [579.39, 508.47]],
+        0.5: [[113.72, 227.81], [897.59, 227.81], [746.59, 960], [786.6, 960], [697.17, 647.18]],
+        0.75: [[349.47, 490.52], [856.25, 490.52], [750, 960], [786, 960], [766.95, 910.52]],
         1: [[750, 960], [786, 960], [750, 960], [786, 960], [768, 960]],
     },
     left: {
-        0.25: [[120.01, 895.13], [719.99, 895.13], [302.26, 30.35], [509.92, 30.35], [413.43, 462.74]],
-        0.5: [[124.69, 792.66], [714.59, 792.66], [380.63, 0.52], [419.58, 0.52], [407.72, 396.59]],
-        0.75: [[205.26, 531.12], [621.73, 531.12], [382, 0], [418, 0], [402.98, 265.56]],
+        0.25: [[120.01, 894.79], [719.99, 894.79], [302.33, 25.14], [509.83, 25.14], [413.34, 459.96]],
+        0.5: [[125.47, 785.03], [713.69, 785.03], [380.63, 0], [419.58, 0], [405.29, 335.29]],
+        0.75: [[219.51, 504.89], [605.29, 504.89], [382, 0], [418, 0], [400.08, 54.89]],
     },
 };
 for (const [edge, times] of Object.entries(vectors)) {
@@ -79,6 +79,33 @@ for (const [edge, times] of Object.entries(vectors)) {
                 near(b[0], a[0], `mirror across at ${t}, (${u}, ${v})`);
                 near(b[1], monitor.width - a[1], `mirror along at ${t}, (${u}, ${v})`);
             }
+        }
+    }
+}
+
+// Rev 3: a window close to the taskbar slides in at its own height and narrows on the way.
+{
+    const low = {x: 30, y: 840, width: 1180, height: 700};
+    const sheet = build('bottom', {frame: low});
+    let width = low.width;
+    for (let t = 0; t <= 1; t += 0.05) {
+        sheet.setProgress(t);
+        const {now: [farNow, nearNow]} = sheet.uniforms();
+        near(nearNow - farNow, low.height, `low window: keeps its height at ${t}`);
+        const {start, end} = sheet.row(low.y);
+        assert(end - start <= width + 1e-6, `low window: its top only narrows at ${t}`);
+        width = end - start;
+    }
+    sheet.setProgress(0.5);
+    const top = sheet.row(low.y);
+    assert(top.end - top.start < low.width / 4, 'low window: narrow before it lands');
+    for (const [name, rect] of [['plain', frame], ['maximized', {x: 0, y: 0, width: 1536, height: 900}]]) {
+        const roomy = build('bottom', {frame: rect});
+        for (let t = 0; t <= 1; t += 0.05) {
+            roomy.setProgress(t);
+            const {now: [farNow, nearNow], narrow} = roomy.uniforms();
+            assert(nearNow - farNow >= rect.height - 1e-6, `${name}: never squashed at ${t}`);
+            assert(narrow === 0, `${name}: only the bend narrows it at ${t}`);
         }
     }
 }
