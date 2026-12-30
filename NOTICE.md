@@ -20,6 +20,7 @@ Quick Share is a trademark of its respective owners; Swoop Share is not affiliat
 | Reminders checklist icon (spec 161) | Original artwork in `icons/andromeda-reminders-symbolic.svg` | GPL-3.0-or-later |
 | News newspaper icon (spec 161) | Original artwork in `icons/andromeda-news-symbolic.svg` | GPL-3.0-or-later |
 | Stocks trend icon (spec 161) | Original artwork in `icons/andromeda-stocks-symbolic.svg` | GPL-3.0-or-later |
+| Themed app glyphs (spec 19) | Our drawings in `icons/themed/*.svg` and `icons/themed/solid/pinball.svg` (not the rest of its `lawnicons/` and `solid/` folders); the logos and names they refer to belong to their owners | GPL-3.0-or-later |
 | Swoop Share mark (spec 59) | `icons/andromeda-quick-share-symbolic.svg` | GPL-3.0-or-later |
 | Glint suggestion chip arrow | `icons/magic-pointer-chip-symbolic.svg` | GPL-3.0-or-later |
 | Scallop and Clover clock dials | `lib/widgets/clock.js` | GPL-3.0-or-later |
@@ -183,6 +184,24 @@ and/or database. Title to copyright in this software, database and
 any associated documentation shall at all times remain with
 Princeton University and LICENSEE agrees to preserve same.
 ```
+
+### Lawnicons
+
+Copyright the Lawnchair team and Lawnicons contributors. The app glyphs in `icons/themed/lawnicons/` are unmodified SVGs from
+[Lawnicons](https://github.com/LawnchairLauncher/lawnicons) (Apache-2.0, [license text](icons/themed/lawnicons/LICENSE));
+`icons/themed/lawnicons/SOURCE` names the commit. The logos they depict are trademarks of their owners.
+
+### Themed app glyphs from other projects
+
+Unmodified files in `icons/themed/solid/`; its `SOURCE` file names each commit. The logos they depict are trademarks of their owners.
+
+| Glyphs | Source | License |
+|---|---|---|
+| Digger | [Digger](https://github.com/tobagin/digger) | GPL-3.0, [license text](LICENSE) |
+| Passwords and Keys | [GNOME Seahorse](https://gitlab.gnome.org/GNOME/seahorse) | GPL-2.0-or-later, used under GPL-3.0, [license text](LICENSE) |
+| Vesktop | [Vesktop](https://github.com/Vencord/Vesktop) tray icon | GPL-3.0, [license text](LICENSE) |
+| Signal, Boxy SVG | [Simple Icons](https://github.com/simple-icons/simple-icons) | CC0-1.0 |
+| Darktable, Kdenlive, Neovim, RawTherapee, VS Code, Waydroid, Wireshark | [MoreWaita](https://github.com/somepaulo/MoreWaita) | GPL-3.0, [license text](LICENSE) |
 
 ### Material Symbols
 

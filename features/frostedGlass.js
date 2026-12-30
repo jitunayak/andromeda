@@ -17,6 +17,7 @@ export class FrostedGlassFeature {
     enable() {
         this._renderer = null;
         this._hosts = new Map();
+        this._providers = new Set();
         this._themeContext = St.ThemeContext.get_for_stage(global.stage);
         this._sheet = Gio.File.new_for_path(`${this._extension.path}/frosted-glass.css`);
         this._theme = null;
@@ -38,8 +39,16 @@ export class FrostedGlassFeature {
             this._renderer.cancelSettle();
         if (Main.uiGroup.has_style_class_name(LIQUID_CLASS) !== on)
             Main.uiGroup[on ? 'add_style_class_name' : 'remove_style_class_name'](LIQUID_CLASS);
-        for (const {render} of this._hosts.values())
-            render.effect.redraw();
+        for (const [host, entry] of [...this._hosts]) {
+            if (entry.liquidOnly && !on)
+                this._remove(host, entry);
+            else
+                entry.render.effect.redraw();
+        }
+        if (on) {
+            for (const provider of this._providers)
+                provider.collect(provider.update);
+        }
     }
 
     _sync() {
@@ -92,11 +101,13 @@ export class FrostedGlassFeature {
 
     addProvider(provider) {
         provider.update = (host, describe) => this._update(provider, host, describe);
+        this._providers.add(provider);
         provider.collect(provider.update);
     }
 
     removeProvider(provider) {
         provider.update = null;
+        this._providers.delete(provider);
         for (const [host, entry] of this._hosts) {
             if (entry.provider === provider)
                 this._remove(host, entry);
@@ -117,7 +128,7 @@ export class FrostedGlassFeature {
         if (entry)
             return;
         const config = describe();
-        if (!config || !host.get_stage())
+        if (!config || !host.get_stage() || config.liquidOnly && this._renderer.liquid === null)
             return;
         if (config.menu)
             config.onFillChanged = effect => getShadeReveal(config.menu)?.syncGlass(effect);
@@ -125,7 +136,7 @@ export class FrostedGlassFeature {
         if (!render)
             return;
         const actors = new Set([host, ...(config.lifetime ? [config.lifetime] : config.sources.map(source => source.actor))]);
-        const next = {provider, render, actors, onDetach: config.onDetach};
+        const next = {provider, render, actors, onDetach: config.onDetach, liquidOnly: !!config.liquidOnly};
         this._hosts.set(host, next);
         for (const actor of actors)
             actor.connectObject('destroy', () => this._remove(host, next, actor), next);

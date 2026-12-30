@@ -195,9 +195,22 @@ export class EndSessionDialogFeature {
             return;
         this._shellDialogs.set(dialog, layout);
         this._decorateSurface(dialog, null, 'andromeda-dialog');
+        this._stretchPasswordEntries(dialog.contentLayout);
         this._decorateButtons(dialog);
         dialog.buttonLayout.connectObject('child-added', () => this._decorateButtons(dialog), this);
         dialog.connectObject('destroy', () => this._shellDialogs.delete(dialog), this);
+    }
+
+    // The keyring dialog centers its entries at stock's fixed width, which our sheet replaces with the dialog's own.
+    _stretchPasswordEntries(actor) {
+        for (const child of actor.get_children()) {
+            if (!(child instanceof St.PasswordEntry)) {
+                this._stretchPasswordEntries(child);
+            } else if (child.x_align === Clutter.ActorAlign.CENTER) {
+                this._set(child, 'x_align', Clutter.ActorAlign.FILL);
+                this._set(child, 'x_expand', true);
+            }
+        }
     }
 
     _decorateButtons(dialog) {

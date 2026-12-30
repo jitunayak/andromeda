@@ -1317,3 +1317,9 @@ update card and Quick note), 36 (recording countdown and buttons, Window mode gl
 taskbar), 162 Rev 8 and 93 Rev 19 (sharp betta), 136 Rev 11 and 12 (picker glass, smears), 115 Rev 2 (login clock, public issue 7), 166 (notch), 77 Rev 7 (Aurora Top Bar, public
 issue 6), 103 (Dictation memory on aarch64, public pull request 5 by jitunayak) and 18 (Drop-in keeps its place, public issue 8).
 Dev's What's New drops its oldest entry (cap 10). Checked with unit tests, lint, targeted probes on the combined commit and outside reviews; no full sweep. Never tried on a MacBook.
+
+## *Rev 108* nightly-12302026-1, still version 74 (2026-12-30)
+Dev: `"version": 74` stays, `"version-name": "nightly-12302026-1"`. Public: a quiet update under the same name with new What's New items, as in Rev 98.
+**In:** 136 Rev 13 and 14 (glass desks in the overview, lit taskbar rim, less work per frame), 19 Rev 18 (each app's own monochrome icon first, then solid glyphs from other projects, our own glyphs and Lawnicons), 18 (Drop-in next to the pointer, public
+issue 8), 82 Rev 13 (Firefox's bottom corners and window buttons), 107 (Firefox live tint, signed Stash 1.0.4), 14 (keyring dialog boxes) and 143 (OpenSSL 3 for the local model, public pull request 10 by jitunayak, with openssl-3 on Arch).
+The user asked for all of it in one release, themed icons included. Checked with unit tests, lint and targeted probes on the combined commit; no full sweep.

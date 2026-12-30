@@ -5776,8 +5776,8 @@
 .modal-dialog.prompt-dialog.andromeda-auth-dialog .polkit-dialog-user-layout .polkit-dialog-user-label,
 .modal-dialog.prompt-dialog.andromeda-auth-dialog .polkit-dialog-user-layout .polkit-dialog-user-root-label { font-size: 10.5pt; font-weight: 500; color: inherit; }
 .modal-dialog.prompt-dialog.andromeda-auth-dialog .polkit-dialog-user-layout .user-icon StIcon { padding: 0; }
-.modal-dialog.prompt-dialog.andromeda-auth-dialog .prompt-dialog-password-layout,
-.modal-dialog.andromeda-dialog .prompt-dialog-password-layout { spacing: 0; }
+.modal-dialog.prompt-dialog.andromeda-auth-dialog .prompt-dialog-password-layout { spacing: 0; }
+.modal-dialog.andromeda-dialog .prompt-dialog-password-layout { spacing: 8px; }
 .modal-dialog.prompt-dialog.andromeda-auth-dialog .prompt-dialog-password-entry,
 .modal-dialog.andromeda-dialog .prompt-dialog-password-entry,
 .modal-dialog.andromeda-dialog StEntry {

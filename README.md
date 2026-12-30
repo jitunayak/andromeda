@@ -99,4 +99,8 @@ Andromeda is an independent project. It is not affiliated with or endorsed by Go
 Anthropic, or the GNOME Foundation. Android, ChromeOS, Gemini, ChatGPT, Claude and GNOME are
 trademarks of their respective owners.
 
+Many of the themed app icons are drawn by the [Lawnchair team and Lawnicons contributors](https://github.com/LawnchairLauncher/lawnicons/graphs/contributors),
+from their icon pack [Lawnicons](https://github.com/LawnchairLauncher/lawnicons) (Apache-2.0). Others come from [MoreWaita](https://github.com/somepaulo/MoreWaita),
+[Simple Icons](https://github.com/simple-icons/simple-icons), Digger, GNOME Seahorse and Vesktop. Thank you!
+
 Shout-out to Justin W, Shane C, Brynn N, Kevin D, Kaden B and jitunayak for helping contribute to the project. Thank you!

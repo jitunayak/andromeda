@@ -9,7 +9,7 @@ import GioUnix from 'gi://GioUnix';
 import GLib from 'gi://GLib';
 import Rsvg from 'gi://Rsvg';
 import {closeOutsideCracks, fitThemedMask, generateThemedMask, insideDistance, normaliseMask, outlineMask} from '../lib/themedGlyph.js';
-import {chromiumMonochromeDirectory, findChromiumMonochrome, isWebApp, shippedThemedIcon, themedIconNames} from '../lib/themedIconLookup.js';
+import {chromiumMonochromeDirectory, findChromiumMonochrome, isDeveloperIcon, isWebApp, lawnicon, shippedThemedIcon, solidIcon, themedIconNames, tracesWell} from '../lib/themedIconLookup.js';
 
 const root = Gio.File.new_for_uri(import.meta.url).get_parent().get_parent();
 let checks = 0;
@@ -719,8 +719,8 @@ assert(shippedSheets?.name === 'google-sheets-symbolic' &&
     shippedSheets.file.equal(root.resolve_relative_path('icons/themed/google-sheets-symbolic.svg')) &&
     shippedThemedIcon({name: 'Google Sheets (PWA)', exec: 'brave --app-id=sheets'})?.file.equal(shippedSheets.file),
 'Sheets web-app names resolve to the shipped glyph, so any icon theme gets the card, not a generated trace');
-for (const [id, icon] of [['org.telegram.desktop.desktop', 'org.telegram.desktop'], ['org.signal.Signal.desktop', 'org.signal.Signal'],
-    ['dev.vencord.Vesktop.desktop', 'dev.vencord.Vesktop'], ['com.rtosta.zapzap.desktop', 'com.rtosta.zapzap']]) {
+for (const [id, icon] of [['org.telegram.desktop.desktop', 'org.telegram.desktop'],
+    ['com.rtosta.zapzap.desktop', 'com.rtosta.zapzap']]) {
     const shipped = shippedThemedIcon({id, iconNames: [icon], name: icon});
     assert(shipped?.name === `${icon}-symbolic` &&
         shipped.file.equal(root.resolve_relative_path(`icons/themed/${icon}-symbolic.svg`)),
@@ -730,6 +730,33 @@ assert(!shippedThemedIcon({name: 'Outlook (PWA)', startupWMClass: 'crx_outlook'}
     'Outlook web app has no drawn glyph and keeps the mail-unread alias (user choice 2026-11-12)');
 assert(!shippedThemedIcon({id: 'org.gnome.Nautilus.desktop', iconNames: ['org.gnome.Nautilus'], name: 'Files'}),
     'apps without a drawn glyph keep the theme or generated glyph');
+const reviewed = JSON.parse(new TextDecoder().decode(root.resolve_relative_path('data/themed-icons.json').load_contents(null)[1]));
+for (const [key, glyph] of [...Object.entries(reviewed.apps), ...Object.entries(reviewed.web)])
+    assert(key === key.toLowerCase() && root.resolve_relative_path(`icons/themed/lawnicons/${glyph}.svg`).query_exists(null),
+        `${key}: the reviewed Lawnicons glyph ${glyph} is shipped and its key can match`);
+assert(lawnicon({name: 'Google Drive (PWA)', startupWMClass: 'crx_drive'})?.name === 'lawnicons/google_drive' &&
+    lawnicon({id: 'org.mozilla.firefox.desktop', iconNames: ['org.mozilla.firefox']})?.name === 'lawnicons/firefox' &&
+    !lawnicon({name: 'Google Drive', id: 'native.desktop'}) &&
+    !lawnicon({name: 'Weather', id: 'org.gnome.Weather.desktop', iconNames: ['org.gnome.Weather']}),
+'Lawnicons glyphs follow the reviewed map: web apps by slug, native apps by icon name or id, never by name');
+for (const [key, name] of Object.entries(reviewed.solid)) {
+    assert(key === key.toLowerCase() && root.resolve_relative_path(`icons/themed/solid/${name}`).query_exists(null) &&
+        solidIcon({id: `${key}.desktop`})?.name === `solid/${name}`, `${key}: the solid glyph ${name} ships and resolves`);
+}
+assert(solidIcon({id: 'com.microsoft.VSCode.desktop', iconNames: ['vscode']}) && !solidIcon({name: 'Signal', startupWMClass: 'crx_signal'}) &&
+    !solidIcon({}), 'solid glyphs match native apps by icon name or id');
+assert(tracesWell({id: 'org.shotcut.Shotcut.desktop', iconNames: ['org.shotcut.Shotcut']}) &&
+    tracesWell({name: 'NuPhyIO', exec: 'brave --app-id=random'}) &&
+    !tracesWell({id: 'net.displaycal.DisplayCAL.desktop', iconNames: ['net.displaycal.DisplayCAL']}) && !tracesWell({}),
+'only reviewed apps get a glyph generated from their color icon');
+assert(isDeveloperIcon('/var/lib/flatpak/exports/share/icons/hicolor/symbolic/apps/org.telegram.desktop-symbolic.svg') &&
+    !isDeveloperIcon('/usr/share/icons/MoreWaita/symbolic/apps/steam-symbolic.svg') && !isDeveloperIcon(null),
+'an icon in hicolor is the app\'s own; one in a theme folder is not');
+const solidDisc = complete(outlineMask(normalDisc.mask, {monochrome: true, solid: true}));
+assert(complete(outlineMask(normalDisc.mask.map(a => a / 2), {monochrome: true, solid: true})).mask[128 * 256 + 128] < 200,
+    'a solid glyph keeps its lighter tones');
+assert(discOutline.outlined && !solidDisc.outlined && solidDisc.mask[128 * 256 + 128] === 255,
+    'a solid glyph keeps its filled center where the default outlines it');
 const photosHandle = Rsvg.Handle.new_from_file(shippedPhotos.file.get_path());
 photosHandle.set_size_callback(() => [256, 256]);
 const photosPixbuf = photosHandle.get_pixbuf();

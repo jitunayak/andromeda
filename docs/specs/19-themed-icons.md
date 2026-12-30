@@ -728,3 +728,36 @@ The Files folder and My Computer tint (spec 20 Rev 8, the Adwaita overlay) is no
   logout anyway.
 - Tests: `performance-test.js` and the `settingsIconTint` probe step expect Settings and About at stock bytes with
   dynamic color on and off; `uninstall-test.js` checks that an apply rewrites a tinted Tips file with the stock bytes.
+
+## *Rev 18* Drawn glyphs from Lawnicons, traces only where they read well (user, 2026-12-30)
+
+The user: "what would be a better way/tool for you to make app tinted icons? Your passes so far haven't been very good".
+Tracing a color logo can't tell which parts matter. Hand-drawn outline glyphs from Lawnicons (Apache-2.0) replace most
+traces. Prototype on branch `19-lawnicons`; the user reviews the contact sheet.
+- Glyph order: the developer's own monochrome icon (rule below), our drawn glyphs (`icons/themed/`), Lawnicons, the icon theme's symbolic, a
+  trace for reviewed apps only, else the color icon on the themed disc (new; it was a trace, then the white plate).
+- `data/themed-icons.json` is reviewed by hand: `apps` (lowercase icon name or desktop id) and `web` (name slug) pick a
+  Lawnicons glyph, `traced` lists apps whose trace reads well. Never match by name: "Weather" would become "1Weather".
+- Lawnicons strokes go through the existing mask pipeline, so they get the same weight as every other glyph.
+- `tools/icons/update-lawnicons.py <checkout>` copies the mapped SVGs, the license and the source commit, and prints the
+  glyphs Lawnicons itself marks low quality.
+- `gjs -m tools/themed-icons-sheet.js <out.png> [light|dark] [changed|all]` draws color, before and after for every
+  installed app with the real lookup and mask code (it assumes the Adwaita icon theme).
+- Credit (user: "Lets give credit to the creators of lawnicons"): README, `NOTICE.md` and the Themed icons row's subtitle.
+- Drawn by us (user: "some of these looks bad ... can you illustrate them"): 36 glyphs in `icons/themed/` (20 after the developer rule below, 15 after the solid glyphs), line art on a 24 grid,
+  stroke 2, round caps and joins. They cover every installed app that had only a color icon, and replace weak symbolic
+  icons (Bottles, File Roller, Gear Lever, Logs, Eye of GNOME, Parabolic and others) and three traces.
+- Software keeps GNOME's own monochrome icon, a solid bag, instead of an outline of it (user, 2026-12-30: "For GNOME software, can
+  you use the monochrome version"; the Software app only). The next rule covers it.
+- **Developer icons first** (user: "If the application has a monochrome application provided by the developer (may be found in the
+  notification), use the monochrome version as well"): a native app's own `-symbolic` icon (it resolves in `icons/hicolor/`), or
+  a web app's monochrome manifest icon, wins over everything and is drawn as designed: solid, two-tone, own stroke weight.
+  No exceptions: the user compared Eye of GNOME, Logs, File Roller and Disk Usage Analyzer with our drawings and said "developer is
+  better". The 16 drawings this replaced are gone; Telegram's stays for packages without a symbolic icon.
+- Known tradeoffs: solid developer icons sit beside outlined brand icons, and an icon theme such as MoreWaita that has its own
+  symbolic hides the developer's, so the theme's glyph is used as before.
+- **Solid glyphs from elsewhere** (user, 2026-12-30: "check if there are additional icons on the internet that support this", then yes
+  to the list, "Boxy SVG should use Simple Icons" and "fix the pinball so it's a fill circle with a simple circle reflection"):
+  `icons/themed/solid/`, mapped by `solid` in `data/themed-icons.json`, drawn as designed right after the developer's icon.
+  Digger, Passwords and Keys and Vesktop use their projects' own glyph; Signal and Boxy SVG use Simple Icons; Darktable, Kdenlive,
+  Neovim, RawTherapee, VS Code, Waydroid and Wireshark use MoreWaita; Pinball is our drawing. Sources: its `SOURCE` file and `NOTICE.md`.

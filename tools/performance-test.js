@@ -2999,7 +2999,7 @@ const {ReachFeature, ReachIconThemeReload, syncReach: syncReachWith, endApplyWai
     'buildScheme', 'tintAdwaitaSvg', 'ADWAITA_TINT_MARKER', 'syncAppColorIcons', 'dynamicColorStats', 'unwatchStockSlideshow',
     'holdReducedMotion', 'releaseReducedMotion', 'getAppMotionSettings', 'repairMotionJournal', 'whenStored',
     'parseShellManifest', 'SHELL_SNAPSHOT_VERSION', 'EVENT_DOT_NAME', 'Hct', 'AccentPortal', 'removeAccentPortalFiles',
-    'browserTheme', 'publishBrowserTheme', 'AppFavorites', ...Object.keys(WallpaperPreview),
+    'browserTheme', 'publishBrowserTheme', 'syncFirefoxGlyphs', 'syncFirefoxButtons', 'AppFavorites', ...Object.keys(WallpaperPreview),
     shellStyleBindings + colorHelpers + colorQueues +
     appColorSource.replace(/^import[^;]+;\n/gmu, '').replaceAll('export ', '') + '\n' +
     shellIconThemeSource + '\n' +
@@ -3017,7 +3017,7 @@ const {ReachFeature, ReachIconThemeReload, syncReach: syncReachWith, endApplyWai
         return {scheme: new SchemeTonalSpot(Hct.fromInt(seed), isDark, 0, '2025', 'phone')};
     }, tintAdwaitaSvg, ADWAITA_TINT_MARKER, syncAppColorIcons, {themeSwaps: 0}, unwatchStockSlideshow,
     () => {}, () => {}, getAppMotionSettings, repairMotionJournal, reachWatch, parseShellManifest, SHELL_SNAPSHOT_VERSION, EVENT_DOT_NAME,
-    Hct, TestAccentPortal, async () => {}, browserTheme, publishBrowserTheme, testFavorites, ...Object.values(WallpaperPreview));
+    Hct, TestAccentPortal, async () => {}, browserTheme, publishBrowserTheme, async () => {}, async () => {}, testFavorites, ...Object.values(WallpaperPreview));
 const syncReach = (settings, accent, ...args) => syncReachWith(settings, accent, storeMarker, ...args);
 const deferred = () => {
     let resolve;

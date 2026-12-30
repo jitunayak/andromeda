@@ -4,7 +4,7 @@ Version:        1
 # Keep this in sync with metadata.json's version.
 Release:        74%{?dist}
 Summary:        Andromeda desktop extension
-License:        GPL-3.0-only AND Apache-2.0 AND MIT AND BSD-3-Clause AND CC-BY-4.0 AND ISC AND LGPL-2.1-or-later AND Unicode-3.0
+License:        GPL-3.0-only AND Apache-2.0 AND MIT AND BSD-3-Clause AND CC-BY-4.0 AND CC0-1.0 AND ISC AND LGPL-2.1-or-later AND Unicode-3.0
 Source0:        %{name}-%{version}.tar.gz
 Source1:        andromeda-connect-vendor-%{version}.tar.zst
 

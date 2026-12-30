@@ -83,6 +83,8 @@ In the GJS host a connection that subscribed is a theme connection: it never sen
   start and when picked later, back to default, null resets once, reconnect after a lost port, no update loop, and all three color formats.
 
 ## Before the add-on is signed (PENDING)
+**Signed 2026-12-30:** the repo ships the Mozilla-signed 1.0.4. The rules below apply again to the next version.
+
 The user signs 1.0.4 only after its code is reviewed, because Mozilla accepts a version number once. Until then Andromeda ships with the signed 1.0.3 add-on and the tint does nothing; installs and updates must keep working, and nothing announces the tint.
 - `verify_package` (`helper/browser_packages.py`), Firefox only:
   - same version in the xpi and the manifest: today's full comparison;
@@ -94,7 +96,6 @@ The user signs 1.0.4 only after its code is reviewed, because Mozilla accepts a 
 - A unit test fails if What's New mentions the Firefox tint while the two versions differ.
 
 ## Known limits
-- Until the signed 1.0.4 is in the repo, Firefox isn't tinted live.
 - If another add-on gives a single Firefox window its own theme, the next wallpaper change replaces it: Firefox drops per-window themes whenever the whole browser's theme is updated.
 - The colors travel through Stash's add-on and service, so Firefox isn't tinted while Stash is off.
 - If the Shell's service is replaced in the few milliseconds while a connection subscribes, that connection can miss later color changes until the browser restarts or the service goes away.

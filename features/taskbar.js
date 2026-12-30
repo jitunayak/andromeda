@@ -3994,7 +3994,9 @@ class Taskbar extends St.Widget {
             this._restingStrut = null;
         });
         this._glass = registerGlassProvider(update => update(this._background, () => ({
-            anchor: this, sources: [{actor: this._surface, edge: false, notches: () => this._glassFillets()}],
+            // Liquid glass lights the rim that faces the screen, and the corner pieces that continue it.
+            anchor: this, sources: [{actor: this._surface, edge: 'liquid', notches: () => this._glassFillets(),
+                side: {left: [1, 0], right: [-1, 0], bottom: [0, -1]}[this._edgeName]}],
             solid: this._screenFilled(global.display.list_all_windows()),
             onAttach: effect => this._trackGlassWindows(effect),
             onDetach: () => this._untrackGlassWindows(),

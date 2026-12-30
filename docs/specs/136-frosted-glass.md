@@ -105,7 +105,7 @@ Draw order inside one masked draw: blurred backdrop, luminance curve, tint, edge
   - dark: if `L > 90`, `n = 90 + 60 * (1 - exp(-(L - 90) / 60))`, `rgb *= n / L`
   - light: if `L < 140`, `n = 140 - 50 * (1 - exp(-(140 - L) / 50))`, `rgb += (255 - rgb) * (n - L) / (255 - L)`
 - Light or dark follows the luminance of the surface's own color, not the global theme.
-- The taskbar has no edge. Every other surface has one.
+- The taskbar has no edge (only Liquid glass lights its rim, Rev 13). Every other surface has one.
 - Tiles, cards, buttons and list rows inside a surface stay exactly as opaque as today. The textless plates under a collapsed phone
   section are translucent (spec 39 J), so they fade into the glass.
 - Selected rows (user, 2026-12-16: "do you think the selection looks a little weird?"; it read as a dark slab on the glass). In the desktop
@@ -131,6 +131,20 @@ Draw order inside one masked draw: blurred backdrop, luminance curve, tint, edge
   That redraw can't ask for another one, whatever the surfaces' areas are. It is dropped on lock, on a monitor change, with Liquid glass or
   Frosted glass off, and on disable.
   Frosted glass alone is unchanged. Probe: `liquidGlass`, "something passing behind" and "idle again".
+- *Rev 13 (2026-12-29, user: "we're missing the effects in overview mode. Also, where's the outline on the taskbar like shown in the mockup?"):*
+  - The taskbar has the highlight with Liquid glass, as in the mockup: 1 logical px along the side that faces the screen, and round the curve of
+    a tiled window's corner pieces (`edge: 'liquid'` and `side` in `lib/glass.js`). It follows Strength and is gone at 0. Frosted glass still
+    has no edge there, and a solid taskbar has none.
+  - The overview's desks, large and in the strip, are Liquid glass over its blurred wallpaper (`_syncGlass()` in `features/desksOverview.js`,
+    `liquidOnly`), one capture for all desks of a monitor. With Frosted glass alone they keep their look. Chips, names and buttons stay opaque.
+  - The lock screen needed nothing: its notification cards, Quick Settings and pop-ups already have the bend and the outline, and the
+    password page is one full-screen blur without a panel.
+- *Rev 14 (2026-12-30, user: "go through the liquid glass and frosted glass code and determine how we can optimize performance"):* the same
+  picture for less work.
+  - A shape keeps its mask pipeline while its blur textures last, and only changed uniforms are set again. It was rebuilt on every moving frame.
+  - The host's place on the stage is worked out once per paint, and its sources are placed within it, instead of each walking up to the stage.
+  - The overview's desks (`wallpaper: true`) blur again only when a repaint covers the whole monitor, which every change to the wallpaper
+    behind them does. Hover, scrolling and the taskbar don't. Nothing is captured before the desks start to fade in.
 - The soft shadow keeps its values and becomes a ring (`hasBlur()` in `lib/softShadow.js`), so it doesn't show through.
 - Gray text: while glass is drawn, `ink.textVariant` in `features/dynamicColor.js` is mixed 70% of the way from its usual color toward
   `ink.text`. Over the worst of six test wallpapers the usual gray reached only 3.3:1. With Dynamic Color off, `frosted-glass.css` carries the
@@ -276,7 +290,7 @@ texture when only something below it changed, which is why a video behind the No
 - Refill with `Main.uiGroup.queue_redraw_with_clip(captureRect)`; on the stage itself Mutter drops it. Never call `global.stage.queue_redraw()` or queue a redraw on the host.
 - When a paint copied nothing, skip the blur passes and draw the last result.
 - Take view, framebuffer and scale from the tracker in `lib/softShadow.js`; test `paintsRedirected(host)` before asking the paint context for
-  its framebuffer (GJS keeps a wrapped framebuffer alive until collection). Cache the paint nodes per view and mask key.
+  its framebuffer (GJS keeps a wrapped framebuffer alive until collection). Cache the mask pipelines and paint nodes per view and mask key.
 - Capture sizes are rounded up to 64 px. When a host unmaps, its textures go to the idle pool. Disabling drops all the chains.
   **Rev — v56.** Near the edge of a 1366×768 display, a subpixel change in the drawer app menu's bounds can put its clipped capture in
   the next texture bucket. The pool now keeps four recent size and filter combinations. A chain goes back when a resize finishes refilling

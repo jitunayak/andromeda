@@ -760,7 +760,7 @@ export class PreferencesPages {
         ]));
         // An ActionRow, not a SwitchRow: a SwitchRow's own switch comes before any added suffix.
         const themedIcons = new Adw.ActionRow({title: 'Themed icons',
-            subtitle: 'Desktop and taskbar icons take the wallpaper colors'});
+            subtitle: 'Desktop and taskbar icons take the wallpaper colors. Many are drawn by the Lawnicons contributors.'});
         const themedSwitch = new Gtk.Switch({valign: Gtk.Align.CENTER});
         settings.bind('themed-icons', themedSwitch, 'active', Gio.SettingsBindFlags.DEFAULT);
         ensureTagStyle();

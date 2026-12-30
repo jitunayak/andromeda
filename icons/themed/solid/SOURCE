@@ -1,0 +1,6 @@
+digger.svg: https://github.com/tobagin/digger 63500f0fd7e7976e2a261ca57aef241e0ecb89f5 data/icons/hicolor/scalable/apps/io.github.tobagin.digger.symbolic.svg
+seahorse.svg: https://github.com/GNOME/seahorse dcbc72c49d5b207289dd9d81616e633e10b87a80 data/icons/hicolor/symbolic/apps/org.gnome.Seahorse-symbolic.svg
+vesktop.png: https://github.com/Vencord/Vesktop 1fa14377b7ad008a27e6358fb940fb03558b5d83 static/tray/trayTemplate.png
+signal.svg, boxy-svg.svg (icons/boxysvg.svg): https://github.com/simple-icons/simple-icons bdb4f106a53f2468024038146b41b590200caa87 icons/
+darktable.svg, kdenlive.svg, nvim.svg, rawtherapee.svg, visual-studio-code.svg, waydroid.svg, wireshark.svg: https://github.com/somepaulo/MoreWaita 4cc08e84c77a3ebc5c20026282df93f67b5b44df symbolic/apps/<name>-symbolic.svg
+pinball.svg: drawn for Andromeda

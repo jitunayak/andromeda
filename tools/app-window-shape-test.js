@@ -311,7 +311,7 @@ for (const [css, cssRules, rings, label] of [
 assert(gtk3Rules.some(([selectors, body]) =>
     selectors.includes('button.titlebutton:not(.appmenu)') && body.includes('margin: 3px 0 2px 0;')),
     'GTK 3 resets title button side margins before applying the outside insets');
-const decorations = gtk3Rules.filter(([, body]) => body.startsWith('border-radius:'))
+const decorations = gtk3Rules.filter(([, body]) => /^border-(?:top-left-)?radius:/.test(body))
     .flatMap(([selectors]) => selectors).filter(selector => /(^|\s)decoration$/.test(selector));
 assert(decorations.join() === [
     'window.csd:not(.popup) > decoration', 'window.csd.maximized > decoration',
@@ -319,6 +319,9 @@ assert(decorations.join() === [
     'window.csd.tiled-right > decoration', 'window.csd.tiled-bottom > decoration', 'window.csd.tiled-left > decoration',
     'window.solid-csd > decoration', `${gtk3Unified} > decoration`,
 ].join(), 'GTK 3 scopes decoration rules to CSD windows');
+assert(gtk3Rules.some(([selectors, body]) => selectors.join() === 'window.csd:not(.popup) > decoration' &&
+    body === 'border-top-left-radius: 16px; border-top-right-radius: 16px;'),
+    'GTK 3 leaves the bottom corners of the frame to the theme and to Firefox');
 assert(gtk3Rules.some(([selectors, body]) => body === 'border-radius: 16px;' &&
     selectors.join() === ['', ' > decoration', ' > decoration-overlay'].map(node => `${gtk3Unified}${node}`).join()),
     'GTK 3 rounds all four corners of floating libhandy windows, frame included');

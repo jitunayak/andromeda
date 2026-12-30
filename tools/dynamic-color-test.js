@@ -63,6 +63,7 @@ class TestAccentPortal {
     announcement(color) { return {color}; }
     stop(color) { this.active = false; this.stoppedWith = color; }
 }
+const firefoxGlyphs = [];
 // Run the color/CSS builders and theme swaps without loading Shell.
 const deps = {Gio, GLib, isUserSession, colorWrites, identitySync, io, parseShellManifest, createScheme, GOOGLE_BLUE, MIN_CHROMA,
     GTK_FILE, GTK_BLOCK_START, GTK_BLOCK_END, LEGACY_GTK_FILES, WINDOW_FILE, WINDOW_GLYPH_FILES,
@@ -75,6 +76,7 @@ const deps = {Gio, GLib, isUserSession, colorWrites, identitySync, io, parseShel
     ...WallpaperPreview,
     Config: {PACKAGE_VERSION: '51'}, global: {}, LoginManager: {}, LiveGreeterExport: class { disable() {} },
     AccentPortal: TestAccentPortal, installAccentPortalFiles() {}, removeAccentPortalFiles() {},
+    syncFirefoxGlyphs: async wanted => void firefoxGlyphs.push(wanted), syncFirefoxButtons: async () => {},
     syncAppColorIcons: async () => false, syncAdwaitaTint: async () => false,
     whenStored: () => null, readGreeterTheme: () => ({}), cancelImage: cancellable => cancellable?.cancel(),
     watchStockSlideshow() {}, unwatchStockSlideshow() {}, removeReloadIconTheme() {}, setDynamicShell() {},
@@ -197,6 +199,7 @@ for (const hue of [0, 140, 269, 359]) {
                 assert(await readText(dir.get_child(file)) === null, `Disabling window shape deletes ${file}`);
             assert(!(await readText(dir.get_child('gtk.css'))).includes(WINDOW_FILE), 'Disabling shape removes the window import');
         }
+        assert(firefoxGlyphs.at(-2) === true && firefoxGlyphs.at(-1) === false, 'Firefox’s window buttons follow the window shape');
         assert(reloads.length === 2 && reloads[1].gtk4Changed, 'Removing the window sheets reloads running GTK 4 apps');
         await feature._applyApps({...light, primary: 0xff777777}, dark, {...inputs, windowShape: false});
         assert(accents.at(-1) === 'slate' && feature._accentPortal.colors.at(-1) === 0xff6f8396,

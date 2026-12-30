@@ -444,3 +444,11 @@ one side of the pointer to the other. Now the side and the top are chosen once p
 bottom edge moves. The top is the fixed edge above the pointer too, because the category tabs are there. This replaces "bottom at pointer
 y - 8" for a sheet above the pointer: a short one now leaves a gap down to the pointer. Something taller than planned (the snippet editor,
 Rewrite) moves the sheet up only as far as it must, and it stays there.
+
+## *Rev 2026-12-30* No gap above the pointer (public issue 8, follow-up)
+Rev 2026-12-29 left a short sheet far from the pointer when it opened above it, most of all on small screens, where it sat at the top of the
+work area. A sheet above the pointer now takes its tallest height for every category, so it reaches down to the pointer and neither edge
+moves. A short list has empty space under it. Below the pointer nothing changes: the height follows the results.
+- **Known limit:** the snippet editor and Rewrite still use their own height, so above the pointer they can leave a gap under them.
+- **Known limit:** where the tallest sheet fits on neither side of the pointer (the middle of a small screen, or Large Text on a short one),
+  every category covers the pointer, not only the tall ones. It stays inside the work area.

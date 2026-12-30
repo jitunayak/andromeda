@@ -2,7 +2,8 @@
 import GLib from 'gi://GLib';
 
 import {GLASS_SIGMA, GlassChainPool, captureRectangle, damageRectangle,
-    kawaseMargin, kawaseParams, liquidKawase, liquidLens, liquidParams, reserveCaptureHeight, roamingBounds, roundCaptureSize} from '../lib/glassMath.js';
+    kawaseMargin, kawaseParams, liquidKawase, liquidLens, liquidParams, reserveCaptureHeight, roamingBounds, roundCaptureSize,
+    sameValues} from '../lib/glassMath.js';
 import {registerGlassProvider, setGlassRegistry, unregisterGlassProvider} from '../lib/glassRegistration.js';
 import {getOffscreenRedirect, redirectGlassHost, setOffscreenRedirect} from '../lib/offscreenRedirect.js';
 
@@ -103,15 +104,17 @@ for (const glassFirst of [false, true]) {
 const glass = read('lib', 'glass.js');
 const start = glass.indexOf('class GlassEffect extends Clutter.Effect');
 const effectSource = glass.slice(start, glass.indexOf('\n});', start) + 2);
-let allocations = 0;
+let allocations = 0, wholeOnly = null;
 const GlassEffect = new Function('Clutter', 'GLASS_SIGMA', 'kawaseParams', 'kawaseMargin', 'captureRectangle',
     'roundCaptureSize', 'createChain', 'copyDamage', 'drawInto', 'glassStats', 'MAX_REFILLS', 'queueStageRedraw',
-    'stageRectangle', `return (${effectSource});`)({Effect: class {}}, GLASS_SIGMA, kawaseParams, kawaseMargin,
+    'stageRectangle', 'sameValues', 'syncValidExtent', `return (${effectSource});`)({Effect: class {}}, GLASS_SIGMA, kawaseParams, kawaseMargin,
     captureRectangle, roundCaptureSize, (width, height, levels, offset) => {
         allocations++;
         return {capture: {width, height, levels, offset}, targets: [], down: [], up: []};
-    }, (_capture, full, _framebuffer, _layout, _scale, area) => full ? (area.x2 - area.x1) * (area.y2 - area.y1) : 0,
-    () => {}, {captures: 0, chains: 0}, 3, () => {}, () => {});
+    }, (_capture, full, _framebuffer, _layout, _scale, area, whole) => {
+        wholeOnly = !!whole;
+        return full ? (area.x2 - area.x1) * (area.y2 - area.y1) : 0;
+    }, () => {}, {captures: 0, chains: 0}, 3, () => {}, () => {}, sameValues, () => {});
 
 for (const [scale, width, height] of [[1, 1366, 768], [Math.fround(5 / 3), 2560, 1600], [2, 2560, 1600]]) {
     const layout = {x: 0, y: 0, width: Math.round(width / scale), height: Math.round(height / scale)};
@@ -145,6 +148,19 @@ for (const [scale, width, height] of [[1, 1366, 768], [Math.fround(5 / 3), 2560,
     }
     equal(allocations - before, 0, `ten drawer app menu reopens reuse the warmed chains at ${scale}`);
 }
+
+for (const wallpaper of [false, true]) {
+    const layout = {x: 0, y: 0, width: 1920, height: 1080};
+    const view = {get_scale: () => 1, connect: () => 1, disconnect() {}};
+    const tracked = {view, framebuffer: {get_width: () => 1920, get_height: () => 1080}, target: {}};
+    const effect = new GlassEffect({pool: new GlassChainPool(), liquid: null}, {sources: [], wallpaper});
+    effect._capture(true, tracked, layout, layout, layout);
+    equal(wholeOnly, false, 'the first capture takes any damage');
+    effect._capture(false, tracked, layout, layout, layout);
+    equal(wholeOnly, wallpaper, 'only glass over nothing but the wallpaper leaves small damage out');
+}
+equal([sameValues(null, [1]), sameValues([1], [1, 2]), sameValues([1, 2], [1, 3]), sameValues([1, 2], [1, 2])],
+    [false, false, false, true], 'uniform values are compared one by one');
 
 const pool = new GlassChainPool();
 const chain = {};

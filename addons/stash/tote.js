@@ -23,6 +23,7 @@ import {placeInStatusArea} from '../../lib/panelOrder.js';
 import {addSoftShadow} from '../../lib/softShadow.js';
 import {refreshStash} from '../../lib/toteScripts.js';
 import {syncBrowserHosts, watchBrowserInstalls} from '../../lib/browserHost.js';
+import {syncFirefoxButtons} from '../../lib/firefoxGlyphs.js';
 import {ToteDragSurface} from '../../lib/toteDragSurface.js';
 import {ageText, captureDecodeSize, captureMaskSize, captureMosaic, captureThumbnailSizing, clearableItems, fileDetail,
     fileVersion, freshRecents, insertPin, insertRecent, MAX_RECENT_AGE, MAX_RECENTS, rememberDismissedVersion, shelfFocusIndex,
@@ -416,7 +417,10 @@ export class ToteFeature {
         const cancellable = new Gio.Cancellable();
         this._browserHostsCancellable = cancellable;
         const sync = () => {
-            void syncBrowserHosts(this._extension.path, cancellable).catch(error => {
+            void syncBrowserHosts(this._extension.path, cancellable).then(() => {
+                if (!cancellable.is_cancelled())
+                    return syncFirefoxButtons();
+            }).catch(error => {
                 if (!cancellable.is_cancelled())
                     logError(error, 'Setting up Andromeda Stash browser downloads');
             });

@@ -955,3 +955,33 @@ decoration, so it declared the clipped, transparent corners opaque and Mutter pa
 GNOME Connections showed a transparent strip on each side of its header bar. Its title bar is a `GtkStack` holding header bars, and GTK gives
 that wrapper the `titlebar` class. Themes reset `window.csd > .titlebar:not(headerbar)` to no padding and no background; our
 `padding: 0 8px` outranked the reset, so 8 px of unpainted wrapper showed. The sheet now repeats the padding reset.
+
+## Rev 13 (2026-12-30): Firefox's bottom corners
+User request: Firefox without corner artifacts, like GNOME Connections. Firefox draws its own window but uses GTK 3's `decoration` for the
+shadow, ring and frame. With `widget.gtk.rounded-bottom-corners.enabled` (on by default) it clips its content to the radius it samples from
+the theme's header bar (15 px here) and adds a `window.csd decoration` rule for the bottom corners at GTK's application priority.
+`gtk.css` has the higher user priority, so our `border-radius: 16px 16px 0 0` shorthand kept the frame square: round content in a square
+outline, with bare wallpaper and no shadow in between.
+- The floating rule now sets only the two top radii. Adwaita and adw-gtk3 keep the bottom square themselves, so other GTK 3 windows don't
+  change (measured off-screen, light and dark); spec 145 still rounds those. Maximized and tiled frames stay square.
+- Firefox's real window has no name or class of its own (`#MozillaGtkWidget` is only the hidden window it samples), so CSS can't target it.
+- Open Firefox windows keep the old corners until Firefox restarts.
+
+Colors: [spec 107](107-firefox-tint.md) tints Firefox through the Stash add-on. Without the add-on's theme (Stash off, or the moment before it
+connects), Firefox replaces the colors of any GTK theme named `adw*` with fixed libadwaita ones, unless `widget.gtk.libadwaita-colors.enabled` is false.
+
+### Firefox's window buttons
+Firefox takes `window-{close,maximize,minimize,restore}-symbolic` from the icon theme, so it showed Adwaita's square glyphs beside the rounded ones
+everywhere else. GTK CSS can't change them. `lib/firefoxGlyphs.js` writes our four glyphs to
+`~/.var/app/org.mozilla.firefox/data/icons/Adwaita/symbolic/ui`: the Flatpak's own data folder comes first in its icon search, so only Firefox changes.
+- They come and go with Googlebook windows, and go when app colors, Andromeda or the install does. Files without our marker are the user's and stay.
+- Firefox needs a restart to pick them up. An icon theme with window glyphs of its own keeps them.
+- Firefox from a distro package keeps Adwaita's glyphs: it shares `~/.local/share/icons` with every other app.
+- Firefox's own CSS fixes the button at 24 px with a 16 px glyph, 13 px gaps and a 10 px edge. No GTK sheet or release-channel add-on can change
+  that, so Flatpak Firefox also gets a startup script (`andromeda.cfg`, with `defaults/pref/andromeda.js` naming it) in the policy folder
+  Stash sets up. It registers one sheet for the browser window: 20 px, 12 px glyph, 6 px gaps, 16 px edge, as in libadwaita apps.
+- The script runs with full access inside Firefox (`general.config.sandbox_enabled` is off, which the style sheet service needs).
+  It has no other job. Nothing is written to the Firefox profile.
+- It needs Stash's policy folder. Any other `.cfg` or default-pref file there means someone else configures Firefox: ours is removed.
+  It's removed with the glyphs, and with Stash's policy.
+- A Firefox update that renames those CSS variables brings back Firefox's own spacing.

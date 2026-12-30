@@ -24,6 +24,7 @@ import {loopbackModelReady} from '../../lib/localModel.js';
 import {checkInstalledModelReady} from '../../lib/modelServer.js';
 import {setOffscreenRedirect} from '../../lib/offscreenRedirect.js';
 import {RewritePage} from '../../lib/quickInsertRewrite.js';
+import {steadyHeight} from '../../lib/rect.js';
 import {hideSheet, positionSheet, sheetAreaChanged, sheetPlacement, showSheet} from '../../lib/quickInsertSheet.js';
 import {activateProviderResult, calculate, dates, fold, INSERT_PROVIDERS,
     providerTerms, providerText, QuickInsertSources, rank, searchFiles, searchProvider,
@@ -598,14 +599,15 @@ export class QuickInsertFeature {
         const chrome = this._sheet.get_preferred_height(WIDTH * scale)[1];
         const cap = Math.max(0, Math.min(RESULTS_MAX_HEIGHT * scale, area.height - 32 * scale - chrome));
         this._scroll.height = -1;
-        const height = this._tabs ? cap
+        const results = this._tabs ? cap
             : Math.min(this._scroll.get_preferred_height(INNER_WIDTH * scale)[1], cap);
+        const strip = this._tabs ? 0 : EMOJI_TABS_HEIGHT * scale;
+        const tallest = Math.min(chrome + strip + RESULTS_MAX_HEIGHT * scale, area.height - 32 * scale);
+        const height = Math.max(0, steadyHeight(this._placement, scale, chrome + results, tallest) - chrome);
         this._scroll.height = height;
         this._listCap = cap;
         this._characterViewport = height;
-        const strip = this._tabs ? 0 : EMOJI_TABS_HEIGHT * scale;
-        this._positionSheet(chrome + height,
-            Math.min(chrome + strip + RESULTS_MAX_HEIGHT * scale, area.height - 32 * scale));
+        this._positionSheet(chrome + height, tallest);
     }
 
     _registerGlass(update) {

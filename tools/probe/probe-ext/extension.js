@@ -2442,6 +2442,18 @@ async function run() {
             await liquidGlassProbe(ext, check, {poll, probeDesktop, probeScale, shot, wait});
         });
     }
+    if (!mode || only.includes('liquidOverview')) {
+        await step('liquidOverview', async () => {
+            const {liquidOverviewProbe} = await import(`file://${ext.path}/tools/probe/liquidOverview.js`);
+            await liquidOverviewProbe(ext, check, {featureReady, pixelAt, poll, probeDesktop, probeScale, shot, wait});
+        });
+    }
+    if (only.includes('glassCost')) {
+        await step('glassCost', async () => {
+            const {glassCostProbe} = await import(`file://${ext.path}/tools/probe/glassCost.js`);
+            await glassCostProbe(ext, check, {log, poll, probeDesktop, probeScale, wait});
+        });
+    }
     if (!mode || only.includes('panelGlass')) {
         await step('panelGlass', async () => {
             const {panelGlassProbe} = await import(`file://${ext.path}/tools/probe/panelGlass.js`);

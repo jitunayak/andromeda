@@ -35,6 +35,7 @@ import {addIdleWarmup, warmStyleSlice, WarmupOrder} from '../lib/styleWarmup.js'
 import {isUserSession} from '../lib/sessionMode.js';
 import {RoundedBoxClip} from '../lib/roundedClip.js';
 import {setTimelineBezier} from '../lib/easing.js';
+import {glassFor, registerGlassProvider, unregisterGlassProvider} from '../lib/glassRegistration.js';
 import {addWallpaperBlur, DESKS_SIGMA} from '../lib/wallpaperBlur.js';
 import {PowerSaverWatch} from '../lib/powerSaver.js';
 import {routeSwipe} from '../lib/pullDownMenu.js';
@@ -294,6 +295,9 @@ export class DesksOverview {
         this._fill.connectObject('notify::value', () => this._syncProgress(), this);
         this._halfOpacity = new St.Adjustment({actor: this._controls, lower: 0, upper: 1, value: 1});
         this._halfOpacity.connectObject('notify::value', () => this._syncHalfChrome(), this);
+        this._glassHosts = new Map();
+        this._glassActors = new Set();
+        this._glass = registerGlassProvider(update => this._syncGlass(update));
         this._tooltip = accessible(new St.Label({style_class: `${PREFIX}-tooltip`, visible: false}));
         Main.layoutManager.addTopChrome(this._tooltip);
         const feature = this;
@@ -5378,6 +5382,59 @@ export class DesksOverview {
             }, this);
     }
 
+    // Liquid glass only: the desks, large and in the strip, over the overview's blurred wallpaper. One layer below all
+    // of a monitor's desks, so the wallpaper is captured once.
+    _syncGlass(update = this._glass.update) {
+        if (!update)
+            return;
+        const actors = [...this._cards.values()].map(({background}) => background);
+        for (const box of this._thumbnails.keys())
+            actors.push(...box._thumbnails);
+        const hosts = new Map([...this._glassHosts.keys()].map(host => [host, []]));
+        for (const actor of actors) {
+            let host = actor;
+            while (host && host.get_parent() !== Main.layoutManager.overviewGroup)
+                host = host.get_parent();
+            if (!host)
+                continue;
+            hosts.set(host, [...hosts.get(host) ?? [], {actor, edge: 'liquid'}]);
+            if (!this._glassActors.has(actor)) {
+                this._glassActors.add(actor);
+                actor.connectObject('destroy', () => this._forgetGlass(actor), this._glassActors);
+            }
+        }
+        for (const [host, sources] of hosts) {
+            const effect = glassFor(host);
+            if (effect) {
+                this._glassHosts.set(host, sources);
+                effect.setSources(sources);
+            } else if (sources.length) {
+                update(host, () => ({sources, liquidOnly: true, lifetime: host, wallpaper: true,
+                    captureBounds: () => ({x: 0, y: 0, width: global.stage.width, height: global.stage.height}),
+                    onAttach: () => this._glassHosts.set(host, sources), onDetach: () => this._glassHosts.delete(host)}));
+            }
+        }
+    }
+
+    // Stock destroys the desks of a strip one by one and drops its list last, so the list can hold dead ones here.
+    _forgetGlass(actor) {
+        this._glassActors.delete(actor);
+        for (const [host, sources] of this._glassHosts) {
+            const rest = sources.filter(source => source.actor !== actor);
+            if (rest.length === sources.length)
+                continue;
+            this._glassHosts.set(host, rest);
+            glassFor(host)?.setSources(rest, actor);
+        }
+    }
+
+    _dropGlass() {
+        for (const actor of this._glassActors)
+            actor.disconnectObject(this._glassActors);
+        this._glassActors.clear();
+        unregisterGlassProvider(this._glass);
+    }
+
     _toggleCardMenu(data, {position, triggerEvent} = {}) {
         if (!data.chrome.chip.reactive || this._editing || this._workspaceIndex(data.workspace) === null)
             return false;
@@ -5906,6 +5963,7 @@ export class DesksOverview {
             this._refreshName(data);
             this._syncThumbnailClose(data);
         }
+        this._syncGlass();
         if (this._nameMetricsDirty)
             this._measureNames();
         // A card can arrive after shown (append, reorder, or deferred setup).
@@ -6085,6 +6143,7 @@ export class DesksOverview {
         this._removeDeskDragFilter();
         this._stopPrebuild();
         this._enabled = false;
+        this._dropGlass();
         Main.sessionMode.disconnectObject(this);
         this._deskAi.disable();
         this._releaseDashIconScales();

@@ -569,9 +569,13 @@ async function quickInsert(ext, check) {
         await until('character data loaded', () => !!feature._characters);
         await until('open animation complete', opened);
         const moreMenu = feature._moreMenu;
-        check('quick-insert: pointer placement below', !feature._placement.above &&
+        // Large Text on a short screen: the tallest sheet fits on neither side and covers the pointer.
+        const pointerTop = global.get_pointer()[1] + 8 * scale;
+        const roomBelow = pointerTop + feature._sheet.height <= area.y + area.height - 16 * scale;
+        check('quick-insert: pointer placement below', feature._placement.above === !roomBelow &&
             Math.abs(feature._surfaces.x - (global.get_pointer()[0] + 8 * scale)) <= 1 &&
-            Math.abs(feature._surfaces.y - (global.get_pointer()[1] + 8 * scale)) <= 1);
+            Math.abs(feature._surfaces.y - (roomBelow ? pointerTop : area.y + 16 * scale)) <= 1,
+        {roomBelow, above: feature._placement.above, top: feature._surfaces.y, height: feature._sheet.height});
         check('quick-insert: one sheet owns the shadow and all inner surfaces are unblurred',
             feature._surfaces.get_children().length === 1 && feature._surfaces.get_first_child() === feature._sheet &&
             feature._sheet.has_style_class_name('quick-insert-sheet') && !!feature._sheet.get_effect('andromeda-soft-shadow') &&
@@ -876,7 +880,10 @@ async function quickInsert(ext, check) {
         check('quick-insert: flipped sheet stays within work area and above pointer', feature._placement.above &&
             feature._surfaces.y >= area.y + 16 * scale &&
             sheetBottom <= area.y + area.height - 16 * scale + 1 &&
-            sheetBottom <= global.get_pointer()[1] - 8 * scale + 1);
+            (sheetBottom <= global.get_pointer()[1] - 8 * scale + 1 ||
+                Math.abs(feature._surfaces.y - (area.y + 16 * scale)) <= 1 &&
+                feature._sheet.height > global.get_pointer()[1] - 24 * scale - area.y),
+        {top: feature._surfaces.y, sheetBottom, pointer: global.get_pointer()[1]});
         for (const [place, pointerY] of [['low', area.y + area.height - 80 * scale], ['middle', area.y + area.height / 2]]) {
             feature.close(false);
             await until(`window focus before steady ${place} sheet`, () => global.display.focus_window === window);
@@ -890,8 +897,33 @@ async function quickInsert(ext, check) {
                 tops.push(feature._surfaces.y);
                 heights.push(feature._sheet.height);
             }
-            check(`quick-insert: ${place} sheet keeps its top while its height changes`,
-                new Set(heights).size > 1 && tops.every(top => Math.abs(top - tops[0]) <= 1), {tops, heights});
+            const {above} = feature._placement, pointer = global.get_pointer()[1];
+            const steady = values => values.every(value => Math.abs(value - values[0]) <= 1);
+            check(`quick-insert: ${place} sheet keeps its top, and its height too above the pointer`,
+                steady(tops) && steady(heights) === above, {above, tops, heights});
+            check(`quick-insert: ${place} sheet reaches the pointer`, tops[0] <= pointer + 8 * scale + 1 &&
+                tops[0] + heights[0] >= pointer - 8 * scale - 1, {pointer, top: tops[0], height: heights[0]});
+        }
+        for (const {index} of Main.layoutManager.monitors) {
+            const work = Main.layoutManager.getWorkAreaForMonitor(index), inset = 4 * scale;
+            for (const [xName, x] of [['left', work.x + inset], ['center', work.x + work.width / 2], ['right', work.x + work.width - inset]]) {
+                for (const [yName, y] of [['top', work.y + inset], ['middle', work.y + work.height / 2], ['bottom', work.y + work.height - inset]]) {
+                    feature.close(false);
+                    await until('window focus before edge placement', () => global.display.focus_window === window);
+                    await movePointer(x, y);
+                    feature._toggle();
+                    await until('edge placement open', opened);
+                    const [px, py] = global.get_pointer(), {x: left, y: top, width} = feature._surfaces;
+                    const {height} = feature._sheet, margin = 16 * scale;
+                    check(`quick-insert: monitor ${index} ${yName} ${xName} sheet is inside its work area and at the pointer`,
+                        feature._placement.monitor === index &&
+                        left >= work.x + margin - 1 && left + width <= work.x + work.width - margin + 1 &&
+                        top >= work.y + margin - 1 && top + height <= work.y + work.height - margin + 1 &&
+                        px >= left - margin - 1 && px <= left + width + margin + 1 &&
+                        py >= top - margin - 1 && py <= top + height + margin + 1,
+                        {px, py, left, top, width, height, work: [work.x, work.y, work.width, work.height]});
+                }
+            }
         }
         if (mode === 'shots') {
             await until('flipped zero-state allocated', () => feature._list.has_allocation());

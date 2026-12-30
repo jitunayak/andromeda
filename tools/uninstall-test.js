@@ -18,6 +18,7 @@ import {getAppMotionSettings} from '../lib/motionJournal.js';
 import {syncBrowserHosts} from '../lib/browserHost.js';
 import {STASH_BUS_NAME} from '../lib/toteDownloads.js';
 import {WINDOW_FILE, WINDOW_GLYPH_FILES} from '../lib/appWindowShape.js';
+import {FIREFOX_GLYPHS, syncFirefoxButtons, syncFirefoxGlyphs} from '../lib/firefoxGlyphs.js';
 import {phoneSettings} from '../lib/phoneDevices.js';
 import {ABOUT_ICON_PATH, APP_COLOR_ICON_DIR, SETTINGS_ICON_PATH, TIPS_ICON_NAME, TIPS_ICON_PATH,
     setAppColorIconSessionCheck, syncAppColorIcons} from '../lib/appColorIcons.js';
@@ -590,6 +591,9 @@ for (const gtk of ['gtk-3.0', 'gtk-4.0']) {
     for (const name of [WINDOW_FILE, ...WINDOW_GLYPH_FILES])
         write(`${config}/${gtk}/${name}`, 'generated window shape');
 }
+await syncFirefoxGlyphs(true);
+await syncFirefoxButtons(true);
+assert(FIREFOX_GLYPHS.every(([path]) => exists(`${GLib.get_home_dir()}/${path}`)), 'Firefox window button fixture installed');
 const userStyle = `${config}/gtk-3.0/my-style.css`;
 write(userStyle, 'user style');
 await writeReloadIconTheme('OriginalIcons');
@@ -883,6 +887,7 @@ for (const gtk of ['gtk-3.0', 'gtk-4.0']) {
     for (const name of [WINDOW_FILE, ...WINDOW_GLYPH_FILES])
         assert(!exists(`${config}/${gtk}/${name}`), `${gtk} window shape file survived: ${name}`);
 }
+assert(FIREFOX_GLYPHS.every(([path]) => !exists(`${GLib.get_home_dir()}/${path}`)), 'Firefox window buttons survived');
 assert(read(userStyle) === 'user style', 'Uninstall changed a user file beside the window shapes');
 assert(iface.get_string('icon-theme') === 'OriginalIcons' && !exists(reloadTheme), 'Icon theme was not restored and removed');
 assert([...listedIcons, orphanIcon].every(path => !exists(`${adwaitaOverlay}/${path}`)) && !exists(tintManifest),

@@ -790,3 +790,8 @@ With a second person signed in: Power off shows their full name, has no countdow
 menu while an update is ready hide the check box when the row's choice matches. `OpenAsync` claims `reboot`, `poweroff`, `skip-reboot` and firmware
 for restart types 2 and 3. Only `skip-poweroff` matches Power off (1). A mismatch clears the choice and leaves the stock dialog. See spec 146 Rev 3
 for the texts, choice lifetime and daemon calls.
+
+## Keyring dialog password boxes (2026-12-30)
+Our sheet replaces stock's fixed entry width with `auto`, but only the administrator dialog's entry was told to fill the dialog, so the
+keyring dialog's two boxes collapsed around the eye button. Centered `St.PasswordEntry` actors in the other Shell dialogs now fill the
+width too (put back when the feature is off), with stock's 8 px between them.

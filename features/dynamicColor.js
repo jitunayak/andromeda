@@ -31,6 +31,7 @@ import {PREVIEW_CSS_FILE, PREVIEW_STATUS_FILE, PREVIEW_TASKBAR_FILE, MAX_PREVIEW
     iconMime, previewCss, statusSvg, taskbarSvg, taskbarWidth} from '../lib/wallpaperPreview.js';
 import {browserTheme, publishBrowserTheme} from '../lib/browserTheme.js';
 import {buttonSide} from '../lib/buttonLayout.js';
+import {syncFirefoxButtons, syncFirefoxGlyphs} from '../lib/firefoxGlyphs.js';
 import {holdReducedMotion, releaseReducedMotion} from '../lib/reducedMotionHold.js';
 import {getAppMotionSettings, repairMotionJournal} from '../lib/motionJournal.js';
 import {whenStored} from '../lib/dconfStored.js';
@@ -69,7 +70,7 @@ const SHELL_SETTINGS = [
 const GENERATOR_FILES = [
     'features/dynamicColor.js', 'lib/accentPortal.js', 'lib/adwaitaTint.js', 'lib/adwaitaTintMarker.js',
     'lib/appColorIcons.js', 'lib/appColors.js',
-    'lib/appWindowShape.js', 'lib/browserTheme.js', 'lib/buttonLayout.js', 'lib/colorApplyHold.js', 'lib/dconfStored.js', 'lib/dynamicColorManifest.js', 'lib/greeterExport.js', 'lib/lockClockGeometry.js', 'lib/motionJournal.js', 'lib/reducedMotionHold.js', 'lib/shellIconTheme.js',
+    'lib/appWindowShape.js', 'lib/browserTheme.js', 'lib/buttonLayout.js', 'lib/colorApplyHold.js', 'lib/dconfStored.js', 'lib/dynamicColorManifest.js', 'lib/firefoxGlyphs.js', 'lib/greeterExport.js', 'lib/lockClockGeometry.js', 'lib/motionJournal.js', 'lib/reducedMotionHold.js', 'lib/shellIconTheme.js',
     'lib/desktopActions.js', 'lib/desktopStore.js', 'lib/noteColors.js', 'lib/notesFormatting.js', 'lib/notesModel.js',
     'lib/greeterScheme.js', 'lib/greeterTheme.js', 'lib/ownedFiles.js', 'lib/retiredWallpapers.js', 'lib/sessionMode.js', 'lib/shellStyle.js', 'lib/slots.js',
     'lib/wallpaper.js', 'lib/wallpaperPreview.js', 'lib/wallpaperSlides.js',
@@ -4943,6 +4944,9 @@ export class DynamicColorFeature {
                     await deleteFile(legacy);
                 }
             }
+            if (canWrite())
+                await Promise.all([syncFirefoxGlyphs(windowShape), syncFirefoxButtons(windowShape)])
+                    .catch(e => console.warn(`andromeda: can't update Firefox's window buttons: ${e.message}`));
         } catch (e) {
             console.error(`andromeda: can't write the app color theme: ${e.message}`);
         } finally {
@@ -5273,6 +5277,8 @@ export class DynamicColorFeature {
                 console.error(`andromeda: can't remove the app color theme: ${e.message}`);
             }
         }
+        await Promise.all([syncFirefoxGlyphs(false), syncFirefoxButtons(false)])
+            .catch(e => console.warn(`andromeda: can't remove Firefox's window buttons: ${e.message}`));
         const appIconChanged = await syncAppColorIcons();
         let foldersChanged = false;
         try {

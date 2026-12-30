@@ -27,6 +27,12 @@ async function overviewPerf(ext, check) {
     const settings = ext.stateObj._settings;
     settings.set_boolean('desks-enabled', true);
     await featureReady(ext, 'desks');
+    const liquid = GLib.getenv('PROBE_LIQUID');
+    if (liquid) {
+        settings.set_int('liquid-glass-strength', Number(liquid));
+        settings.set_boolean('liquid-glass-enabled', true);
+        settings.set_boolean('frosted-glass-enabled', true);
+    }
     await wait(500);
     const manager = global.workspace_manager;
     const scale = Number(GLib.getenv('PROBE_SCALE') || 1);

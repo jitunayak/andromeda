@@ -90,7 +90,7 @@
 # PROBE_MODE=screen-capture checks capture geometry, themes, settings, stock results and lifetime; saves capture-*.png.
 # PROBE_MODE=wallpaper-blur checks cache sharing, crop pixels, warm animations and teardown.
 # PROBE_MODE=frosted-glass-shots saves the live glass surfaces against the wallpaper in light and dark.
-# PROBE_LIQUID=<0-100> runs both frosted glass modes and the glassSlide step with Liquid glass at that strength.
+# PROBE_LIQUID=<0-100> runs both frosted glass modes and the glassSlide and overviewPerf steps with Liquid glass at that strength.
 # PROBE_MODE=notification-banners checks heads-up timing, hover, actions, tray alignment and dismissal with shots.
 # PROBE_MODE=notification-swipe traces a pointer-drag fly-out and the following card and tray resizing.
 # Run with MONITOR=2560x1600 and PROBE_SCALE=1, 1.6666667 or 2 to check the three scales.

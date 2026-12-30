@@ -52,10 +52,10 @@ const adminArgv = makeAdminArgv(query);
         ['pkexec', executable, 'packages-install', 'vulkan', '--source', checkout].join('|'),
     'Vulkan uses the trusted packages-install action');
     const script = new TextDecoder().decode(helper.get_child('andromeda-admin').load_contents(null)[1]);
-    assert(script.includes("'dnf': ['vulkan-loader', 'mesa-vulkan-drivers', 'libgomp']") &&
-        script.includes("'apt-get': ['libvulkan1', 'mesa-vulkan-drivers', 'libgomp1']") &&
-        script.includes("'pacman': ['vulkan-icd-loader', 'vulkan-radeon', 'vulkan-intel', 'gcc-libs']"),
-    'The package map uses the supported Vulkan packages');
+    assert(script.includes("'dnf': ['vulkan-loader', 'mesa-vulkan-drivers', 'libgomp', 'openssl3-libs']") &&
+        script.includes("'apt-get': ['libvulkan1', 'mesa-vulkan-drivers', 'libgomp1', 'libssl3t64']") &&
+        script.includes("'pacman': ['vulkan-icd-loader', 'vulkan-radeon', 'vulkan-intel', 'gcc-libs', 'openssl-3']"),
+    'The package map uses the supported Vulkan packages and OpenSSL 3 libraries');
 }
 const accessOptions = {available: true, admin: adminArgv};
 const ready = {installed: true, dropIn: true, helperVersion: 7, bundleInstallable: true, optionalSetupGrant: true, reason: null};

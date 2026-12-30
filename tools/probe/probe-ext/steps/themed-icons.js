@@ -32,6 +32,7 @@ async function themedIcons(ext, check) {
     const png = Gio.File.new_for_path(`${directory}/andromeda-themed-web-${stamp}.png`);
     const files = [png];
     const webId = `andromeda-themed-web-${stamp}.desktop`;
+    const colorId = `andromeda-themed-color-${stamp}.desktop`;
     const symbolicId = `andromeda-themed-symbolic-${stamp}.desktop`;
     const logOffset = shellLogOffset();
     const extras = [];
@@ -63,16 +64,17 @@ async function themedIcons(ext, check) {
         }
         GdkPixbuf.Pixbuf.new_from_bytes(new GLib.Bytes(pixels), GdkPixbuf.Colorspace.RGB,
             true, 8, 256, 256, 256 * 4).savev(png.get_path(), 'png', [], []);
-        for (const [id, icon] of [[webId, png.get_path()], [symbolicId, 'folder']]) {
+        for (const [id, icon] of [[webId, png.get_path()], [colorId, png.get_path()], [symbolicId, 'folder']]) {
             const file = Gio.File.new_for_path(`${directory}/${id}`);
             files.push(file);
             GLib.file_set_contents(file.get_path(), `[Desktop Entry]\nType=Application\n` +
-                `Name=Themed icons probe ${id}\nExec=true\nIcon=${icon}\n` +
-                (id === webId ? 'StartupWMClass=crx_andromeda_probe\n' : ''));
+                // NuPhyIO is on the reviewed list of web apps whose generated glyph reads well.
+                `Name=${id === webId ? 'NuPhyIO' : `Themed icons probe ${id}`}\nExec=true\nIcon=${icon}\n` +
+                (id === symbolicId ? '' : `StartupWMClass=crx_andromeda_probe_${id === webId ? 'web' : 'color'}\n`));
         }
         // GAppInfoMonitor reports new .desktop files about 5 s after they are written.
         check('themed-icons: fixture apps installed', await poll(() =>
-            system.lookup_app(webId) && system.lookup_app(symbolicId), 15000));
+            [webId, colorId, symbolicId].every(id => system.lookup_app(id)), 15000));
         const symId = system.lookup_app('org.gnome.Nautilus.desktop') ? 'org.gnome.Nautilus.desktop' : symbolicId;
         const ids = [symId, webId];
         global.settings.set_strv('favorite-apps', ids);
@@ -94,6 +96,13 @@ async function themedIcons(ext, check) {
                 const {mask, size, outlined} = view._glyphResult;
                 return outlined && mask[Math.floor(size / 2) * size + Math.floor(size / 2)] === 0;
             }));
+        const colorView = new IconPlate(system.lookup_app(colorId), 48, {themable: true});
+        Main.uiGroup.add_child(colorView);
+        extras.push(colorView);
+        check('themed-icons: an app without a reviewed glyph shows its color icon on the themed disc', await poll(() =>
+            !colorView._glyph && !colorView._glyphResult && colorView._plate.visible &&
+            colorView._plate.has_style_class_name('andromeda-themed-icon') &&
+            colorView._icon.opacity === (colorView._raster ? 0 : 255), 5000));
         drawer._queueRefresh();
         check('themed-icons: drawer has the same apps', await poll(() =>
             ids.every(id => drawer._appButtons.get(id)?._iconPlate), 5000));
@@ -171,7 +180,7 @@ async function themedIcons(ext, check) {
             generated._glyphResult.mask === mask);
         for (const key of ['app-icon-circles', 'themed-icons']) {
             settings.set_boolean(key, false);
-            check(`themed-icons: ${key} off restores immediately`, original.every(normal) && normal(drag) && normal(drawerDrag) &&
+            check(`themed-icons: ${key} off restores immediately`, original.every(normal) && normal(colorView) && normal(drag) && normal(drawerDrag) &&
                 original.every((view, i) => view._icon === colorIcons[i]));
             settings.set_boolean(key, true);
             check(`themed-icons: ${key} on restores themed glyphs`, await poll(() => original.every(isThemed)));

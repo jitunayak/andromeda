@@ -49,6 +49,24 @@
       "scaled": true,
       "secs": {"liquidGlass": 30}
     },
+    "liquid-overview": {
+      "globs": ["features/desksOverview.js", "features/frostedGlass.js", "features/taskbar.js", "lib/glass.js", "tools/probe/liquidOverview.js"],
+      "css": ["andromeda-desks-card", "andromeda-taskbar-surface"],
+      "steps": ["liquidOverview"],
+      "modes": [],
+      "needs": [],
+      "scaled": true,
+      "secs": {"liquidOverview": 45}
+    },
+    "glass-cost": {
+      "globs": ["tools/probe/glassCost.js"],
+      "css": [],
+      "steps": ["glassCost"],
+      "modes": [],
+      "needs": [],
+      "scaled": true,
+      "secs": {"glassCost": 75}
+    },
     "panel-glass": {
       "globs": ["features/qsEdit.js", "features/frostedGlass.js", "lib/glass.js", "lib/glassMath.js", "lib/glassRegistration.js",
         "lib/unifiedMenus.js", "frosted-glass.css", "tools/probe/panelGlass.js"],
@@ -671,7 +689,7 @@
       "secs": {"appThemingReach": 5}
     },
     "themed-icons": {
-      "globs": ["lib/iconPlate.js"],
+      "globs": ["lib/iconPlate.js", "lib/themedIconLookup.js", "data/themed-icons.json"],
       "css": [],
       "steps": ["themedIcons"],
       "modes": ["themed-icons"],
