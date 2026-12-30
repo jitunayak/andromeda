@@ -103,8 +103,8 @@ Python, standard library only, run with `python3 -I -B`. It installs, removes an
 - **Graphics driver:** installed, `gpu` false, a graphics card in `/sys/class/drm` and a package manager on a system that isn't atomic: a row `Answers are slow without a graphics driver`, subtitle
   `Installs Vulkan support. Asks for your password`, button `Install`. It runs `adminArgv(path, 'packages-install', 'vulkan')`, then `check` and stops the server so the next question uses it. Canceling the
   password dialog (126) leaves the row as it was; another failure: subtitle `Couldn't install it`. Still no GPU afterwards: the row goes away for this version of the engine.
-- `helper/andromeda-admin` `PACKAGES['vulkan']`: dnf `vulkan-loader mesa-vulkan-drivers libgomp`, apt-get `libvulkan1 mesa-vulkan-drivers libgomp1`, pacman `vulkan-icd-loader vulkan-radeon vulkan-intel gcc-libs`.
-  Present when `libvulkan.so.1` is in the library folders and `/usr/share/vulkan/icd.d` has a file that isn't `lvp_icd*`. New policy action `…Andromeda.packages-install`, `auth_admin`, message
+- `helper/andromeda-admin` `PACKAGES['vulkan']`: dnf `vulkan-loader mesa-vulkan-drivers libgomp openssl3-libs`, apt-get `libvulkan1 mesa-vulkan-drivers libgomp1 libssl3t64`, pacman `vulkan-icd-loader vulkan-radeon vulkan-intel gcc-libs openssl`.
+  Present when `libvulkan.so.1`, `libgomp.so.1`, `libssl.so.3` and `libcrypto.so.3` are in the library folders and `/usr/share/vulkan/icd.d` has a file that isn't `lvp_icd*`. New policy action `…Andromeda.packages-install`, `auth_admin`, message
   `Authentication is required to install system packages that Andromeda's features need`.
 - Where Mira, Glint or a rewrite says that no model was found, the second line or the button leads here: Mira's `No local model found` keeps **Set up**; the answer window's `no-server` text becomes
   `Download a model in Settings, or start your own model server` with a button `Open Settings`.
@@ -127,7 +127,9 @@ From Codex, the spec check and a first run of the real engine. This wins where i
    `The model can't start yet`, subtitle `Installs missing system libraries. Asks for your password`, same button and flow. It shows without a graphics card too. No package manager or an atomic system: no button, subtitle
    `This system is missing a library the model needs`. With `starts: false` the status row isn't `Connected to this computer` but `Model downloaded`, with the same subtitle and Remove; the managed server isn't offered to questions
    (`findServer` skips it), and Rewrite's check in 2 skips it.
-   `package_present('vulkan')` also needs `libgomp.so.1` in the library folders, or the install would be skipped.
+   `package_present('vulkan')` also needs `libgomp.so.1`, `libssl.so.3` and `libcrypto.so.3` in the library folders, or the install would be skipped.
+   The llama.cpp binaries are linked against OpenSSL 3. On Fedora 45 and later, where the system has OpenSSL 4, `openssl3-libs` provides the two
+   compatibility libraries, so repairing the engine on Aurora no longer ends with `Couldn't install it`.
 6. `waitForHealth` asks systemd about the unit every 2 s, not at every 250 ms health check.
 7. `helper/verify.py`: add `andromeda_pip.py`, `andromeda-model-server.py`, `data/model-server.json`, `lib/modelServer.js` to the required files.
 

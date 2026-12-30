@@ -208,9 +208,9 @@ PACKAGES = {
     'nautilus-python': {'dnf': ['nautilus-python'], 'pacman': ['nautilus-python'], 'apt-get': ['python3-nautilus']},
     'sshfs': {'dnf': ['fuse-sshfs'], 'pacman': ['sshfs'], 'apt-get': ['sshfs']},
     'chromium': {'dnf': ['chromium'], 'pacman': ['chromium'], 'apt-get': ['chromium']},
-    'vulkan': {'dnf': ['vulkan-loader', 'mesa-vulkan-drivers', 'libgomp'],
-               'apt-get': ['libvulkan1', 'mesa-vulkan-drivers', 'libgomp1'],
-               'pacman': ['vulkan-icd-loader', 'vulkan-radeon', 'vulkan-intel', 'gcc-libs']},
+    'vulkan': {'dnf': ['vulkan-loader', 'mesa-vulkan-drivers', 'libgomp', 'openssl3-libs'],
+               'apt-get': ['libvulkan1', 'mesa-vulkan-drivers', 'libgomp1', 'libssl3t64'],
+               'pacman': ['vulkan-icd-loader', 'vulkan-radeon', 'vulkan-intel', 'gcc-libs', 'openssl']},
 }
 CHROMIUM_COMMANDS = ['google-chrome-stable', 'google-chrome', 'chromium-browser', 'chromium',
                      'brave-origin-stable', 'brave-browser', 'brave', 'microsoft-edge-stable', 'vivaldi-stable']
@@ -4102,7 +4102,7 @@ def package_present(package_id):
     if package_id == 'vulkan':
         return (all(any(path.is_file() for library in ('lib*', 'lib/*-linux-*')
                         for path in Path('/usr').glob(f'{library}/{name}'))
-                    for name in ('libvulkan.so.1', 'libgomp.so.1')) and
+                    for name in ('libvulkan.so.1', 'libgomp.so.1', 'libssl.so.3', 'libcrypto.so.3')) and
                 any(path.is_file() and not path.name.startswith('lvp_icd')
                     for path in Path('/usr/share/vulkan/icd.d').glob('*.json')))
     if package_id == 'nautilus-python':

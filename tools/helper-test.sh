@@ -5545,11 +5545,11 @@ sys.exit('iptables: Bad rule (does a matching rule exist in that chain?).')
 
     for manager, options, names in [
         ('dnf', ['install', '-y'], ['tesseract', 'tesseract-langpack-eng', 'nautilus-python', 'fuse-sshfs', 'chromium',
-                                      'vulkan-loader', 'mesa-vulkan-drivers', 'libgomp']),
+                                      'vulkan-loader', 'mesa-vulkan-drivers', 'libgomp', 'openssl3-libs']),
         ('pacman', ['-S', '--noconfirm', '--needed'], ['tesseract', 'tesseract-data-eng', 'nautilus-python', 'sshfs', 'chromium',
-                                                  'vulkan-icd-loader', 'vulkan-radeon', 'vulkan-intel', 'gcc-libs']),
+                                                  'vulkan-icd-loader', 'vulkan-radeon', 'vulkan-intel', 'gcc-libs', 'openssl']),
         ('apt-get', ['install', '-y'], ['tesseract-ocr', 'tesseract-ocr-eng', 'python3-nautilus', 'sshfs', 'chromium',
-                                        'libvulkan1', 'mesa-vulkan-drivers', 'libgomp1']),
+                                        'libvulkan1', 'mesa-vulkan-drivers', 'libgomp1', 'libssl3t64']),
     ]:
         with patch.object(admin, 'package_present', return_value=False), \
                 patch.object(admin.shutil, 'which', side_effect=lambda name: name if name == manager else None), \
@@ -5601,6 +5601,10 @@ sys.exit('iptables: Bad rule (does a matching rule exist in that chain?).')
     with patch.object(admin, 'Path', side_effect={'/usr': library_root, '/usr/share/vulkan/icd.d': icd}.__getitem__):
         assert not admin.package_present('vulkan'), 'Vulkan alone cannot start the engine without libgomp'
         write(library_root / 'lib/x86_64-linux-gnu/libgomp.so.1', 'fixture')
+        assert not admin.package_present('vulkan'), 'The engine cannot start without the OpenSSL 3 libraries'
+        write(library_root / 'lib64/libssl.so.3', 'fixture')
+        assert not admin.package_present('vulkan'), 'The engine cannot start without OpenSSL 3 libcrypto'
+        write(library_root / 'lib64/libcrypto.so.3', 'fixture')
         assert admin.package_present('vulkan')
 
     present = {'sshfs', 'nautilus-python', 'vulkan'}
