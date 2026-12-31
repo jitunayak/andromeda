@@ -10,6 +10,8 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 
 import {stableTree} from '../../lib/a11y.js';
+import {CurrencyRates} from '../../lib/currencyRates.js';
+import {currencyAnswer, currencyQuestion, localeRegion} from '../../lib/drawerCurrency.js';
 import {findPlace} from '../../lib/drawerPlaces.js';
 import {bareTopic, weatherQuestion, wikipediaQuestion, titleVariants} from '../../lib/drawerQuestions.js';
 import {timeAnswer, timeQuestion} from '../../lib/drawerTime.js';
@@ -21,6 +23,7 @@ import {Wikipedia} from '../../lib/wikipedia.js';
 import {decodeImage} from '../../lib/widgets/imageData.js';
 import {weatherClient, weatherCondition} from '../../lib/widgets/weather.js';
 import {DrawerAnswerCarousel} from './drawerAnswerCarousel.js';
+import {DrawerCalculatorCard} from './drawerCalculator.js';
 import {DrawerDictionaryCard} from './drawerDictionary.js';
 
 const NET_DELAY = 500;
@@ -348,6 +351,19 @@ class WikipediaPhoto extends St.Widget {
     }
 });
 
+function currencyCard({question, status}) {
+    const title = `${question.from} to ${question.to}`;
+    const content = box('andromeda-drawer-result-content');
+    content.add_child(iconCircle(new St.Icon({icon_name: 'accessories-calculator-symbolic', icon_size: 24})));
+    const heading = column('', {x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+    heading.add_child(cardLabel(title, 'word'));
+    heading.add_child(cardLabel(status, 'ipa'));
+    content.add_child(heading);
+    const card = new AnswerCard('currency', `${title}, ${status}`, content);
+    stableTree(content);
+    return card;
+}
+
 function wikiCard(answer, wire, current, open) {
     const {title, description, text, url} = answer;
     const content = column();
@@ -424,6 +440,8 @@ export class DrawerAnswers {
         this._query = null;
         this._weatherCache = new Map();
         this._wikipedia = new Wikipedia();
+        this._rates = new CurrencyRates();
+        this._region = () => localeRegion(GLib.get_language_names_with_category('LC_MONETARY')[0]);
         this._ownWeather = weatherClient;
         this._namedWeather = namedWeather;
         this._weatherApp = () => Shell.AppSystem.get_default().lookup_app('org.gnome.Weather.desktop');
@@ -434,7 +452,7 @@ export class DrawerAnswers {
     }
 
     get skipWebSuggestions() {
-        return this._query?.timeQuestion;
+        return !!(this._query?.timeQuestion || this._query?.currency);
     }
 
     get dictionaryQuery() {
@@ -448,15 +466,20 @@ export class DrawerAnswers {
     // "time in tokyo" and "who is …" start with a program's name, but aren't commands.
     get isQuestion() {
         const query = this._query;
-        return !!(query && (query.time || query.weather || query.wiki && !query.wiki.bare));
+        return !!(query && (query.time || query.currency || query.weather || query.wiki && !query.wiki.bare));
     }
 
     get hasLocalAnswer() {
-        return !!(this._query?.time || this._query?.weather);
+        return !!(this._query?.time || this._query?.currency || this._query?.weather);
     }
 
     search(text) {
-        const query = this._query = {text, sources: new Set(), time: null, weather: null, wiki: null, carousel: null};
+        const query = this._query = {text, sources: new Set(), time: null, currency: null, weather: null, wiki: null, carousel: null};
+        const money = this._settings.get_boolean('drawer-currency') && currencyQuestion(text, this._region());
+        if (money) {
+            this._searchCurrency(query, money);
+            return;
+        }
         const now = GLib.DateTime.new_now_local();
         const client = this._ownWeather();
         const country = client?.hasLocation ? client.info.get_location()?.get_country() : null;
@@ -496,6 +519,27 @@ export class DrawerAnswers {
         // "what is space weather" isn't about a place.
         if (!query.timeQuestion && !query.weather)
             this._prepareWiki(query, !weather || weather.bare);
+    }
+
+    async _searchCurrency(query, question) {
+        const rates = this._rates;
+        const show = status => {
+            const answer = rates.rates && currencyAnswer(question, rates.rates, date =>
+                GLib.DateTime.new_from_iso8601(`${date}T00:00:00Z`, null).format('%b %-d'));
+            query.currency = answer ? {answer} : {question, status};
+        };
+        // Rates from earlier show while newer ones download.
+        show('Getting exchange rates…');
+        if (rates.fresh) {
+            if (!query.currency.answer)
+                query.currency.status = 'No exchange rate for this currency';
+            return;
+        }
+        await rates.update();
+        if (this._query !== query)
+            return;
+        show(rates.rates ? 'No exchange rate for this currency' : "Couldn't get exchange rates");
+        this._changed();
     }
 
     _timeAnswer(text, now, countryCode) {
@@ -735,6 +779,11 @@ export class DrawerAnswers {
         };
         if (query.time)
             return reuse('time', JSON.stringify(query.time), () => timeCard(query.time, wire, current), query);
+        if (query.currency) {
+            const {currency} = query;
+            return reuse('currency', JSON.stringify(currency), () => currency.answer
+                ? new DrawerCalculatorCard(currency.answer, wire, current) : currencyCard(currency), query);
+        }
         if (query.weather) {
             const app = this._weatherApp();
             return reuse('weather', query.weather, () => weatherCard(query.weather, app, wire, open), app);
@@ -763,6 +812,8 @@ export class DrawerAnswers {
     }
 
     clearDisabled() {
+        if (!this._settings.get_boolean('drawer-currency'))
+            this._rates.destroy();
         if (!this._settings.get_boolean('drawer-wikipedia'))
             this._wikipedia.destroy();
         if (!this._settings.get_boolean('drawer-weather'))
@@ -786,6 +837,7 @@ export class DrawerAnswers {
     destroy() {
         this.cancel();
         this._wikipedia.destroy();
+        this._rates.destroy();
         this._weatherCache.clear();
         this._units.disconnectObject(this);
         this._interface.disconnectObject(this);

@@ -219,3 +219,25 @@ cancel, names travel, the keyboard path and the overflow scroll stay.
 
 Default names are positional again. Unnamed desks renumber as `Desktop N` after reorder or combine.
 Custom names still travel with their desks and take precedence when combined. See [spec 108](108-taskbar-desk-pill.md#part-1-names-codex).
+
+## Rev 3 (2026-12-31)
+
+User: "when i long press on my mouse/touchpad/finger on the virtual desk preview at the top, it should grow, showing me that I can drag left or
+right. I want the same effect for windows on the virtual desktop card. Also, with frosted glass/liquid glass, if I drag an empty card over a desk with
+a window, it's fully transparent, which is not right. SEe if you can improve touchpad/finger experience across andromeda". Then: "finger drag
+experience, correction" and "dragigng with the touchpad counts".
+
+- **Hold a desk.** After GNOME's long-press delay (500 ms by default) a desk held still lifts to 1.08, as it does when a drag starts. Moving then drags it, letting
+  go puts it back. A hold never switches desks. It is the drag itself, started early (`_armDeskHold()`), so Escape and the other cancels work.
+- **Hold a window** on a desk card: it grows by up to 6% around the pointer (`holdScale()` in `lib/holdDrag.js`), and a drag starts at that size.
+  Letting go puts it back without opening it. It uses the long press Shell already has on each window. A held window can be dragged straight down with
+  a finger, where a plain swipe down leaves the overview.
+- **The lifted desk is opaque.** Liquid glass is painted behind the whole strip, so a lifted empty desk had nothing in front of the windows it
+  passed. While lifted it sits in a layer of its own (`drag.lift`) that has its own glass and blurs the desks below it. Without Liquid glass its
+  fill, 70% at rest, is solid. Its name pill is solid too.
+- **A finger on the strip** that moves before the hold: down or up is left to the overview's own swipe. Sideways drags the desk as before, or
+  scrolls a strip that doesn't fit, which only its arrows and the touchpad could do. Hold first to move a desk there.
+- **App icons** in the taskbar (finger) and the app drawer (finger or mouse): the hold grows the icon, moving drags it, and letting go opens its menu.
+  The menu used to open during the hold and end the drag, so a finger had 200 to 500 ms to start one.
+
+Probe: `holdDrag` (mouse and virtual touchscreen; `MONITOR=1024x768 PROBE_SCALE=1` for the scrolling strip).

@@ -210,6 +210,10 @@
       <default>true</default>
       <summary>Mount a connected phone's files in Files</summary>
     </key>
+    <key name="phone-clipboard-sync" type="b">
+      <default>false</default>
+      <summary>Share copied text between this computer and a connected phone</summary>
+    </key>
     <key name="phone-silent" type="b">
       <default>false</default>
       <summary>Silence phone notifications</summary>
@@ -540,6 +544,10 @@
       <default>true</default>
       <summary>Answer math and unit conversions in app drawer search</summary>
     </key>
+    <key name="drawer-currency" type="b">
+      <default>true</default>
+      <summary>Convert currencies in app drawer search</summary>
+    </key>
     <key name="drawer-time" type="b">
       <default>true</default>
       <summary>Show time zones and time conversions in app drawer search</summary>
@@ -683,6 +691,10 @@
       <range min="0" max="100"/>
       <default>50</default>
       <summary>Strength of liquid glass, from frosted to clearest</summary>
+    </key>
+    <key name="widget-glass-enabled" type="b">
+      <default>false</default>
+      <summary>Glass on desktop widgets, while Frosted glass is on (experimental)</summary>
     </key>
     <key name="window-tiling-quarters" type="b">
       <default>true</default>
@@ -965,6 +977,10 @@
     <key name="notification-copy-code" type="b">
       <default>true</default>
       <summary>Offer to copy sign-in codes from notifications</summary>
+    </key>
+    <key name="notification-auto-copy-code" type="b">
+      <default>false</default>
+      <summary>Copy a sign-in code from a new notification right away</summary>
     </key>
     <key name="calendar-enabled" type="b">
       <default>true</default>

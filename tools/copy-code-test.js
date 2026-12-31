@@ -1,4 +1,4 @@
-import {findCode, notificationText} from '../lib/copyCode.js';
+import {findCode, notificationText, RecentCodes} from '../lib/copyCode.js';
 
 const fillToCut = end => 'x'.repeat(4096 - 'Your code\n'.length - end.length) + end;
 const cases = [
@@ -138,6 +138,11 @@ const preview = notificationText(' <b>Sign-in &amp; security</b> ', [
 ].join('\r\n'));
 if (preview !== ' Sign-in & security \nSubject "Example"\nPreview with <3, 😀 and \'digits\'')
     throw new Error(`Unexpected cleaned notification text: ${JSON.stringify(preview)}`);
+const recent = new RecentCodes(600);
+const added = [['482913', 0], ['482913', 599], ['551204', 599], ['482913', 600]].map(([code, now]) => recent.add(code, now));
+if (added.join() !== 'true,false,true,true')
+    throw new Error(`RecentCodes returned ${added}`);
+
 if (notificationText(null, undefined) !== '\n' || findCode(null, undefined) !== null)
     throw new Error('Missing title and body should be treated as empty');
 

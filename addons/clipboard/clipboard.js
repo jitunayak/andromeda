@@ -56,6 +56,8 @@ let newestClipboardHash = null;
 let pinWrites = Promise.resolve();
 let pinsLogged = false;
 const ignoredCopies = [];
+// Text Andromeda put on the clipboard for itself, such as sign-in codes, and until when.
+const ownCopies = new Map();
 const privateOwners = new WeakSet();
 const restoredOwners = new WeakSet();
 const entryWatchers = new Map();
@@ -63,7 +65,7 @@ let entryWatchId = 0;
 let activeClipboard = null;
 // The clipboard holds a password until its owner changes, also after the row is gone.
 let secretOnClipboard = false;
-const isPasswordMarker = mime => mime.toLowerCase() === 'x-kde-passwordmanagerhint';
+export const isPasswordMarker = mime => mime.toLowerCase() === 'x-kde-passwordmanagerhint';
 
 const ClipboardTitle = GObject.registerClass(
 class ClipboardTitle extends St.Label {
@@ -175,7 +177,23 @@ function textChecksum(text) {
     return GLib.compute_checksum_for_string(GLib.ChecksumType.SHA256, text, -1);
 }
 
+// Phone clipboard sync leaves these copies out, also while clipboard history is off.
+export function isOwnCopy(text) {
+    const now = GLib.get_monotonic_time();
+    for (const [hash, until] of ownCopies) {
+        if (until < now)
+            ownCopies.delete(hash);
+    }
+    return ownCopies.has(textChecksum(text));
+}
+
+export const isPrivateClipboardOwner = owner => privateOwners.has(owner) || restoredOwners.has(owner);
+
 export function ignoreNextCopy(textOrMime, bytes = null, {ownerChange = false} = {}) {
+    if (!bytes) {
+        ownCopies.set(textChecksum(textOrMime),
+            GLib.get_monotonic_time() + (ownerChange ? OWNER_COPY_TIMEOUT * 1000 : 2000000));
+    }
     if (ownerChange) {
         if (clipboardHistoryEnabled())
             activeClipboard._ignoreNextOwnerCopy(textOrMime);

@@ -230,3 +230,21 @@ with the code uppercased gave the code.
   - quotes and long numbers (items 5–6): `Your login code is "a7Bq92"` → a7Bq92; `Your code is “a7Bq92”.` → a7Bq92;
     `Promo code: "SAVE20NOW". Confirm at checkout.` → `null`; `Your code is "482913"` still → 482913; `Return Code:
     ab12345678 123 items available` → ab12345678; `Return Code: AB12345678 123 items available` → AB12345678.
+
+## Rev 3 (2026-12-31): copy codes automatically, and better phone steps
+
+User, about GitHub issue #16 and Velquo's auto-copy: "the automatic copying and better phone instructions would be nice to have". This
+lifts the feature freeze for exactly this.
+
+1. **Key** `notification-auto-copy-code` (b, default false), row `Copy codes automatically` under `Copy button for codes`,
+   insensitive while that one is off. Off by default because it replaces what the user copied last.
+2. **When.** A notification arrives, or changes, with a code `findCode` accepts. It copies exactly as the button does: out of clipboard
+   history, the "Code copied" message, and cleared after 60 s. The notification and its button stay.
+3. **Never:**
+   - codes already in the tray when the feature starts, as after unlocking;
+   - phone notifications with low urgency. The daemon gives that to the older ones a phone sends again when it reconnects (spec 60, 1B notes);
+   - the same code again within 10 minutes (`RecentCodes` in `lib/copyCode.js`).
+4. **Known limits.** Phone Link's Silent switch also sets low urgency, so nothing is copied by itself while it's on. A phone app whose
+   notifications are silent on the phone isn't copied either. What was on the clipboard before isn't put back.
+5. **docs/install.md** has the phone steps one by one. The OnePlus, Oppo and Realme setting, and turning USB debugging off afterwards, come
+   from Velquo's guide (github.com/vsnthdev/Velquo, docs/sensitive-notifications.md) and weren't tested here.

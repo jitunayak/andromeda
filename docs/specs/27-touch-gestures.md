@@ -65,3 +65,7 @@ Checks: `tools/touch-swipe-test.js` (pure logic) and probe step `taskbar-swipe` 
 - **On an app icon**: a tap, a long press and a sideways drag behave as before. Only a mostly upward move past 16 px (1.5 times the sideways distance) becomes the swipe, and it cancels the tap.
 - **Two monitors**: a swipe on either bar opens the overview on both, as every other way in does. Travel comes from the monitor of the bar under the finger.
 - **Reduce Motion or animations off**: the overview still follows the finger, since the movement is the user's own. After release it uses the same setting-aware ease as the touchpad gesture.
+
+## *Rev 4* An icon's menu opens when the finger lifts (2026-12-31)
+Replaces "a long press calls `this.popupMenu()`" for taskbar app icons: the hold grows the icon, and lifting the finger opens the menu, so the same hold can
+become a drag. Empty space on the bar still opens its menu during the hold. See spec 63 Rev 3.

@@ -10,6 +10,7 @@ import {openUri} from '../../lib/openPhoneApp.js';
 import {PhoneDevices} from '../../lib/phoneDevices.js';
 import {PhoneDrives} from '../../lib/phoneDrives.js';
 import {PhonePairing, phoneView, pairingNotification} from '../../lib/phoneState.js';
+import {PhoneClipboard} from './clipboardSync.js';
 import {PhonePanel} from './panel.js';
 import {PhoneTaskbarButton} from './taskbarButton.js';
 import {PhoneService} from '../../lib/phoneService.js';
@@ -69,13 +70,18 @@ export const PhoneFeature = GObject.registerClass({
         });
         this._linkSignal = this.devices.connect('link-shared', (_devices, url) => openUri(url));
         this._serviceSignal = this._service.connect('changed', () => this._changed());
-        this._settings.connectObject('changed::phone-files-enabled', () => this._changed(), this);
+        const syncClipboard = () => this._service.setClipboardSync(this._settings.get_boolean('phone-clipboard-sync'));
+        this._settings.connectObject('changed::phone-files-enabled', () => this._changed(),
+            'changed::phone-clipboard-sync', syncClipboard, this);
+        this._clipboard = new PhoneClipboard(this.devices, this._settings);
+        this._clipboard.enable();
         const devices = this.devices;
         devices.enable().catch(error => {
             if (this.devices === devices)
                 console.warn(`andromeda: Phone Link devices: ${error.message}`);
         });
         this._service.enable();
+        syncClipboard();
         this._extension._features.get('notifications')?.setSectionsAddon(this);
         this._sessionChanged();
     }
@@ -310,6 +316,8 @@ export const PhoneFeature = GObject.registerClass({
         this._cancelUi();
         this._drives?.disable();
         this._drives = null;
+        this._clipboard?.disable();
+        this._clipboard = null;
         this._extension._features.get('notifications')?.setSectionsAddon(null);
         Main.sessionMode.disconnectObject(this);
         this._settings.disconnectObject(this);

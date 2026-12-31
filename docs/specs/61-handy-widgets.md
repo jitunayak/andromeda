@@ -334,7 +334,7 @@ part works without the parts after it.
 - **Units:** `<expr> <unit> in|to <unit>`. Length (mm, cm, m, km, in, ft, yd, mi), mass (g, kg, oz, lb),
   temperature (C, F, K; affine, not a ratio), volume (ml, l, tsp, tbsp, cup, fl oz, gal; US), speed
   (km/h, mph, m/s, knots), data (B, KB, MB, GB, TB decimal and KiB, MiB, GiB, TiB binary), time (s, min, h,
-  day, week). Full names and plurals parse too (`5 miles in km`). No currency (it would need the network).
+  day, week). Full names and plurals parse too (`5 miles in km`). No currency (it would need the network; app drawer search has it, spec 168).
 - **Sizes:** 2×1 shows the entry and result on one row; 4×2 and taller add the last three history lines
   (click one to put it back in the entry).
 - **Idle cost:** none.

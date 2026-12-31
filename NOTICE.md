@@ -48,7 +48,7 @@ Quick Share is a trademark of its respective owners; Swoop Share is not affiliat
 | Plymouth BGRT theme | `plymouth/andromeda.plymouth` adapts [`themes/bgrt/bgrt.plymouth.in`](https://gitlab.freedesktop.org/plymouth/plymouth/-/blob/main/themes/bgrt/bgrt.plymouth.in) as packaged in Fedora's `plymouth-theme-spinner-26.134.222-6.fc45`. | GPL-2.0-or-later, [Fedora package notice](https://packages.fedoraproject.org/pkgs/plymouth/plymouth-theme-spinner/), [license text](https://www.gnu.org/licenses/old-licenses/gpl-2.0.html) |
 | GTK 3 Adwaita | `lib/appWindowShape.js` uses header bar corner selector lists from [`gtk/theme/Adwaita/gtk-contained.css`](https://github.com/GNOME/gtk/blob/gtk-3-24/gtk/theme/Adwaita/gtk-contained.css) on `gtk-3-24`. | LGPL-2.1-or-later, GTK contributors, [license text](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html) |
 | [GNOME Project](https://www.gnome.org/) Adwaita icon paths | `lib/qsIconMotion.js`, its matching Quick Settings SVGs in `icons/`, and `lib/sliderIconMotion.js` use and adapt symbolic paths from [Adwaita Icon Theme](https://gitlab.gnome.org/GNOME/adwaita-icon-theme). | LGPL-3.0, [license text](https://www.gnu.org/licenses/lgpl-3.0.html) |
-| Screen saver tiles (spec 162) | `data/screen-saver/*.jpg`: small stills of the screen savers, made from changed versions of works by Luca Galuzzi ([Wan Caza dunes](https://commons.wikimedia.org/wiki/File:Libya_5230_Wan_Caza_Dunes_Luca_Galuzzi_2007.jpg)), Ravi Pinisetti ([Farm Fields of Munnar](https://commons.wikimedia.org/wiki/File:Farm_Fields_of_Munnar_(Unsplash).jpg)), John Fowler ([Arc of the Galaxy](https://commons.wikimedia.org/wiki/File:Arc_of_the_Galaxy_-_Flickr_-_snowpeak.jpg)), Sarah Stierch ([Seaside Beach](https://commons.wikimedia.org/wiki/File:Seaside_Beach_-_October_2022_-_Sarah_Stierch_05.webm)), Brody Wesner, Askaniy Anpilogov and Björn Jónsson ([Jupiter map](https://commons.wikimedia.org/wiki/File:Jupiter_map_by_Askaniy.jpg)), Solar System Scope and NASA. The downloaded pictures come with their own `CREDITS.md`. | `dunes.jpg` CC BY-SA 2.5; `jupiter.jpg` CC BY-SA 3.0; `mountains.jpg` CC BY 2.0; `seashore.jpg` and the clouds in `earth.jpg` CC BY 4.0; `galaxy.jpg` and `tea.jpg` CC0; `photos.jpg`, `drift.jpg` and `clothesline.jpg` CC BY-SA 4.0; the rest GPL-3.0-or-later |
+| Screen saver tiles (spec 162) | `data/screen-saver/*.jpg`: small stills of the screen savers, made from changed versions of works by Luca Galuzzi ([Wan Caza dunes](https://commons.wikimedia.org/wiki/File:Libya_5230_Wan_Caza_Dunes_Luca_Galuzzi_2007.jpg)), Eric Kilby ([Rolling Tuscan Hills](https://commons.wikimedia.org/wiki/File:Rolling_Tuscan_Hills.jpg), CC BY-SA 2.0), Chris Rycroft ([Redwood trees](https://commons.wikimedia.org/wiki/File:Redwood_trees_on_the_Boy_Scout_Tree_Trail_-_Flickr_-_chris.rycroft.jpg), CC BY 2.0), Ravi Pinisetti ([Farm Fields of Munnar](https://commons.wikimedia.org/wiki/File:Farm_Fields_of_Munnar_(Unsplash).jpg)), John Fowler ([Arc of the Galaxy](https://commons.wikimedia.org/wiki/File:Arc_of_the_Galaxy_-_Flickr_-_snowpeak.jpg)), Sarah Stierch ([Seaside Beach](https://commons.wikimedia.org/wiki/File:Seaside_Beach_-_October_2022_-_Sarah_Stierch_05.webm)), Brody Wesner, Askaniy Anpilogov and Björn Jónsson ([Jupiter map](https://commons.wikimedia.org/wiki/File:Jupiter_map_by_Askaniy.jpg)), Solar System Scope and NASA. The downloaded pictures come with their own `CREDITS.md`. | `dunes.jpg` CC BY-SA 2.5; `jupiter.jpg` CC BY-SA 3.0; `mountains.jpg` CC BY 2.0; `seashore.jpg` and the clouds in `earth.jpg` CC BY 4.0; `galaxy.jpg` and `tea.jpg` CC0; `photos.jpg` (Kilby, Galuzzi), `drift.jpg` (Galuzzi, Fowler, Stierch, Rycroft) and `clothesline.jpg` (all five) CC BY-SA 4.0; the rest GPL-3.0-or-later |
 | MobileSAM ONNX models (Acly/MobileSAM) | Downloaded `mobile_sam_image_encoder.onnx`, `sam_mask_decoder_single.onnx` | MIT, [model repository](https://huggingface.co/Acly/MobileSAM); upstream [MobileSAM](https://github.com/ChaoningZhang/MobileSAM) is Apache-2.0 |
 | PP-OCRv4 text detector (PaddleOCR, SWHL/RapidOCR) | Downloaded `ch_PP-OCRv4_det_infer.onnx` | Apache-2.0, [model repository](https://huggingface.co/SWHL/RapidOCR), [license text](lib/material-color-utilities/LICENSE) |
 | CLIP ViT-B/32 int8 vision model (OpenAI, Xenova) | Downloaded `clip-vit-base-patch32_vision_int8.onnx`; the category vectors in `magic-pointer-classes.json` were computed with CLIP (`openai/clip-vit-base-patch32`) | MIT, [model repository](https://huggingface.co/Xenova/clip-vit-base-patch32), [license text](https://github.com/openai/CLIP/blob/main/LICENSE) |
@@ -75,7 +75,8 @@ No Chromium browser or engine is bundled with Andromeda.
 
 Gemini, ChatGPT and Claude logos are trademarks of Google, OpenAI and Anthropic,
 respectively. The Local model icon is Andromeda's own. The SVGs for the three
-trademarks in `icons/assistants/` come from [Lobe Icons](https://github.com/lobehub/lobe-icons).
+trademarks in `icons/assistants/` come from [Lobe Icons](https://github.com/lobehub/lobe-icons)
+(MIT, Copyright (c) 2023 LobeHub).
 
 ### Local answers (downloaded at runtime)
 
@@ -418,22 +419,31 @@ The RPM installs those notices under its license directory.
 
 | Crate | Version | Declared license |
 |---|---|---|
+| aes | 0.8.4 | MIT OR Apache-2.0 |
+| anyhow | 1.0.104 | MIT OR Apache-2.0 |
 | asn1-rs | 0.7.2 | MIT OR Apache-2.0 |
 | asn1-rs-derive | 0.6.0 | MIT OR Apache-2.0 |
 | asn1-rs-impl | 0.2.0 | MIT/Apache-2.0 |
 | async-trait | 0.1.92 | MIT OR Apache-2.0 |
+| atomic-waker | 1.1.2 | Apache-2.0 OR MIT |
 | autocfg | 1.5.1 | Apache-2.0 OR MIT |
 | base64 | 0.23.1 | MIT OR Apache-2.0 |
 | bit-vec | 0.9.1 | Apache-2.0 OR MIT |
 | bitflags | 2.13.2 | MIT OR Apache-2.0 |
+| block-padding | 0.3.3 | MIT OR Apache-2.0 |
 | bumpalo | 3.20.4 | MIT OR Apache-2.0 |
 | bytes | 1.12.1 | MIT |
+| cbc | 0.1.2 | MIT OR Apache-2.0 |
 | cc | 1.11.2 | MIT OR Apache-2.0 |
 | cfg-if | 1.0.5 | MIT OR Apache-2.0 |
+| cipher | 0.4.4 | MIT OR Apache-2.0 |
+| cpufeatures | 0.2.17 | MIT OR Apache-2.0 |
+| crypto-common | 0.1.7 | MIT OR Apache-2.0 |
 | data-encoding | 2.11.1 | MIT |
 | der-parser | 10.0.0 | MIT OR Apache-2.0 |
 | deranged | 0.5.9 | MIT OR Apache-2.0 |
 | displaydoc | 0.2.7 | MIT OR Apache-2.0 |
+| either | 1.19.0 | MIT OR Apache-2.0 |
 | endi | 1.1.1 | MIT |
 | errno | 0.3.15 | MIT OR Apache-2.0 |
 | fastrand | 2.5.0 | Apache-2.0 OR MIT |
@@ -442,9 +452,19 @@ The RPM installs those notices under its license directory.
 | futures-io | 0.3.34 | MIT OR Apache-2.0 |
 | futures-task | 0.3.34 | MIT OR Apache-2.0 |
 | futures-util | 0.3.34 | MIT OR Apache-2.0 |
+| generic-array | 0.14.7 | MIT |
 | getrandom | 0.2.17 | MIT OR Apache-2.0 |
 | getrandom | 0.4.3 | MIT OR Apache-2.0 |
 | hex | 0.4.3 | MIT OR Apache-2.0 |
+| http | 1.5.0 | MIT OR Apache-2.0 |
+| http-body | 1.1.0 | MIT |
+| http-body-util | 0.1.5 | MIT |
+| httparse | 1.10.1 | MIT OR Apache-2.0 |
+| httpdate | 1.0.3 | MIT OR Apache-2.0 |
+| hyper | 1.12.0 | MIT |
+| hyper-util | 0.1.21 | MIT |
+| inout | 0.1.4 | MIT OR Apache-2.0 |
+| itertools | 0.15.0 | MIT OR Apache-2.0 |
 | itoa | 1.0.19 | MIT OR Apache-2.0 |
 | js-sys | 0.3.107 | MIT OR Apache-2.0 |
 | lazy_static | 1.5.1 | MIT OR Apache-2.0 |
@@ -467,6 +487,8 @@ The RPM installs those notices under its license directory.
 | pin-project-lite | 0.2.17 | Apache-2.0 OR MIT |
 | powerfmt | 0.2.1 | MIT OR Apache-2.0 |
 | proc-macro2 | 1.0.107 | MIT OR Apache-2.0 |
+| prost | 0.14.6 | Apache-2.0 |
+| prost-derive | 0.14.6 | Apache-2.0 |
 | quote | 1.0.47 | MIT OR Apache-2.0 |
 | r-efi | 6.0.0 | MIT OR Apache-2.0 OR LGPL-2.1-or-later |
 | rcgen | 0.14.10 | MIT OR Apache-2.0 |
@@ -486,6 +508,7 @@ The RPM installs those notices under its license directory.
 | shlex | 2.0.1 | MIT OR Apache-2.0 |
 | signal-hook-registry | 1.4.8 | MIT OR Apache-2.0 |
 | slab | 0.4.12 | MIT |
+| smallvec | 1.16.6 | MIT OR Apache-2.0 |
 | socket2 | 0.6.5 | MIT OR Apache-2.0 |
 | subtle | 2.6.1 | BSD-3-Clause |
 | syn | 2.0.119 | MIT OR Apache-2.0 |
@@ -506,11 +529,15 @@ The RPM installs those notices under its license directory.
 | tracing-core | 0.1.36 | MIT |
 | tracing-journald | 0.3.2 | MIT |
 | tracing-subscriber | 0.3.23 | MIT |
+| try-lock | 0.2.5 | MIT |
+| typenum | 1.20.1 | MIT OR Apache-2.0 |
 | uds_windows | 1.2.1 | MIT |
 | unicode-ident | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 |
 | untrusted | 0.9.0 | ISC |
 | uuid | 1.29.2 | Apache-2.0 OR MIT |
 | valuable | 0.1.1 | MIT |
+| version_check | 0.9.5 | MIT/Apache-2.0 |
+| want | 0.3.2 | MIT |
 | wasi | 0.11.1+wasi-snapshot-preview1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
 | wasm-bindgen | 0.2.130 | MIT OR Apache-2.0 |
 | wasm-bindgen-macro | 0.2.130 | MIT OR Apache-2.0 |

@@ -665,6 +665,7 @@ const {DesktopFeature: Host, PROPERTIES_LAUNCH, setShellVariant} = new Function(
     class { finishFullscreen() {} finishAll() {} }, monitorForIconRect, window => window.eligible !== false, physicalPixelNudge,
     appLauncherName, planAppFiles, desktopComputerIcon, (actor, reactive) => { actor.reactive = reactive; }, st.Widget, st.Icon, () => null);
 Host.prototype._wallpaperGlass = {setMonitor() {}, destroy() {}};
+Host.prototype._widgetGlass = {setMonitor() {}, sync() {}, destroy() {}};
 const Item = new Function('GObject', 'St', 'Clutter', 'DND', 'global', 'accessible', 'unit', 'guardAppDrag', 'watchAppIdentity', 'addIconGrow',
     `${new TextDecoder().decode(root.resolve_relative_path('lib/widgetDrag.js').load_contents(null)[1])
         .replace(/^import[^;]+;\n/gmu, '').replaceAll('export ', '')}
@@ -1110,11 +1111,11 @@ workArea = null;
         .replace('export class', 'return class'))(isUserSession, {PRIORITY_DEFAULT_IDLE: 0, SOURCE_REMOVE: false,
         idle_add(_priority, callback) { refreshes.push(callback); return refreshes.length; }});
     let begins = 0, cancelled = 0, ends = 0, builds = 0;
-    const DrawerButton = new Function('GObject', 'St', 'Clutter', 'DND', 'Main', 'guardAppDrag',
+    const DrawerButton = new Function('GObject', 'St', 'Clutter', 'DND', 'Main', 'guardAppDrag', 'holdToDrag',
         drawerSource.slice(drawerSource.indexOf('const DrawerAppButton'), drawerSource.indexOf('export class AppDrawerFeature')) +
         '\nreturn DrawerAppButton;')({registerClass: klass => klass}, st, {...clutter, LongPressGesture: Signals},
         {...dnd, makeDraggable: actor => new Signals({actor, _onEvent() {}})},
-        {overview: {beginItemDrag() { begins++; }, cancelledItemDrag() { cancelled++; }, endItemDrag() { ends++; }}}, guardAppDrag);
+        {overview: {beginItemDrag() { begins++; }, cancelledItemDrag() { cancelled++; }, endItemDrag() { ends++; }}}, guardAppDrag, () => {});
     const taskbar = {syncVisibility() {}, clearDropTargets() {}};
     const drawer = {_enabled: true, _taskbar: taskbar, close() { this.closed = true; },
         _gridEntries: [], _beginGridDrag: DrawerHost.prototype._beginGridDrag, _endGridDrag: DrawerHost.prototype._endGridDrag,

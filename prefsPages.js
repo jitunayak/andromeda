@@ -275,11 +275,15 @@ export class PreferencesPages {
             this._switch(settings, 'files-folder-sizes-enabled', 'Folder sizes',
                 'Show folder sizes in list view'),
         ]));
+        const autoCopy = this._switch(settings, 'notification-auto-copy-code', 'Copy codes automatically',
+            'Copies a new sign-in code when it arrives, replacing what you copied last');
+        settings.bind('notification-copy-code', autoCopy, 'sensitive', Gio.SettingsBindFlags.GET);
         page.add(this._group('Notifications', [
             this._switch(settings, 'notification-history-enabled', 'Notification history',
                 'Keeps the last 7 days on this computer, without sign-in codes it recognizes. Turning it off deletes them'),
             this._switch(settings, 'notification-copy-code', 'Copy button for codes',
                 'Adds a button that copies sign-in codes from texts and emails'),
+            autoCopy,
             this._switch(settings, 'ready-notifications-block-enabled', 'Block “is ready” notifications',
                 'GNOME’s notice when an app in the background finishes opening or wants attention'),
             this._switch(settings, 'drive-health-notifications-enabled', 'Drive health',
@@ -432,7 +436,9 @@ export class PreferencesPages {
         row.connect('destroy', () => settings.disconnect(id));
         row.add_suffix(scale);
         row.activatable_widget = scale;
-        const group = this._group('Liquid glass', [enabled, row], 'Experimental. Needs Frosted glass.');
+        const widgets = this._switch(settings, 'widget-glass-enabled', 'Glass widgets',
+            'Widgets on the desktop show the blurred wallpaper behind them');
+        const group = this._group('Liquid glass', [enabled, row, widgets], 'Experimental. Needs Frosted glass.');
         settings.bind('liquid-glass-enabled', row, 'sensitive', Gio.SettingsBindFlags.GET);
         settings.bind('frosted-glass-enabled', group, 'sensitive', Gio.SettingsBindFlags.GET);
         return group;
@@ -485,6 +491,8 @@ export class PreferencesPages {
             this._createTranslationVoicesRow(page),
             this._switch(settings, 'drawer-calculator', 'Calculator in search',
                 'Answers math and unit conversions. Nothing is sent online.'),
+            this._switch(settings, 'drawer-currency', 'Currencies in search',
+                'Converts money. Downloads exchange rates, but never sends what you type.'),
             this._switch(settings, 'drawer-time', 'Time zones in search',
                 'Shows the time in a city and converts times. Nothing is sent online.'),
             this._switch(settings, 'drawer-weather', 'Weather in search',
@@ -881,6 +889,8 @@ export class PreferencesPages {
             'Battery and notifications from your Android phone', [
                 this._switch(settings, 'phone-files-enabled', "Show my phone's files in Files",
                     "Your phone appears in Files while it's connected"),
+                this._switch(settings, 'phone-clipboard-sync', 'Sync clipboard',
+                    'Text you copy here can be pasted on your phone. To paste text from your phone here, tap Send clipboard in KDE Connect.'),
             ]);
         if (!this._checks.phone.available)
             expander.subtitle = this._checks.phone.reason;

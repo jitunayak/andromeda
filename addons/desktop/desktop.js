@@ -61,6 +61,7 @@ import {DesktopDragSurface} from '../../lib/desktopDragSurface.js';
 import {glassFor, registerGlassProvider, unregisterGlassProvider} from '../../lib/glassRegistration.js';
 import {IconLensEffect} from '../../lib/iconLens.js';
 import {WallpaperGlass} from '../../lib/wallpaperGlass.js';
+import {WidgetGlass} from '../../lib/widgetGlass.js';
 import {showBadgeShapes, showClockFaces, showWidgetPicker} from './widgetPicker.js';
 import {motionTime, easeActor, STANDARD, STANDARD_ACCELERATE, EMPHASIZED_DECELERATE} from '../../lib/motion.js';
 import {DesktopSnackbar} from '../../features/desktopSnackbar.js';
@@ -790,6 +791,7 @@ class DesktopItem extends St.Widget {
         for (const [actor, b] of [[this._content, layout.card], [this._surface, layout.surface],
             [this._focusRing, layout.ring]])
             actor.allocate(new Clutter.ActorBox({x1: b.x, y1: b.y, x2: b.x + b.width, y2: b.y + b.height}));
+        this._glassPlate?.allocate(this._content.allocation);
         if (this._frame?.get_parent() === this)
             this._frame.allocate(new Clutter.ActorBox({x1: 0, y1: 0, x2: w, y2: h}));
     }
@@ -911,6 +913,9 @@ export class DesktopFeature {
         this._group.add_child(this._layer);
         this._glass = registerGlassProvider(update => update(this._wallpaperGlass,
             () => this._wallpaperGlass.config(() => this._syncLenses())));
+        this._widgetGlass = new WidgetGlass(this._settings, this._group,
+            () => [...this._actors.values()].filter(actor => actor.item.type === 'widget'));
+        this._group.set_child_above_sibling(this._layer, null);
         this._outline = accessible(new St.Widget({style_class: 'andromeda-desktop-drop', visible: false}));
         this._layer.add_child(this._outline);
         // Clutter can explicitly focus a hidden actor. Keeping it hidden also
@@ -2170,6 +2175,7 @@ export class DesktopFeature {
         this._area = g.area;
         this._areaMonitor = g.monitor;
         this._wallpaperGlass.setMonitor(g.monitor);
+        this._widgetGlass.setMonitor(g.monitor);
         this._gridColumns = g.columns;
         this._gridRows = g.rows;
         this._syncVisible();
@@ -2232,6 +2238,8 @@ export class DesktopFeature {
                 this._layer.add_child(actor);
             }
             this._syncPinned(actor);
+            if (item.type === 'widget')
+                this._widgetGlass.sync(actor);
             if (this._exportDrag?.items.includes(item))
                 actor.opacity = 0;
             const [w, h] = spans(item);
@@ -6359,6 +6367,8 @@ export class DesktopFeature {
         if (this._glass)
             unregisterGlassProvider(this._glass);
         this._glass = null;
+        this._widgetGlass?.destroy();
+        this._widgetGlass = null;
         this._layer?.destroy();
         this._wallpaperGlass?.destroy();
         this._wallpaperGlass = null;

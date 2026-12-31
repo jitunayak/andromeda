@@ -106,6 +106,30 @@ impl Connect {
         self.persist_features(features)
     }
 
+    #[zbus(property)]
+    fn clipboard_sync(&self) -> bool {
+        self.state.clipboard_sync
+    }
+
+    #[zbus(property)]
+    async fn set_clipboard_sync(
+        &mut self,
+        enabled: bool,
+        #[zbus(header)] header: Option<zbus::message::Header<'_>>,
+        #[zbus(connection)] connection: &Connection,
+    ) -> fdo::Result<()> {
+        self.callers
+            .authorize_shell(connection, header.as_ref())
+            .await?;
+        if self.state.clipboard_sync != enabled {
+            let mut next = self.state.clone();
+            next.clipboard_sync = enabled;
+            self.state = self.store.save(&next).map_err(|_| storage_error())?;
+            self.configuration.send_replace(self.state.clone());
+        }
+        Ok(())
+    }
+
     async fn enable_feature(
         &mut self,
         feature: String,

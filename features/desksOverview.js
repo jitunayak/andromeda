@@ -35,6 +35,7 @@ import {addIdleWarmup, warmStyleSlice, WarmupOrder} from '../lib/styleWarmup.js'
 import {isUserSession} from '../lib/sessionMode.js';
 import {RoundedBoxClip} from '../lib/roundedClip.js';
 import {setTimelineBezier} from '../lib/easing.js';
+import {holdScale, stripTouchIntent} from '../lib/holdDrag.js';
 import {glassFor, registerGlassProvider, unregisterGlassProvider} from '../lib/glassRegistration.js';
 import {addWallpaperBlur, DESKS_SIGMA} from '../lib/wallpaperBlur.js';
 import {PowerSaverWatch} from '../lib/powerSaver.js';
@@ -2894,7 +2895,8 @@ export class DesksOverview {
             this._windowDrags.has(preview))
             return;
         const draggable = preview._draggable;
-        const data = {draggable, opacity: draggable._dragActorOpacity, maxSize: draggable._dragActorMaxSize, drag: null};
+        const data = {draggable, opacity: draggable._dragActorOpacity, maxSize: draggable._dragActorMaxSize, drag: null,
+            hold: preview.get_actions().find(action => action instanceof Clutter.LongPressGesture), lift: null};
         this._windowDrags.set(preview, data);
         draggable._dragActorOpacity = undefined;
         draggable._dragActorMaxSize = undefined;
@@ -2910,15 +2912,71 @@ export class DesksOverview {
             !(this._deskDrag || this._gesture || this._adjustment.gestureInProgress ||
                 this._controls._workspacesDisplay._gestureActive ||
                 this._scroll.get_transition('value') || this._workspaceScrollLocked), this);
+        // Shell's own long press, which already leaves the drag gesture running.
+        data.hold.required_button = Clutter.BUTTON_PRIMARY;
+        data.hold.connectObject('recognize', () => this._liftWindow(preview, data),
+            'end', () => this._lowerWindow(preview, data), 'cancel', () => this._lowerWindow(preview, data), this);
+        // Connected after Shell's handler, so the dragged window has its place and size by now.
+        draggable.startGesture.connectObject('recognize', () => {
+            if (data.drag && draggable._dragActor)
+                this._moveWindowDrag(data, {dragActor: draggable._dragActor, x: draggable._dragX, y: draggable._dragY});
+        }, this);
         preview.connectObject('drag-begin', () => this._beginWindowDrag(preview, data),
             'drag-cancelled', () => this._endWindowDrag(data),
             'drag-end', () => this._endWindowDrag(data),
             'destroy', () => {
+                data.lift = null;
+                data.hold.disconnectObject(this);
                 this._endWindowDrag(data);
                 delete draggable._updateCursor;
                 draggable.startGesture.disconnectObject(this);
                 this._windowDrags.delete(preview);
             }, this);
+    }
+
+    // A window held still grows around the pointer, so it shows that it can be moved before it is.
+    _liftWindow(preview, data) {
+        if (!this._enabled || preview.inDrag || !preview.has_allocation() || !Main.overview.visibleTarget ||
+            this._adjustment.value !== 1 || this._closing)
+            return;
+        const {width, height} = preview;
+        const [ok, localX, localY] = preview.transform_stage_point(...data.hold.get_point_event(-1).get_coords());
+        if (!ok || width <= 0 || height <= 0)
+            return;
+        if (data.lift) {
+            // Caught on its way back. A new record keeps the old motion's end from resetting it.
+            data.lift = {...data.lift};
+        } else {
+            data.lift = {pivot: preview.get_pivot_point(), above: preview.get_next_sibling()};
+            preview.get_parent().set_child_above_sibling(preview, null);
+        }
+        preview.set_pivot_point(Math.clamp(localX / width, 0, 1), Math.clamp(localY / height, 0, 1));
+        const scale = holdScale(width, height, unit());
+        this._easeDrag(preview, {scale_x: scale, scale_y: scale}, 150);
+    }
+
+    _lowerWindow(preview, data) {
+        const {lift} = data;
+        if (!lift || preview.inDrag)
+            return;
+        easeActor(preview, {scale_x: 1, scale_y: 1, duration: this._dragDuration(200), onStopped: () => {
+            if (data.lift === lift)
+                this._resetWindowLift(preview, data);
+        }});
+    }
+
+    _resetWindowLift(preview, data) {
+        const {lift} = data;
+        if (!lift)
+            return;
+        data.lift = null;
+        preview.remove_transition('scale-x');
+        preview.remove_transition('scale-y');
+        preview.set_scale(1, 1);
+        preview.set_pivot_point(...lift.pivot);
+        const parent = preview.get_parent();
+        if (lift.above && parent && lift.above.get_parent() === parent)
+            parent.set_child_below_sibling(preview, lift.above);
     }
 
     _windowDragDistance(rects, x, y) {
@@ -2930,6 +2988,9 @@ export class DesksOverview {
 
     _beginWindowDrag(preview, data) {
         this._endWindowDrag(data);
+        // Shell measures the window next. It gets the resting size, and the drag starts at the grown one.
+        const lift = data.lift ? preview.scale_x : 1;
+        this._resetWindowLift(preview, data);
         if (!this._enabled)
             return;
         const boxes = [...this._thumbnails.keys()].filter(box => box.mapped);
@@ -2953,7 +3014,7 @@ export class DesksOverview {
         const nearest = rects.length ? rects.reduce((a, b) => this._windowDragDistance([a], startX, startY) <=
             this._windowDragDistance([b], startX, startY) ? a : b) : null;
         const drag = data.drag = {startX, startY, stripY: Math.max(...rects.map(rect => rect.y2)), rects, nearest,
-            startDistance: this._windowDragDistance(rects, startX, startY), baseline: null, refused: false,
+            startDistance: this._windowDragDistance(rects, startX, startY), baseline: null, refused: false, lift,
             monitor: {dragMotion: event => {
                 if (!this._enabled || data.drag !== drag || draggable._animationInProgress || event.source !== preview ||
                     event.dragActor !== draggable._dragActor)
@@ -3048,7 +3109,7 @@ export class DesksOverview {
 
     _moveWindowDrag(data, event) {
         const {draggable, drag} = data;
-        if (!drag.nearest)
+        if (!drag.nearest && drag.lift === 1)
             return;
         const actor = event.dragActor;
         // Stock emits drag-begin BEFORE it reparents the actor and sets its scale
@@ -3061,13 +3122,13 @@ export class DesksOverview {
                 return;
             drag.baseline = {scaleX: actor.scale_x, scaleY: actor.scale_y, transX, transY,
                 offsetX: draggable._dragOffsetX + transX, offsetY: draggable._dragOffsetY + transY,
-                target: Math.min(1, drag.nearest.width / width, drag.nearest.height / height)};
+                target: drag.nearest ? Math.min(1, drag.nearest.width / width, drag.nearest.height / height) : drag.lift};
         }
-        const progress = drag.startY > drag.stripY
+        const progress = !drag.nearest ? 0 : drag.startY > drag.stripY
             ? (drag.startY - event.y) / (drag.startY - drag.stripY)
             : drag.startDistance > 0 ? 1 - this._windowDragDistance(drag.rects, event.x, event.y) / drag.startDistance : 1;
         const base = drag.baseline;
-        const scale = 1 + (base.target - 1) * Math.clamp(progress, 0, 1);
+        const scale = drag.lift + (base.target - drag.lift) * Math.clamp(progress, 0, 1);
         actor.set_scale(base.scaleX * scale, base.scaleY * scale);
         // As in DND._updateActorPosition: scale the original grab offset, keeping
         // the actor's translation separate so the grabbed spot stays at the pointer.
@@ -4196,6 +4257,9 @@ export class DesksOverview {
     _restoreWindowDrags() {
         for (const [preview, data] of this._windowDrags) {
             this._endWindowDrag(data);
+            data.hold.disconnectObject(this);
+            data.hold.required_button = 0;
+            this._resetWindowLift(preview, data);
             preview.disconnectObject(this);
             data.draggable.startGesture.disconnectObject(this);
             delete data.draggable._updateCursor;
@@ -4246,7 +4310,8 @@ export class DesksOverview {
                     x >= a.x1 && x <= a.x2 && y >= a.y1 && y <= a.y2);
                 if (thumbnail) {
                     this._deskDrag = {box, thumbnail, start: coords, touchSlot: event.get_event_sequence()?.get_slot(),
-                        device: event.get_source_device(), started: false, phase: 'press', edge: 0};
+                        device: event.get_source_device(), started: false, phase: 'press', edge: 0, last: coords, actions: []};
+                    this._armDeskHold(this._deskDrag);
                 }
                 break;
             }
@@ -4266,10 +4331,26 @@ export class DesksOverview {
         }
         if (motion) {
             const coords = event.get_coords();
+            drag.last = coords;
+            if (drag.phase === 'scroll') {
+                this._scrollStripByTouch(drag, event);
+                return Clutter.EVENT_STOP;
+            }
             if (!drag.started) {
+                const dx = coords[0] - drag.start[0], dy = coords[1] - drag.start[1];
                 const threshold = St.Settings.get().drag_threshold * unit();
-                if (Math.hypot(coords[0] - drag.start[0], coords[1] - drag.start[1]) < threshold)
+                if (Math.hypot(dx, dy) < threshold)
                     return Clutter.EVENT_PROPAGATE;
+                // A finger that moves before the hold scrolls a strip that doesn't fit, or leaves the overview.
+                const intent = touch ? stripTouchIntent(dx, dy, this._strips.get(drag.box).max > 0.5) : 'drag';
+                if (intent === 'swipe') {
+                    this._cancelDeskDrag(true);
+                    return Clutter.EVENT_PROPAGATE;
+                }
+                if (intent === 'scroll') {
+                    this._startStripTouch(drag, event);
+                    return Clutter.EVENT_STOP;
+                }
                 if (!this._canDragDesk() || !this._startDeskDrag(drag)) {
                     this._cancelDeskDrag(true);
                     return Clutter.EVENT_PROPAGATE;
@@ -4281,13 +4362,87 @@ export class DesksOverview {
             return Clutter.EVENT_STOP;
         }
         if (release) {
+            if (drag.phase === 'scroll') {
+                this._endStripTouch(drag, event);
+                return Clutter.EVENT_PROPAGATE;
+            }
             if (drag.started) {
                 this._dropDeskDrag(drag);
                 return Clutter.EVENT_STOP;
             }
-            this._deskDrag = null;
+            this._cancelDeskDrag(true);
         }
         return drag.started ? Clutter.EVENT_STOP : Clutter.EVENT_PROPAGATE;
+    }
+
+    // Holding a desk still lifts it, so it shows that it can be moved before it is.
+    _armDeskHold(drag) {
+        drag.hold = GLib.timeout_add(GLib.PRIORITY_DEFAULT,
+            global.stage.get_context().get_settings().long_press_duration, () => {
+                drag.hold = 0;
+                drag.start = drag.last;
+                if (this._deskDrag === drag && (!this._canDragDesk() || !this._startDeskDrag(drag)))
+                    this._cancelDeskDrag(true);
+                return GLib.SOURCE_REMOVE;
+            });
+    }
+
+    _clearDeskHold(drag) {
+        if (drag.hold)
+            GLib.source_remove(drag.hold);
+        drag.hold = 0;
+    }
+
+    _inhibitDeskClicks(drag) {
+        drag.signals = new TransientSignalHolder(drag.box);
+        const inhibitClicks = actor => {
+            for (const action of actor.get_actions()) {
+                if (action instanceof Clutter.ClickGesture) {
+                    drag.actions.push({actor, action, enabled: action.enabled});
+                    action.enabled = false;
+                    actor.connectObject('destroy', () => {
+                        drag.actions = drag.actions.filter(record => record.actor !== actor);
+                    }, drag.signals);
+                }
+            }
+            for (const child of actor.get_children())
+                inhibitClicks(child);
+        };
+        inhibitClicks(drag.box);
+    }
+
+    _startStripTouch(drag, event) {
+        this._clearDeskHold(drag);
+        const strip = this._strips.get(drag.box);
+        strip.adjustment.remove_transition('value');
+        drag.phase = 'scroll';
+        drag.offset = strip.offset;
+        drag.scale = drag.box.get_transformed_size()[0] / drag.box.width || 1;
+        // From here, not from the press, so the strip doesn't jump by the threshold.
+        drag.start = drag.last;
+        drag.samples = [[event.get_time(), drag.last[0]]];
+        this._inhibitDeskClicks(drag);
+        this._hoverThumbnails(drag.box, null);
+    }
+
+    _scrollStripByTouch(drag, event) {
+        const time = event.get_time();
+        drag.samples.push([time, drag.last[0]]);
+        while (drag.samples.length > 2 && drag.samples[0][0] < time - 100)
+            drag.samples.shift();
+        this._setStrip(drag.box, this._strips.get(drag.box), drag.offset - (drag.last[0] - drag.start[0]) / drag.scale);
+    }
+
+    // The strip coasts on for a moment, as far as the finger was fast.
+    _endStripTouch(drag, event) {
+        const [time, x] = drag.samples[0];
+        const elapsed = event.get_time() - time;
+        const {box, last, scale} = drag;
+        this._cancelDeskDrag(true);
+        if (elapsed > 0 && elapsed < 200 && this._dragDuration(1)) {
+            const strip = this._strips.get(box);
+            this._easeStrip(box, strip, strip.offset - (last[0] - x) / elapsed / scale * 150);
+        }
     }
 
     _startDeskDrag(drag) {
@@ -4317,27 +4472,14 @@ export class DesksOverview {
         drag.grab = global.stage.grab(box);
         if (!drag.grab)
             return false;
+        this._clearDeskHold(drag);
         drag.started = true;
         drag.phase = 'drag';
         const [, x] = box.transform_stage_point(...drag.start);
+        drag.pointerX = x;
         drag.pointerOffset = drag.slot.center - strip.offset - x;
         drag.pivot = thumbnail.get_pivot_point();
-        drag.actions = [];
-        drag.signals = new TransientSignalHolder(box);
-        const inhibitClicks = actor => {
-            for (const action of actor.get_actions()) {
-                if (action instanceof Clutter.ClickGesture) {
-                    drag.actions.push({actor, action, enabled: action.enabled});
-                    action.enabled = false;
-                    actor.connectObject('destroy', () => {
-                        drag.actions = drag.actions.filter(record => record.actor !== actor);
-                    }, drag.signals);
-                }
-            }
-            for (const child of actor.get_children())
-                inhibitClicks(child);
-        };
-        inhibitClicks(box);
+        this._inhibitDeskClicks(drag);
         // A single viewport clips translations as well as the allocated slots. Per-actor
         // clips would travel with each thumbnail and cut a sliding desk at its old edge.
         drag.children = box.get_children();
@@ -4355,7 +4497,16 @@ export class DesksOverview {
         this._clipStrip(box, strip);
         for (const child of drag.layer.get_children())
             child.allocate(allocations.get(child));
-        drag.layer.set_child_above_sibling(thumbnail, null);
+        // The other desks' glass is painted behind the whole strip. The lifted one passes over their windows, so it needs
+        // a surface of its own in front of them: a layer that glass can be painted for, or its solid color without glass.
+        drag.lift = new ThumbnailDragLayer();
+        drag.layer.add_child(drag.lift);
+        drag.lift.allocate(boxAt(0, 0, box.allocation.get_width(), box.allocation.get_height()));
+        drag.layer.remove_child(thumbnail);
+        drag.lift.add_child(thumbnail);
+        thumbnail.allocate(allocations.get(thumbnail));
+        thumbnail.add_style_class_name(`${PREFIX}-thumbnail-lifted`);
+        this._syncGlass();
         drag.layer.set_child_above_sibling(this._names.get(thumbnail).button, null);
         thumbnail.set_pivot_point(0.5, 0.5);
         this._easeDrag(thumbnail, {scale_x: 1.08, scale_y: 1.08}, 150);
@@ -4454,6 +4605,7 @@ export class DesksOverview {
     }
 
     _releaseDeskDragInput(drag) {
+        this._clearDeskHold(drag);
         if (drag.edge)
             GLib.source_remove(drag.edge);
         drag.edge = 0;
@@ -4469,11 +4621,13 @@ export class DesksOverview {
         this._releaseDeskDragInput(drag);
         drag.signals?.destroy();
         drag.signals = null;
-        if (!drag.started || drag.box === destroyedBox)
+        if (drag.box === destroyedBox)
             return;
         for (const {action, enabled} of drag.actions)
             action.enabled = enabled;
         drag.actions = [];
+        if (!drag.started)
+            return;
         for (const slot of drag.slots) {
             const actor = slot.actor;
             if (!this._names.has(actor))
@@ -4488,15 +4642,20 @@ export class DesksOverview {
             }
         }
         if (drag.layer) {
+            this._glass.update?.(drag.lift, null);
             for (const [index, child] of drag.children.entries()) {
-                if (child.get_parent() !== drag.layer)
+                const parent = child.get_parent();
+                if (parent !== drag.layer && parent !== drag.lift)
                     continue;
-                drag.layer.remove_child(child);
+                parent.remove_child(child);
                 drag.box.add_child(child);
                 drag.box.set_child_at_index(child, index);
             }
+            if (this._names.has(drag.thumbnail))
+                drag.thumbnail.remove_style_class_name(`${PREFIX}-thumbnail-lifted`);
             destroyFromStockParent(drag.layer);
-            drag.layer = null;
+            drag.layer = drag.lift = null;
+            this._syncGlass();
         }
         if (drag.snap) {
             drag.box._indicator.remove_transition('opacity');
@@ -4848,7 +5007,8 @@ export class DesksOverview {
         const drag = this._deskDrag?.box === actor ? this._deskDrag : null;
         const nameCards = new Map();
         if (drag?.layer) {
-            drag.layer.allocate(boxAt(0, 0, actor.allocation.get_width(), actor.allocation.get_height()));
+            for (const layer of [drag.layer, drag.lift])
+                layer?.allocate(boxAt(0, 0, actor.allocation.get_width(), actor.allocation.get_height()));
             if (viewport)
                 drag.layer.set_clip(left, -8 * s, right - left, drag.bottom + 16 * s);
         } else if (viewport) {
@@ -5080,8 +5240,10 @@ export class DesksOverview {
             easeAdjustment(data.growth, target, {duration: editing ? 0 : this._dragDuration(target ? 150 : 100)},
                 EMPHASIZED_DECELERATE);
         }
+        // A lifted desk's name passes over other names, so its pill is solid.
+        const lifted = dragging && this._deskDrag.thumbnail === data.thumbnail;
         // Editing can begin or end with the adjustment already at its target.
-        data.row.syncGrowth(data.growth.value, data.active, editing);
+        data.row.syncGrowth(data.growth.value, data.active || lifted, editing);
     }
 
     _syncActiveName(data) {
@@ -5392,8 +5554,9 @@ export class DesksOverview {
             actors.push(...box._thumbnails);
         const hosts = new Map([...this._glassHosts.keys()].map(host => [host, []]));
         for (const actor of actors) {
-            let host = actor;
-            while (host && host.get_parent() !== Main.layoutManager.overviewGroup)
+            const lift = this._deskDrag?.lift;
+            let host = lift?.contains(actor) ? lift : actor;
+            while (host && host !== lift && host.get_parent() !== Main.layoutManager.overviewGroup)
                 host = host.get_parent();
             if (!host)
                 continue;
@@ -5409,8 +5572,13 @@ export class DesksOverview {
                 this._glassHosts.set(host, sources);
                 effect.setSources(sources);
             } else if (sources.length) {
-                update(host, () => ({sources, liquidOnly: true, lifetime: host, wallpaper: true,
-                    captureBounds: () => ({x: 0, y: 0, width: global.stage.width, height: global.stage.height}),
+                const {lift, box} = this._deskDrag ?? {};
+                // Over the wallpaper one capture serves every desk. Over other desks it has to follow what passes behind.
+                const bounds = host === lift ? () => {
+                    const {origin, size} = box.get_transformed_extents();
+                    return {x: origin.x, y: origin.y, width: size.width, height: size.height};
+                } : () => ({x: 0, y: 0, width: global.stage.width, height: global.stage.height});
+                update(host, () => ({sources, liquidOnly: true, lifetime: host, wallpaper: host !== lift, captureBounds: bounds,
                     onAttach: () => this._glassHosts.set(host, sources), onDetach: () => this._glassHosts.delete(host)}));
             }
         }

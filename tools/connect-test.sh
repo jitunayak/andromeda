@@ -228,6 +228,8 @@ if [[ $1 == --phone-stage ]]; then
         local trust_file="$connect_data/andromeda/connect/devices/${device##*/}.json"
         [[ $(stat -c %a "$trust_file") == 600 ]]
         [[ $(stat -c %a "$(dirname "$trust_file")") == 700 ]]
+        # KDE Connect ignores a new connection from the same device for a second.
+        sleep 2
         stop_connect
         start_connect
         ccall "$iface.Refresh" >/dev/null

@@ -8,7 +8,7 @@ drag-out) → 10 (current taskbar/drawer revisions) → 12 (current overview rev
 13/22 (Magic Pointer and vision) → 07 (login screen/GDM).
 Spec 09 now retains only the administrator helper and extension packaging; settings stay
 in the extension preferences (`prefs.js` + `prefsPages.js`, opened through Extension Manager).
-Spec 25 (shade reveal) is **restored** (2026-11-06): timed reveals for top bar menus; 3- and 4-finger swipes follow the fingers on the tray and Quick Settings.
+Spec 25 (shade reveal) is **restored** (2026-11-06): timed reveals for top bar menus; 3- and 4-finger swipes follow the fingers on the tray and Quick Settings. Since 2026-12-31 a mouse or finger drags them in and out too, and closes the Phone Link panel.
 Spec 11 (window layout menu) is **removed**; spec 26 (hot corners) is **removed** again (Rev 3, 2026-11-18; it was back as Rev 1-2 on 2026-11-17) (19, themed icons, is back as Rev 3 on 2026-11-11);
 their files retain historical designs, not live work. Quarter tiling lives in spec 21.
 Spec 10's taskbar blur/wallpaper clone, floating blurred pill and curved taskbar corners
@@ -162,6 +162,10 @@ GNOME, Material, public videos and help pages); never a local copy of a propriet
 [Spec 166](166-notch.md) (2026-12-29, user lifted the freeze for this one) keeps the top bar clear of a MacBook's notch when Asahi shows it. Check: `gjs -m tools/notch-test.js`.
 
 [Spec 167](167-settings-backup.md) (2026-12-30, user lifted the freeze for this one) backs up settings, the home screen, shortcuts, app order and Quick Settings tiles to a file and restores them, from About. Check: `gjs -m tools/settings-backup-test.js`, `PROBE_STEPS=desktopBackup`.
+
+[Spec 169](169-phone-clipboard.md) (2026-12-31, user lifted the freeze for this one) shares copied text with a paired phone, off by default. Check: `gjs -m tools/phone-clipboard-test.js`, `PROBE_STEPS=phoneClipboard`, `tools/connect-test.sh`.
+
+[Spec 168](168-drawer-currency.md) (2026-12-31, user lifted the freeze for this one) converts currencies in app drawer search with daily rates from Frankfurter. Check: `gjs -m tools/drawer-currency-test.js`, `PROBE_STEPS=drawerCurrency`.
 
 [Spec 160](160-picture-in-picture.md) (2026-12-22, user lifted the freeze for this one) keeps a browser's Picture-in-Picture window on top and on every desk, and resizes it with two fingers, with Android's tilt while they twist. Replaces In Picture. Check: `gjs -m tools/picture-in-picture-test.js`.
 

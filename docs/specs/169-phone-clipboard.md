@@ -1,0 +1,46 @@
+# 169 Clipboard sync with the phone (user request 2026-12-31)
+
+User: "for this beta going out, we should implement clipboard syncing too". This lifts the feature freeze for this
+feature only. Spec 60 had dropped the clipboard on 2026-11-14 without a recorded reason.
+
+**Settings > Devices > Phone Link > Sync clipboard** (`phone-clipboard-sync`), off by default because it sends what you
+copy to another device.
+
+## What it does
+- **Computer to phone:** copied text goes to every paired phone or tablet that is connected at that moment. Nothing is
+  queued for a phone that's away.
+- **Phone to computer:** the phone's text goes on the clipboard. Android 10 and later stop KDE Connect from watching the
+  clipboard, so the user taps **Send clipboard** in the app. (KDE Connect has a workaround that needs the `READ_LOGS`
+  permission through `adb`. We don't document it.)
+- Text only, 1 byte to 64 KiB of UTF-8. Blank text, files and pictures are left out. Copied spreadsheet cells also offer a
+  picture; their text is sent.
+
+## What stays on the computer
+- Copies marked `x-kde-passwordManagerHint`, and any copy `isClipboardSecret` knows.
+- Sign-in codes copied by the Copy chip or automatically (`isOwnCopy`), pasted text and restored clipboards
+  (`isPrivateClipboardOwner`). These rules also work while clipboard history is off.
+- Everything while the session is locked, in both directions.
+- Not covered: a password from an app that doesn't mark it, and a sign-in code the user selects and copies by hand.
+
+## Text from the phone
+KDE Connect's packet doesn't say whether the text was marked as sensitive, so all of it is set with `copyPrivateText`. That
+keeps it out of clipboard history and stops it from being sent back.
+
+`kdeconnect.clipboard.connect`, the phone's clipboard from before it linked, is ignored, so connecting never replaces what
+is on the computer's clipboard.
+
+## Phone service (connectd)
+- `ClipboardSync` (`b`, read and write) on `org.gnome.Andromeda.Connect1`. It's stored as `clipboardSync` in `state.json`
+  only while on: `State` refuses unknown fields, so an older service could not read the file otherwise.
+- `kdeconnect.clipboard` is in the identity only while it's on, because the phone sends its clipboard as soon as it links to
+  a computer that lists it. A change makes new links, which also cancels a file being sent over the phone link.
+- `Device.SendClipboard(s)` and the `Device.ClipboardReceived(s)` signal. Only GNOME Shell can call or receive them.
+- Clipboard text is never logged.
+- With an older service the property is missing, and the switch does nothing.
+
+## Checks
+- `gjs -m tools/phone-clipboard-test.js`, `tools/phone-devices-test.js`, `cargo test` in `connect/`.
+- `PROBE_STEPS=phoneClipboard,clipboardPasswords`: real clipboard in a nested shell with a stand-in phone, including a
+  marked password from a GTK app and a locked session.
+- `tools/connect-test.sh`: the real service with the fake phone, both directions, on and off.
+- OWED: a real phone, both directions.

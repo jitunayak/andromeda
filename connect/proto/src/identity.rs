@@ -17,6 +17,19 @@ pub fn parse_identity(packet: Packet) -> Result<IdentityBody, ProtoError> {
     Ok(identity)
 }
 
+/// The identity sent before TLS. KDE Connect 26.12 leaves out the type and capabilities here,
+/// and only the one inside TLS is trusted.
+pub fn parse_discovery_identity(mut packet: Packet) -> Result<IdentityBody, ProtoError> {
+    for (key, value) in [
+        ("deviceType", Value::from("desktop")),
+        ("incomingCapabilities", Value::Array(vec![])),
+        ("outgoingCapabilities", Value::Array(vec![])),
+    ] {
+        packet.body.entry(key).or_insert(value);
+    }
+    parse_identity(packet)
+}
+
 pub fn identity_packet(identity: &IdentityBody) -> Result<Packet, ProtoError> {
     Ok(Packet {
         id: 0,
@@ -30,6 +43,30 @@ pub fn identity_packet(identity: &IdentityBody) -> Result<Packet, ProtoError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn only_a_discovery_identity_may_leave_out_type_and_capabilities() {
+        let packet = |body| Packet {
+            id: 0,
+            packet_type: "kdeconnect.identity".into(),
+            body: serde_json::from_value(body).unwrap(),
+            payload_size: None,
+            payload_transfer_info: None,
+        };
+        let id = "a".repeat(32);
+        let short = serde_json::json!({
+            "deviceId":id,"deviceName":"Phone","protocolVersion":8,"tcpPort":1716
+        });
+        assert!(parse_identity(packet(short.clone())).is_err());
+        let identity = parse_discovery_identity(packet(short)).unwrap();
+        assert_eq!(identity.tcp_port, Some(1716));
+        assert!(identity.incoming_capabilities.is_empty());
+        for body in [
+            serde_json::json!({"deviceName":"Phone","protocolVersion":8}),
+            serde_json::json!({"deviceId":id,"deviceName":"Phone","deviceType":"toaster"}),
+        ] {
+            assert!(parse_discovery_identity(packet(body)).is_err());
+        }
+    }
     #[test]
     fn capability_and_type_limits() {
         let mut identity = IdentityBody {

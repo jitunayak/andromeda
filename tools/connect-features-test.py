@@ -394,6 +394,38 @@ def main():
         send('link', url='https://example.com/?q=1')
         wait('shared link', lambda: ('LinkShared', ('https://example.com/?q=1',)) in signals)
         assert not any(name == 'LinkShared' and 'file:' in args[0] for name, args in signals)
+
+        def clipboard_sync(enabled):
+            call(SERVICE, ROOT, 'org.freedesktop.DBus.Properties', 'Set', '(ssv)',
+                (IFACE, 'ClipboardSync', GLib.Variant('b', enabled)))
+            root('Refresh')
+            send('announce')
+            # The change makes a new link, so the phone sees the new capabilities.
+            wait('link after the clipboard change', lambda: advertised() == [enabled, enabled] and
+                 prop('Connected', True) and send('status')['linked'])
+
+        def advertised():
+            identity = [p for p in log('phone.jsonl') if p['type'] == 'kdeconnect.identity'][-1]['body']
+            return ['kdeconnect.clipboard' in identity[key] for key in ('incomingCapabilities', 'outgoingCapabilities')]
+
+        assert prop('ClipboardSync') is False and advertised() == [False, False]
+        rejected(lambda: method('SendClipboard', '(s)', ('off',)), 'Failed')
+        send('clipboard', content='from the phone while off')
+        clipboard_sync(True)
+        assert prop('ClipboardSync') is True
+        method('SendClipboard', '(s)', ('from the computer\n電話',))
+        wait('clipboard on the phone', lambda: received('clipboard', content='from the computer\n電話'))
+        for text in ('', ' \n', 'a' * (64 * 1024 + 1)):
+            invalid(lambda: method('SendClipboard', '(s)', (text,)))
+        send('packet', packet={'id': 0, 'type': 'kdeconnect.clipboard.connect',
+            'body': {'content': 'old clipboard', 'timestamp': int(time.time() * 1000)}})
+        send('clipboard', content='a' * (64 * 1024 + 1))
+        send('clipboard', content='from the phone')
+        wait('clipboard signal', lambda: ('ClipboardReceived', ('from the phone',)) in signals)
+        assert [args for name, args in signals if name == 'ClipboardReceived'] == [('from the phone',)]
+        clipboard_sync(False)
+        rejected(lambda: method('SendClipboard', '(s)', ('off again',)), 'Failed')
+        assert not received('clipboard', content='off') and not received('clipboard', content='off again')
         for remote, icon in [('oversized', oversized), ('bad-image', bad)]:
             send('notification', id=remote, appName='Chat', title='Fallback', icon=str(icon))
             wait(remote + ' fallback', lambda: added(remote, lambda n: n['icon'] == ['themed', ['phone-symbolic']]))
@@ -455,7 +487,7 @@ def main():
                 None, Gio.DBusCallFlags.NO_AUTO_START, 2000, None)
         finally:
             replacement.close_sync(None)
-        print('Connect features integration: PASS (name conflict/retry, pairing alert, requests, linked file and folder send/cancel, PNG, reply, dismiss, actions, battery, locate, calls, MountFiles validation/timeouts, payload rejection, InvalidArgs, disconnect, phone off)')
+        print('Connect features integration: PASS (name conflict/retry, pairing alert, requests, linked file and folder send/cancel, PNG, reply, dismiss, actions, battery, locate, calls, clipboard, MountFiles validation/timeouts, payload rejection, InvalidArgs, disconnect, phone off)')
     finally:
         for subscription in subscriptions:
             bus.signal_unsubscribe(subscription)

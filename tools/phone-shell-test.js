@@ -3,7 +3,7 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
-import {findCode} from '../lib/copyCode.js';
+import {findCode, RecentCodes} from '../lib/copyCode.js';
 import {findPhoneNotificationLink, HIDDEN_PHONE_CODE_BODY, isHiddenPhoneNotification, phoneNotificationApp} from '../lib/phoneNotificationSections.js';
 import {PhonePairing} from '../lib/phoneState.js';
 import {notificationSound} from '../lib/alertSounds.js';
@@ -82,12 +82,15 @@ export async function phoneShellTests(root, assert, Signals) {
     }
     {
         const settings = new ObjectSignals();
-        let filesEnabled = true;
-        settings.get_boolean = key => key === 'phone-enabled' || (key === 'phone-files-enabled' && filesEnabled);
+        let filesEnabled = true, clipboardSync = false;
+        const clipboard = [];
+        settings.get_boolean = key => key === 'phone-enabled' || (key === 'phone-files-enabled' && filesEnabled) ||
+            (key === 'phone-clipboard-sync' && clipboardSync);
         const sessionMode = Object.assign(new ObjectSignals(), {currentMode: 'user'});
         class Service extends ObjectSignals {
             status = {state: 'running'};
             enable() {}
+            setClipboardSync(enabled) { clipboard.push(enabled); }
             disable() {}
         }
         class Devices extends ObjectSignals {
@@ -103,9 +106,10 @@ export async function phoneShellTests(root, assert, Signals) {
         }
         const Feature = load(root, 'addons/phone-link/phone.js',
             ['GObject', 'GLib', 'Main', 'PhonePairing', 'PhonePanel', 'PhoneNotifications', 'PhoneService', 'PhoneDevices',
-                'PhoneDrives', 'setGlancePhones'],
+                'PhoneDrives', 'PhoneClipboard', 'setGlancePhones'],
             [{registerClass: (_meta, klass) => klass, Object: class extends ObjectSignals { _init() {} }}, GLib, {sessionMode},
                 PhonePairing, class { close() {} destroy() {} }, class { enable() {} disable() {} }, Service, Devices, PhoneDrives,
+                class { enable() { clipboard.push('enable'); } disable() { clipboard.push('disable'); } },
                 phones => glancePhones.push(phones)], 'PhoneFeature');
         const phone = new Feature();
         phone._init({_settings: settings, _features: new Map()});
@@ -121,7 +125,10 @@ export async function phoneShellTests(root, assert, Signals) {
         sessionMode.emit('updated');
         sessionMode.currentMode = 'user';
         sessionMode.emit('updated');
+        clipboardSync = true;
+        settings.emit('changed::phone-clipboard-sync');
         phone.disable();
+        assert(clipboard.join() === 'enable,false,true,disable', 'the clipboard switch reaches the phone service');
         assert(exports.join(',') === 'enable,disable,enable,disable', 'the Files export follows user mode and feature lifetime');
         assert(glancePhones[0]?.[0]?.id === 'one' && glancePhones.at(-1)?.length === 0 && !phone.signals.size,
             'Phone Link publishes Glance phones and clears them and their signal on disable');
@@ -613,13 +620,13 @@ export async function phoneShellTests(root, assert, Signals) {
     const stockLabels = view => view._buttonBox.children.map(button => button.label);
     const viewRows = view => view.area.children.map(row => row.children.map(button => button.label).join(','));
     const copyClass = load(root, 'addons/clipboard/copyCode.js',
-        ['St', 'Main', 'GLib', 'FdoNotificationDaemonSource', 'GtkNotificationDaemonAppSource', 'findCode',
+        ['St', 'Main', 'GLib', 'FdoNotificationDaemonSource', 'GtkNotificationDaemonAppSource', 'findCode', 'RecentCodes',
             'wrapNotificationAddAction', 'addOverflowButton', 'removeEmptyNotificationButtonRow', 'holdStable',
             'styleNotificationCardAction', 'HIDDEN_PHONE_CODE_BODY', 'isHiddenPhoneNotification'],
-        [st, main, glib, class {}, Source, findCode, wrapNotificationAddAction, addOverflowButton,
+        [st, main, glib, class {}, Source, findCode, RecentCodes, wrapNotificationAddAction, addOverflowButton,
             removeEmptyNotificationButtonRow, holdStable, styleNotificationCardAction, HIDDEN_PHONE_CODE_BODY,
             isHiddenPhoneNotification], 'CopyCodeFeature');
-    const copy = new copyClass();
+    const copy = new copyClass(null, {get_boolean: () => false});
 
     copy.enable();
     const copyFirst = post('device|copy-first', `Your sign-in code is 482913. See ${uri}`);

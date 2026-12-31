@@ -61,7 +61,7 @@ In-flight lookups cannot restore invalidated entries. A failed owner watch
 closes authorization. Caller paths and credential errors are never logged.
 `callers.rs` tests fake proc roots and process fds. The private-bus Quick Share
 stage also runs `tools/connect-callers-test.py`: bwrap supplies the marker for
-a real bus caller and verifies reads plus all 25 mutation entry points. It
+a real bus caller and verifies reads plus all 27 mutation entry points. It
 explicitly skips if bwrap or mount namespaces are unavailable.
 
 `proto/` contains bounded, I/O-free KDE Connect v8 packet, identity, and certificate

@@ -14,6 +14,7 @@ import {openAnchoredPopup, closeAnchoredPopup} from '../../lib/popupMotion.js';
 import {registerGlassProvider, unregisterGlassProvider} from '../../lib/glassRegistration.js';
 import {addSoftShadow, ShadowedBoxLayout} from '../../lib/softShadow.js';
 import {animationsEnabled} from '../../lib/titlePan.js';
+import {PanelPull} from '../../lib/panelPull.js';
 import {setLabelLayoutAttributes, setLabelLineHeight, TextRow} from '../../lib/textLayout.js';
 import {setReactiveQuiet} from '../../lib/quietReactive.js';
 
@@ -162,6 +163,9 @@ export class PhonePanel {
         this._scroll.set_child(this._content);
         this.actor.add_child(this._scroll);
         this.actor.connect('captured-event', (_actor, event) => this._keyPress(event));
+        // Drag the panel toward its bar to close it.
+        this._pull = new PanelPull(this.actor, () => this.isOpen ? this._anchor.anchor?.edge ?? null : null,
+            () => this._feature.close());
         Main.layoutManager.connectObject('monitors-changed', () => this.close(false), this);
         Main.overview.connectObject('showing', () => this.close(false), this);
         Main.layoutManager.addTopChrome(this.actor);
@@ -185,6 +189,7 @@ export class PhonePanel {
         this.render();
         // render() has placed it before the first frame: right after login the main loop is
         // busy, and an idle ran late enough to paint the fade-in at the old (0, 0).
+        this._pull.reset();
         openAnchoredPopup(this.actor, this._anchor.anchor?.edge ?? 'bottom');
         this._grab ??= Main.pushModal(this.actor, {actionMode: Shell.ActionMode.POPUP});
         this.actor.grab_key_focus();
@@ -767,6 +772,7 @@ export class PhonePanel {
         if (animate && this.actor.visible) {
             closeAnchoredPopup(this.actor, this._anchor.anchor?.edge ?? 'bottom');
         } else {
+            this._pull.reset();
             this.actor.remove_all_transitions();
             this.actor.hide();
         }
@@ -776,6 +782,7 @@ export class PhonePanel {
         this.close(false);
         Main.layoutManager.disconnectObject(this);
         Main.overview.disconnectObject(this);
+        this._pull.destroy();
         unregisterGlassProvider(this._glass);
         this.actor.destroy();
     }

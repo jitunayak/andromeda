@@ -6194,6 +6194,8 @@
 .andromeda-desks-thumbnails.andromeda-desks-thumbnails .workspace-thumbnail {
     border-radius: 8px; background-color: rgba(232, 233, 214, 0.7);
 }
+/* A lifted desk passes over other desks, whose windows must not show through it. */
+.andromeda-desks-thumbnails.andromeda-desks-thumbnails .workspace-thumbnail.andromeda-desks-thumbnail-lifted { background-color: #e8e9d6; }
 .andromeda-desks-thumbnails .workspace-thumbnail-indicator { border: 3px solid #596400; border-radius: 11px; }
 .andromeda-desks-thumbnail-drop { border: 3px solid #596400; border-radius: 11px; background-color: rgba(89, 100, 0, 0.3); }
 /* Layout adds equal (16px + pill width) reserves to stock's 6px end padding. */
@@ -8837,6 +8839,8 @@
 .andromeda-share-receive-card { background-color: #e2e2e2; color: #1f1f1f; }
 .andromeda-static-dark .andromeda-quick-share-panel.andromeda-share-receive-panel,
 .andromeda-static-dark .andromeda-share-receive-card { background-color: #202020; color: #E3E3E3; }
+/* The panel around it is the glass (136 Rev 23). */
+.andromeda-share-receive-panel.andromeda-glass .andromeda-share-receive-card { background-color: transparent !important; }
 .andromeda-phone-content { spacing: 12px; }
 .andromeda-phone-discover { spacing: 8px; }
 .andromeda-phone-header { -andromeda-row-min-height: 56px; padding-left: 4px; spacing: 12px; }
@@ -10006,3 +10010,18 @@
     font-weight: 400;
     letter-spacing: -0.035em;
 }
+
+/* Glass widgets (136 Rev 22): a plate behind the widget has the glass, so the widget's own card is clear, whether it is
+   a background or drawn. Gray text is stronger, as everywhere on glass. */
+.andromeda-desktop-item-widget.andromeda-widget-on-glass > .andromeda-widget { background-color: transparent !important; -widget-surfaceContainer: transparent !important; }
+.andromeda-widget-on-glass .andromeda-widget-note-inline-body { background-color: transparent !important; }
+.andromeda-static-dark .andromeda-widget-on-glass .andromeda-widget-local-detail.andromeda-widget-local-detail,
+.andromeda-static-dark .andromeda-widget-on-glass .andromeda-widget-media-artist.andromeda-widget-media-artist,
+.andromeda-static-dark .andromeda-widget-on-glass .andromeda-widget-wellbeing-muted.andromeda-widget-wellbeing-muted,
+.andromeda-static-dark .andromeda-widget-on-glass .andromeda-widget-event-time.andromeda-widget-event-time { color: #DED8E2; }
+.andromeda-static-dark .andromeda-widget-on-glass > .andromeda-widget { -widget-onSurfaceVariant: #DED8E2; }
+.andromeda-static-light .andromeda-widget-on-glass .andromeda-widget-local-detail.andromeda-widget-local-detail,
+.andromeda-static-light .andromeda-widget-on-glass .andromeda-widget-media-artist.andromeda-widget-media-artist,
+.andromeda-static-light .andromeda-widget-on-glass .andromeda-widget-wellbeing-muted.andromeda-widget-wellbeing-muted,
+.andromeda-static-light .andromeda-widget-on-glass .andromeda-widget-event-time.andromeda-widget-event-time { color: #2A282E; }
+.andromeda-static-light .andromeda-widget-on-glass > .andromeda-widget { -widget-onSurfaceVariant: #2A282E; }

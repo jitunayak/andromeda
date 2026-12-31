@@ -24,6 +24,10 @@ anything about you. It goes online or talks to other devices only for the things
 - **Weather** comes from GNOME's own weather service, the same one GNOME's clock uses. GNOME asks
   MET Norway (the Norwegian Meteorological Institute), OpenWeatherMap and aviation weather reports
   (METAR) for the weather at your weather location, or in a city you search for in the app drawer.
+- **Exchange rates** come from Frankfurter, at `api.frankfurter.dev`, when you type an amount of money in the app
+  drawer, at most about every 6 hours while downloads work. The download has the rates for every currency, so it
+  doesn't include what you typed, though Frankfurter sees your IP address. The rates are kept on your computer for the next time. It's
+  on by default. You can turn it off with **Currencies in search** in Andromeda Settings.
 - **Weather warnings** ask the US National Weather Service, at `api.weather.gov`, for warnings at your weather location,
   rounded to about 1 km (half a mile). This happens about every 5 minutes, every 15 in Power Saver and every 30 on a metered
   connection, and not while your screen is locked. Nothing is sent if your weather location is outside the US and its
@@ -80,7 +84,13 @@ anything about you. It goes online or talks to other devices only for the things
 - **Phone Link** talks to your phone over your local network, with an encrypted connection, after
   you pair them and compare a verification key on both screens. Your phone's notifications and
   battery level come to this computer. Its files show up in Files only while **Show my phone's files
-  in Files** is on.
+  in Files** is on. **Sync clipboard** is off by default. While it's on, text you copy on this computer is
+  sent to every paired phone that's connected, and text your phone sends is put on this computer's clipboard.
+  Copies that a password manager marks as passwords, sign-in codes copied with Andromeda's Copy button and
+  text Andromeda copies for itself aren't sent. A password you copy from an app that doesn't mark it is
+  sent like other text. Files and pictures aren't sent, and nothing is sent or received while the
+  computer is locked. Your phone doesn't say whether its text is a password, so that text stays out of
+  clipboard history.
 - **Swoop Share** sends and receives files directly with nearby devices over your local network.
   When Bluetooth is on, it also scans for nearby devices that are sharing, so it can tell you about
   them. You can turn that scan off in Andromeda's Devices preferences. You're hidden by default, and

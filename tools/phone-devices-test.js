@@ -147,6 +147,16 @@ paired.proxy.emit('g-signal', ':1.other', 'LinkShared', new GLib.Variant('(s)', 
 paired.proxy.emit('g-signal', manager.owner, 'LinkShared', new GLib.Variant('(s)', ['https://example.com/']));
 assert(links.join() === 'https://example.com/', 'only the Connect owner supplies shared links');
 adapter.disconnect(linkSignal);
+const texts = [];
+const clipboardSignal = adapter.connect('clipboard-received', (_adapter, id, text) => texts.push(`${id}:${text}`));
+paired.proxy.emit('g-signal', ':1.other', 'ClipboardReceived', new GLib.Variant('(s)', ['stranger']));
+paired.proxy.emit('g-signal', manager.owner, 'ClipboardReceived', new GLib.Variant('(s)', ['copied']));
+assert(texts.join() === 'z:copied', 'only the Connect owner supplies phone clipboard text');
+adapter.disconnect(clipboardSignal);
+assert(!adapter.clipboardSync, 'a phone service without clipboard sync reads as off');
+root.properties.ClipboardSync = new GLib.Variant('b', true);
+assert(adapter.clipboardSync && adapter.sendClipboard('z', 'text') && paired.proxy.calls.at(-1).method === 'SendClipboard' &&
+    paired.proxy.calls.at(-1).parameters.deep_unpack()[0] === 'text', 'SendClipboard routing');
 assert(changes === before, 'bus burst waits for idle');
 await tick();
 assert(changes === before + 1 && adapter.changeCounts['device:g-properties-changed'] >= 73, 'one changed per whole bus burst');
@@ -459,6 +469,16 @@ test.proxy.beforeFeature = () => { test.proxy.properties.Features = new GLib.Var
 test.service.disable(true); await tick();
 assert(test.proxy.get_cached_property('Features').deep_unpack().join() === 'quick-share' &&
     !test.reads.includes('Features'), 'disable preserves concurrent feature additions without a Get');
+test = controller();
+test.service.setClipboardSync(true);
+test.initial({[CONNECT_BUS_NAME]: ':1.connect'}); await tick();
+assert(!test.writes.some(([key]) => key === 'ClipboardSync'), 'a phone service without clipboard sync is left alone');
+test.proxy.set('ClipboardSync', 'b', false); await tick();
+test.service.setClipboardSync(false); await tick();
+test.service.recheck(); await tick();
+assert(JSON.stringify(test.writes.filter(([key]) => key === 'ClipboardSync')) ===
+    JSON.stringify([['ClipboardSync', true], ['ClipboardSync', false]]), 'the clipboard switch is written once per change');
+test.service.disable(true); await tick();
 test = controller({name: 'User name'});
 test.initial({[CONNECT_BUS_NAME]: ':1.connect', [PHONE_BUS_NAME]: ':1.connect'}); await tick();
 assert(test.proxy.get_cached_property('DeviceName').deep_unpack() === 'User name' && !test.quits.length, 'user name never overwritten');

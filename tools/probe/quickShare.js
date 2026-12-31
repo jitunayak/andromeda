@@ -524,6 +524,39 @@ async function checkNearbyChip(ext, feature, check, {
     }
 }
 
+// Spec 136 Rev 24: an open panel turns to glass and back. `card` is the receive panel's own surface.
+async function checkShareGlass(ext, check, name, panel, card, {poll, shot}) {
+    const {glassFor} = await import(`file://${ext.path}/lib/glassRegistration.js`);
+    const settings = ext.stateObj._settings;
+    const iface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+    const saved = [[settings, 'frosted-glass-enabled'], [settings, 'liquid-glass-enabled'], [iface, 'color-scheme']]
+        .map(([source, key]) => [source, key, source.get_user_value(key)]);
+    const alpha = actor => actor.get_theme_node().get_background_color().alpha;
+    const glassy = () => Boolean(glassFor(panel)?._sources[0].filled) && (!card || alpha(card) === 0);
+    const solid = () => !glassFor(panel) && alpha(panel) === 255 && (!card || alpha(card) === 255);
+    try {
+        for (const [look, on, liquid, scheme] of [['solid', false, false, 'prefer-dark'], ['frosted-dark', true, false, 'prefer-dark'],
+            ['liquid-dark', true, true, 'prefer-dark'], ['liquid-light', true, true, 'default'], ['frosted-light', true, false, 'default']]) {
+            iface.set_string('color-scheme', scheme);
+            settings.set_boolean('frosted-glass-enabled', on);
+            settings.set_boolean('liquid-glass-enabled', liquid);
+            await ext.stateObj._features.get('dynamic-color')?.whenIdle();
+            await new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1000, () => (resolve(), GLib.SOURCE_REMOVE)));
+            check(`Quick Share: ${name} panel is ${look}`, panel.mapped && await poll(on ? glassy : solid, 3000),
+                {effect: Boolean(glassFor(panel)), filled: glassFor(panel)?._sources[0].filled, panel: alpha(panel), card: card && alpha(card)});
+            await shot(`quick-share-glass-${name}-${look}`, panel, 8);
+        }
+    } finally {
+        for (const [source, key, value] of saved) {
+            if (value)
+                source.set_value(key, value);
+            else
+                source.reset(key);
+        }
+        await ext.stateObj._features.get('dynamic-color')?.whenIdle();
+    }
+}
+
 export async function quickShareNearbyShots(ext, check, {paintFrame, poll, shot}) {
     const feature = ext.stateObj._features.get('quick-share');
     const scale = global.display.get_monitor_scale(Main.layoutManager.primaryIndex);
@@ -789,6 +822,7 @@ async function quickShareReceiveProbe(ext, feature, check, {
         await paintFrame();
         checkReceiveCardIcon(check, 'ask', block, scale);
         await capture('receive-panel-ask', panel.actor);
+        await checkShareGlass(ext, check, 'receive', panel.actor, panel._content.get_first_child(), {poll, shot});
 
         // A real Wayland pointer press promotes the panel, then hits Accept.
         moveTo(accept);
@@ -1263,6 +1297,7 @@ export async function quickShareProbe(ext, check, {
             check('Quick Share: natural device text height', row.height >= titleHeight + typeHeight);
         }
         await shot('quick-share-devices', surface, 8);
+        await checkShareGlass(ext, check, 'send', surface, null, {poll, shot});
         const first = panel._deviceRows.values().next().value;
         first.grab_key_focus();
         check('Quick Share: device accepts keyboard focus', global.stage.key_focus === first);

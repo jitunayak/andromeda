@@ -64,6 +64,8 @@ def native_calls(device):
             (QS, 'SendFiles', '(sas)', ('unknown', ['/etc/hostname'])),
             (QS, 'PrepareFiles', '(sas)', ('unknown', ['/etc/hostname'])),
             (QS, 'SendText', '(ssb)', ('unknown', 'test', False)),
+            (PROPS, 'Set', '(ssv)', (IFACE, 'ClipboardSync', GLib.Variant('b', True))),
+            (DEVICE, 'SendClipboard', '(s)', ('test',), device),
             (DEVICE, 'SendFiles', '(as)', (['/etc/hostname'],), device),
             (DEVICE, 'PrepareFiles', '(as)', (['/etc/hostname'],), device),
             (QS, 'StartTransfer', '(s)', ('unknown',))]:
@@ -103,6 +105,7 @@ def sandbox_calls(device):
         (DEVICE, 'SendFiles', '(as)', (['/etc/hostname'],), device),
         (DEVICE, 'PrepareFiles', '(as)', (['/etc/hostname'],), device),
         (DEVICE, 'Ring', '()', (), device),
+        (DEVICE, 'SendClipboard', '(s)', ('test',), device),
         (DEVICE, 'RequestPair', '()', (), device),
         (DEVICE, 'AcceptPair', '(s)', ('unknown',), device),
         (DEVICE, 'RejectPair', '()', (), device),
@@ -111,6 +114,7 @@ def sandbox_calls(device):
     ]
     for interface, name, value, path in [
             (IFACE, 'Features', GLib.Variant('as', []), ROOT),
+            (IFACE, 'ClipboardSync', GLib.Variant('b', True), ROOT),
             (IFACE, 'DeviceName', GLib.Variant('s', 'sandbox'), ROOT),
             (QS, 'Visibility', GLib.Variant('s', 'everyone'), ROOT),
             (QS, 'BluetoothScan', GLib.Variant('b', False), ROOT),

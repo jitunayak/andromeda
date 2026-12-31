@@ -130,7 +130,7 @@ import {
     untrustedLauncher,
 } from './steps/desktop.js';
 import {keepDisplayOn} from './steps/display-awake.js';
-import {drawerAnswerCarousel, drawerAnswers, drawerCalculator, drawerClipboardNotes, drawerCommands, drawerDownloadsDesks,
+import {drawerAnswerCarousel, drawerAnswers, drawerCalculator, drawerClipboardNotes, drawerCommands, drawerCurrency, drawerDownloadsDesks,
     drawerSearchSwitches, drawerShortcuts}
     from './steps/drawer-scopes.js';
 import {dictationIntro, drawerMic, drawerMicDetect, drawerTranslate, drawerTranslateVoice} from './steps/drawer-voice.js';
@@ -210,11 +210,13 @@ import {phoneNotifSection} from './steps/phone-notifications.js';
 import {phoneSilent} from './steps/phone-silent.js';
 import {phoneLink} from './steps/phone.js';
 import {phoneClickOff} from './steps/phone-click-off.js';
+import {phoneClipboard} from './steps/phone-clipboard.js';
 import {pixelShift} from './steps/pixel-shift.js';
 import {powerExtras} from './steps/power-extras.js';
 import {qsDetailsWalk} from './steps/qs-details-walk.js';
 import {endSession, qsDetailsTeardown, quickSettingsNightLight, wifiDialog} from './steps/qs-details.js';
 import {qsIconMotion, qsIconMotionLockLogin} from './steps/qs-icon-motion.js';
+import {menuDrag} from './steps/menu-drag.js';
 import {panelMenuClicks, panelMenuReopen, qsContrast, qsQuickNote, qsSliderDrags} from './steps/qs-note.js';
 import {quickSettingsTeardown} from './steps/qs-teardown.js';
 import {qsDetailsMemory, qsEdit, qsLabelMarquee, qsPowerMenuWidth, shadeReveals} from './steps/qs.js';
@@ -2225,6 +2227,16 @@ async function run() {
         log('DONE');
         return;
     }
+    if (mode === 'menu-drag') {
+        const restore = await probeScale(check);
+        try {
+            await step('menuDrag', () => menuDrag(ext, check));
+        } finally {
+            await restore?.();
+        }
+        log('DONE');
+        return;
+    }
     if (mode === 'qs-note') {
         const restore = await probeScale(check);
         try {
@@ -2407,9 +2419,10 @@ async function run() {
         await step('dictationIntro', () => dictationIntro(ext, check));
     }
     if (['', 'shots', 'app-drawer', 'drawer-search'].includes(mode) ||
-        only.some(name => ['drawerAnswerCarousel', 'drawerAnswers', 'drawerCalculator', 'drawerClipboardNotes',
+        only.some(name => ['drawerAnswerCarousel', 'drawerAnswers', 'drawerCalculator', 'drawerCurrency', 'drawerClipboardNotes',
             'drawerShortcuts', 'drawerDownloadsDesks', 'drawerCommands', 'drawerSearchSwitches'].includes(name))) {
         await step('drawerCalculator', () => drawerCalculator(ext, check));
+        await step('drawerCurrency', () => drawerCurrency(ext, check));
         await step('drawerAnswers', () => drawerAnswers(ext, check));
         await step('drawerAnswerCarousel', () => drawerAnswerCarousel(ext, check));
         await step('drawerClipboardNotes', () => drawerClipboardNotes(ext, check));
@@ -2448,10 +2461,23 @@ async function run() {
             await desktopLensProbe(ext, check, {featureReady, pixelAt, poll, probeDesktop, probeScale, shot, wait});
         });
     }
+    if (!mode || only.includes('widgetGlass')) {
+        await step('widgetGlass', async () => {
+            const {widgetGlassProbe} = await import(`file://${ext.path}/tools/probe/widgetGlass.js`);
+            await widgetGlassProbe(ext, check, {featureReady, log, poll, probeDesktop, probeScale, shot, wait});
+        });
+    }
     if (!mode || only.includes('iconLens')) {
         await step('iconLens', async () => {
             const {iconLensProbe} = await import(`file://${ext.path}/tools/probe/iconLens.js`);
             await iconLensProbe(ext, check, {log, poll, probeDesktop, probeScale, shot, wait});
+        });
+    }
+    if (!mode || only.includes('holdDrag')) {
+        await step('holdDrag', async () => {
+            const {holdDragProbe} = await import(`file://${ext.path}/tools/probe/holdDrag.js`);
+            await holdDragProbe(ext, check, {bouncerKeyboardDevice, featureReady, log, paintFrame, pixelAt, poll, probeDesktop, probeScale,
+                shellErrorsMatching, shellLogOffset, shot, wait, windowMotionDone});
         });
     }
     if (!mode || only.includes('liquidOverview')) {
@@ -3262,6 +3288,7 @@ async function run() {
         await step('qsContrast', () => qsContrast(ext, check));
         await step('panelMenuClicks', () => panelMenuClicks(ext, check));
         await step('panelMenuReopen', () => panelMenuReopen(ext, check));
+        await step('menuDrag', () => menuDrag(ext, check));
         await step('keyboardMenu', () => keyboardMenu(ext, check));
         await step('a11yMenu', () => a11yMenu(ext, check));
         await step('qsSliderDrags', () => qsSliderDrags(ext, check));
@@ -3742,6 +3769,7 @@ async function run() {
     await step('phoneClickOff', () => phoneClickOff(ext, check));
     await step('windowPress', () => windowPress(ext, check));
     await step('phoneSilent', () => phoneSilent(ext, check));
+    await step('phoneClipboard', () => phoneClipboard(ext, check));
     await step('phone-notif-section', () => phoneNotifSection(ext, check));
     await step('quickSwitch', () => quickSwitch(ext, check));
     await step('drawerDictionary', () => drawerDictionary(ext, check));

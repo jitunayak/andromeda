@@ -18,6 +18,7 @@ import {StatusMirror} from '../lib/statusMirror.js';
 import {roundTopBarHeight} from '../lib/topBarHeight.js';
 import {addTopBarTooltip, quickSettingsTooltipText, removeTopBarTooltip} from '../lib/topBarTooltips.js';
 import {clearSecondaryBars, secondaryMonitors, setSecondaryBar} from '../lib/topBars.js';
+import {setMenuSource} from '../lib/menuDrag.js';
 
 const StatusPill = GObject.registerClass(
 class StatusPill extends St.Button {
@@ -254,6 +255,7 @@ export class SecondaryTopBarFeature {
     }
 
     _connectButton(button, menuButton, popup, monitor) {
+        setMenuSource(button, {menu: menuButton.menu, open: () => popup.openOn(menuButton, button, monitor.index)});
         button.connectObject('clicked', () => {
             if (button.mapped && Main.layoutManager.monitors[monitor.index] === monitor)
                 popup.openOn(menuButton, button, monitor.index);

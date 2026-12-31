@@ -1343,3 +1343,10 @@ The user asked for "a silent dev and release update" with the Liquid glass icon 
 Public: `tools/release-stable.sh --quiet --version-name "Public Beta"`, without `--add-items`; GitHub release update 14 lists the fixes.
 **In:** 136 Rev 20 (taskbar icons without a tint are lenses too) and 21 (desktop icons are lenses, solid on HDR and wide-gamut screens).
 Checked with unit tests, lint and targeted probes; no full sweep. Not tested on real hardware, an HDR screen or two monitors.
+
+## *Rev 112* nightly-12312026-2, still version 74 (2026-12-31)
+Dev: `"version": 74` stays, `"version-name": "nightly-12312026-2"`. Public: a quiet update 15 that keeps "Public Beta", with `--add-items`. The user asked for everything finished to go to both.
+**In:** 25 (drag top bar menus and the Phone Link panel), 27 and 63 (hold a desk, window or app icon to lift it; app menus open on release), 169 (clipboard sync with the phone, off by default),
+168 (currencies in the app drawer), 92 Rev 3 (copy codes automatically, off by default), 136 Rev 22 (glass widgets, off by default), Rev 23 and 24 (glass on the Update card and Swoop Share),
+colors after a second "Set as background" (issue #15), 60 (phones that send KDE Connect 26.12's shorter discovery identity can connect), and `NOTICE.md` (current crate list, Lobe Icons' license, two missing picture credits). Dev's What's New drops its oldest entry (cap 10).
+Checked with unit tests, lint, the Connect tests and targeted probes on the combined commit; no full sweep. The LocalSend stage failed only because its test was out of date (fixed). OWED: a real phone, a real touchscreen, an HDR screen and two monitors.

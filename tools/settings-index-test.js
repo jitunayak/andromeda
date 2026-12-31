@@ -1241,6 +1241,9 @@ try {
     settings.reset('frosted-glass-enabled');
     assert(schema.get_key('liquid-glass-enabled').get_default_value().deep_unpack() === false &&
         schema.get_key('liquid-glass-strength').get_default_value().deep_unpack() === 50, 'Liquid glass is off by default');
+    assert(schema.get_key('widget-glass-enabled').get_default_value().deep_unpack() === false &&
+        appearanceGroups[1].children.map(row => row.title).join('|') === 'Liquid glass|Strength|Glass widgets',
+    'Glass widgets is off by default, below Liquid glass');
     const shownPreviews = () => surfacePreviews.map(preview => preview.filename).join();
     const previewPaths = theme => ['solid', 'glass'].map(id =>
         `${temporary.get_path()}/data/previews/settings-${theme}-${id}.jpg`).join();
@@ -1268,7 +1271,7 @@ try {
     'Picture-in-Picture starts on');
     const searchRows = appDrawerGroup.children[1].children;
     assert(searchRows.map(row => row.title).join('|') ===
-        'Translate in search|Local model for Translate|Translation voices|Calculator in search|' +
+        'Translate in search|Local model for Translate|Translation voices|Calculator in search|Currencies in search|' +
         'Time zones in search|Weather in search|Dictionary in search|' +
         'Wikipedia in search|Open windows in search|Commands in search|Desks in search|Keyboard shortcuts in search|' +
         'Web suggestions in search|Clipboard, notes and downloads in search',

@@ -1,6 +1,7 @@
 use crate::Result;
 use andromeda_connect_proto::{
-    der::certificate_fields, encode_packet, identity_packet, parse_identity, parse_packet,
+    der::certificate_fields, encode_packet, identity_packet, parse_discovery_identity,
+    parse_identity, parse_packet,
     validate_device_id, IdentityBody, Packet, MAX_LINE_BYTES,
 };
 use rustls::{
@@ -246,7 +247,7 @@ pub async fn handshake<S: Io + 'static>(
             let tls = TlsAcceptor::from(server).accept(stream).await?;
             (outer, TlsStream::Server(tls))
         } else {
-            let outer = parse_identity(read_packet(&mut stream).await?)?;
+            let outer = parse_discovery_identity(read_packet(&mut stream).await?)?;
             let name = ServerName::try_from(outer.device_id.clone())
                 .unwrap_or_else(|_| ServerName::try_from("kdeconnect.local").unwrap());
             let tls = TlsConnector::from(client).connect(name, stream).await?;
@@ -345,7 +346,7 @@ pub(crate) mod tests {
         (params.self_signed(&key).unwrap().pem(), key.serialize_pem())
     }
     fn identity(byte: char) -> IdentityBody {
-        crate::lan::our_identity(byte.to_string().repeat(32), "Test".into(), "laptop".into())
+        crate::lan::our_identity(byte.to_string().repeat(32), "Test".into(), "laptop".into(), false)
     }
     pub async fn duplex_links() -> (Link, Link) {
         let a = identity('a');

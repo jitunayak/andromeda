@@ -125,3 +125,23 @@ Probe `panelMenuReopen` covers both, with real presses. Not tried on aarch64 har
 Known limits (both older than this change, from review, not reproduced):
 - Switching between panels by keyboard and back within the reverse (Super+M, then Super+S) can leave the wrong menu with the grab.
 - Going back from Share Wi-Fi and turning the Quick Settings close around during that fade can leave the QR code partly visible.
+
+## Drag with a mouse or finger (user request 2026-12-31)
+
+"Add drag states for the top bar menus where I can drag the menu into or out of view using my mouse or finger ... dragging it up, then down"; then: "also allow the drag to start the spring effect done on the quick setting and notification tray. Same deal with the phone link, I should be able to swipe down or mouse click down and drag to close." The user lifted the feature freeze for this feature only (2026-12-31).
+
+- **Drag in:** press a top bar button and pull down 12 px. The menu's edge follows the pointer 1:1 (progress = travel / menu height). Going up first is fine: travel counts from the highest point. Works for every top bar menu that has the reveal, and for the clock and status pill on other monitors' bars.
+- **Drag out:** drag up anywhere on the open menu. Down stretches it (`stretch`, as with the touchpad), then it springs back.
+- **Release** (`lib/dragTrack.js`): 0.5 px/ms or faster decides by direction. Otherwise 56 px, or a third of a shorter menu, commits; less goes back. Times the theme scale.
+- **Buttons open on release** when their menu can be dragged; stock opens on press, which would finish opening before a drag starts. Set per press (`recognize_on_press`): with reduced motion, animations off or power saver there is no drag and buttons open on press as before.
+- **Who keeps a drag:** sliders, text entries, DND rows, the Quick Settings editor, and sideways swipes on notifications. A finger scrolls a list until it reaches its end; a mouse drag always moves the menu.
+- **Phone Link** (`lib/panelPull.js`): drag toward the taskbar to close (down, or sideways on a side taskbar). It follows and fades; the other way stretches; a short drag springs back. Dragging it open from its pill is not part of this.
+
+Traps:
+- Opening a menu moves the grab, which cancels every gesture on its button. `MenuSourceDrag` therefore follows the pointer with an event filter; the open menu uses a capture-phase `Clutter.PanGesture` (`SurfaceDrag`), whose recognition cancels the click under it.
+- Filters see an event when it arrives; the stage delivers it with the next frame, to the actor under the pointer by then. A flick can have left the bar, so its button never gets the press. The filter picks the button itself, and the menu opens after the frame that delivered the press (`after-update`): opened earlier, the late press lands outside the grab and closes the menu.
+- Without a grab Mutter hands a mouse that leaves the bar to the window under it, so the button is grabbed from the press until the menu has its own grab. Touch keeps its sequence.
+- Never stop the release: the stage saw the press.
+
+Probe `menuDrag` (`PROBE_MODE=menu-drag`, add `MONITOR2` for the second bar), unit test `tools/drag-track-test.js`.
+Known limit: while one menu is open, pressing another button switches on the press, as before; that press can't become a drag.

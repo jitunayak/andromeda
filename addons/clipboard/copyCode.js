@@ -4,14 +4,15 @@ import Meta from 'gi://Meta';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {Urgency} from 'resource:///org/gnome/shell/ui/messageTray.js';
 import {FdoNotificationDaemonSource, GtkNotificationDaemonAppSource} from 'resource:///org/gnome/shell/ui/notificationDaemon.js';
 
 import {holdStable} from '../../lib/a11y.js';
-import {findCode} from '../../lib/copyCode.js';
+import {findCode, RecentCodes} from '../../lib/copyCode.js';
 import {styleNotificationCardAction} from '../../lib/notificationCardContent.js';
 import {addOverflowButton, removeEmptyNotificationButtonRow, wrapNotificationAddAction} from '../../lib/notificationOverflow.js';
 import {HIDDEN_PHONE_CODE_BODY, isHiddenPhoneNotification} from '../../lib/phoneNotificationSections.js';
-import {clipboardHistoryEnabled, ignoreNextCopy} from './clipboard.js';
+import {ignoreNextCopy} from './clipboard.js';
 
 const CLIPBOARD = St.ClipboardType.CLIPBOARD;
 const ANDROMEDA_APP = /^(?:org\.gnome\.Andromeda|io\.github\.kentallenduke\.Andromeda)(?:\.|$)/;
@@ -20,7 +21,9 @@ const MIRRORED_PHONE_ID = /^[^|]+\|(?!(?:pair-request|call|battery-low)$)[\s\S]+
 const STOCK_BUTTONS = 3;
 
 export class CopyCodeFeature {
-    constructor() {
+    constructor(_extension, settings) {
+        this._settings = settings;
+        this._autoCopied = new RecentCodes();
         this._sources = new Set();
         this._notifications = new Map();
         this._unhook = null;
@@ -95,14 +98,15 @@ export class CopyCodeFeature {
                 this._sources.delete(source);
             }, this);
         for (const notification of source.notifications)
-            this._watch(notification, phone);
+            this._watch(notification, phone, false);
     }
 
-    _watch(notification, phone) {
+    _watch(notification, phone, arrived = true) {
         if (this._notifications.has(notification) || phone && !MIRRORED_PHONE_ID.test(notification.id ?? ''))
             return;
 
-        const record = {action: null, code: null, idle: 0, adding: false, overflow: false};
+        // Codes that were already in the tray, as after unlocking, are never copied by themselves.
+        const record = {action: null, code: null, idle: 0, adding: false, overflow: false, arrived};
         this._notifications.set(notification, record);
         const queue = () => {
             if (record.idle || !record.action && notification.andromedaContent?.progress != null)
@@ -143,6 +147,8 @@ export class CopyCodeFeature {
         if (record.action && code === record.code && overflow === record.overflow)
             return;
 
+        const isNew = record.arrived && code !== record.code;
+        record.arrived = true;
         const previousAction = record.action;
         record.action = null;
         if (previousAction)
@@ -162,6 +168,10 @@ export class CopyCodeFeature {
         } finally {
             record.adding = false;
         }
+        // A phone sends its older notifications again when it reconnects, always with low priority.
+        if (isNew && this._settings.get_boolean('notification-auto-copy-code') &&
+            !(phone && notification.urgency === Urgency.LOW) && this._autoCopied.add(code, GLib.get_monotonic_time() / GLib.USEC_PER_SEC))
+            this._copy(code);
     }
 
     _unwatch(notification, record, removeAction) {
@@ -176,8 +186,7 @@ export class CopyCodeFeature {
     _copy(code) {
         this._cancelClear();
         const clipboard = St.Clipboard.get_default();
-        if (clipboardHistoryEnabled())
-            ignoreNextCopy(code, null, {ownerChange: true});
+        ignoreNextCopy(code, null, {ownerChange: true});
         clipboard.set_text(CLIPBOARD, code);
 
         const selection = global.display.get_selection();

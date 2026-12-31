@@ -3,7 +3,7 @@ use crate::{
     Result,
 };
 use andromeda_connect_proto::{
-    encode_packet, identity_packet, parse_identity, parse_packet, IdentityBody,
+    encode_packet, identity_packet, parse_discovery_identity, parse_packet, IdentityBody,
 };
 use socket2::{Domain, Protocol, SockRef, Socket, TcpKeepalive, Type};
 use std::{
@@ -114,8 +114,10 @@ pub struct Config {
     pub credentials: Credentials,
 }
 
-pub fn our_identity(id: String, name: String, kind: String) -> IdentityBody {
-    IdentityBody {
+/// `clipboard` is advertised only while clipboard sync is on, because a phone sends its
+/// clipboard as soon as it links to a computer that lists it.
+pub fn our_identity(id: String, name: String, kind: String, clipboard: bool) -> IdentityBody {
+    let mut identity = IdentityBody {
         device_id: id,
         device_name: name,
         device_type: kind,
@@ -142,7 +144,16 @@ pub fn our_identity(id: String, name: String, kind: String) -> IdentityBody {
         ]
         .map(String::from)
         .into(),
+    };
+    if clipboard {
+        for capabilities in [
+            &mut identity.incoming_capabilities,
+            &mut identity.outgoing_capabilities,
+        ] {
+            capabilities.push("kdeconnect.clipboard".into());
+        }
     }
+    identity
 }
 fn bind_tcp(address: SocketAddr) -> io::Result<TcpListener> {
     let domain = Domain::for_address(address);
@@ -426,7 +437,7 @@ fn discover(
     budget: &mut HandshakeBudget<Id>,
     handshakes: &mut JoinSet<Result<Link>>,
 ) {
-    let Ok(identity) = parse_packet(bytes).and_then(parse_identity) else {
+    let Ok(identity) = parse_packet(bytes).and_then(parse_discovery_identity) else {
         return;
     };
     if identity.device_id == config.identity.device_id
@@ -468,10 +479,25 @@ mod tests {
     use super::*;
 
     #[test]
+    fn clipboard_support_is_advertised_only_while_on() {
+        for enabled in [false, true] {
+            let identity = our_identity("a".repeat(32), "Test".into(), "laptop".into(), enabled);
+            for capabilities in [
+                &identity.incoming_capabilities,
+                &identity.outgoing_capabilities,
+            ] {
+                assert_eq!(
+                    capabilities.iter().any(|c| c.contains("clipboard")),
+                    enabled
+                );
+            }
+        }
+    }
+    #[test]
     fn full_link_queue_drops_link_and_closed_queue_stops_loop() {
         let link = |id: &str| Link {
             stream: tokio::io::BufReader::new(Box::new(tokio::io::duplex(1).0)),
-            identity: our_identity(id.into(), "Phone".into(), "phone".into()),
+            identity: our_identity(id.into(), "Phone".into(), "phone".into(), false),
             certificate: Vec::new().into(),
             address: None,
             local_address: None,

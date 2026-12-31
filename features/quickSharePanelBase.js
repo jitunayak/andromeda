@@ -13,6 +13,7 @@ import {isDisposed, stable, stableTree} from '../lib/a11y.js';
 import {settleChildStyles} from '../lib/childStyles.js';
 import {setTimelineBezier} from '../lib/easing.js';
 import {STANDARD} from '../lib/motion.js';
+import {registerGlassProvider, unregisterGlassProvider} from '../lib/glassRegistration.js';
 import {openAnchoredPopup, closeAnchoredPopup, isAnchoredPopupOpenHeld} from '../lib/popupMotion.js';
 import {createQuickShareFileTile} from '../lib/quickShareFileTile.js';
 import {addSoftShadow, ShadowedBoxLayout} from '../lib/softShadow.js';
@@ -214,6 +215,14 @@ export class QuickSharePanelBase {
                 this._actorDestroyed();
             });
             Main.layoutManager.addTopChrome(this.actor);
+            // The height follows the share's state. Capturing the whole column keeps the glass while the panel grows.
+            const glass = registerGlassProvider(update => update(this.actor, () => ({flatten: true, sources: [{actor: this.actor}],
+                captureBounds: rect => {
+                    const {monitor} = this;
+                    return monitor ? {...rect, y: monitor.y, height: monitor.height} : rect;
+                }})));
+            // It stays glass while it fades out. The registry lets go of a dying actor first.
+            this.actor.connect_after('destroy', () => unregisterGlassProvider(glass));
         });
     }
 

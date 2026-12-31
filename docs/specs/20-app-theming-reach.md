@@ -1105,7 +1105,7 @@ adds no settings key, prefs row or UI.
 - **Triggers (background changes):**
   - the slideshow boundary timer (`_slideSource` from `wallpaperSlideTimeout` in `_extractSeed`),
   - the stock slideshow watcher (`watchStockSlideshow` callback),
-  - the wallpaper file monitors (`_watchWallpaper`),
+  - the wallpaper file monitors (`_watchWallpaper`), for a slideshow only since 2026-12-31 (section 5),
   - the resume re-extract (`prepare-for-sleep` with `suspending` false).
 
   These still extract at once and keep `_seed` and `_wallpaper` current. Their apply is *deferred*, like on
@@ -1161,3 +1161,10 @@ adds no settings key, prefs row or UI.
 - If a light/dark switch queues its apply and a wallpaper pick starts a hold before that apply reaches the front of
   the write queue (a few milliseconds), the switch's colors wait for the hold, at most 3000 ms. The stock style
   switch itself is not held.
+
+### 5. An overwritten picture counts as picked (2026-12-31, issue #15)
+A picture (not a slideshow) whose file changes in place now takes section 1's path: its colors apply after the crossfade. Section 2
+held them until the screen locked. `xdg-desktop-portal-gnome`, behind "Set as background" in Files and other apps, always writes
+`~/.config/background`, and dconf sends no change for the same value, so from the second time on only the file monitor fired.
+Wallpaper apps that overwrite one file also restyle right away now.
+Probe: `dynamic-color: an overwritten wallpaper file applies without locking`.

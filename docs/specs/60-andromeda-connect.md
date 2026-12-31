@@ -23,9 +23,22 @@ features stay independent: either can be off.
 Phone Link's scope (decided 2026-11-14): notifications (reply, dismiss), Locate phone, incoming-call
 notifications, battery with a low alert, phone files (auto-mount on connect like Googlebook;
 measure GVfs SFTP keep-alive cost on the phone and fall back to mount-on-first-click if costly).
-Dropped: signal strength, Messages/SMS, clipboard, file sending (Quick Share does it), remote
+Dropped: signal strength, Messages/SMS (why: see "No SMS sync" below), clipboard (added 2026-12-31, see spec 169), file sending (Quick Share does it), remote
 input, run commands, media control, presenter, system volume, contacts. Never wireless ADB / app
 streaming (security).
+
+### No SMS sync (user decision, recorded 2026-12-31)
+
+The reason wasn't written down on 2026-11-14. It was reviewed for issue #16 on 2026-12-31 and stays out:
+- **The Googlebook has no SMS sync of its own in Google's help pages.** They describe phone notifications with Reply and Mark as read
+  (support.google.com/googlebook/answer/16985778), and the phone's own apps opened through Cast My Apps (answer/16945281).
+  Phone Link already has notifications with Reply. Cast My Apps needs app streaming, which is ruled out above.
+- **It's a lot to build and keep:** new packets in connectd, a conversation window, contacts, picture messages and private storage.
+- **It would likely miss RCS chats.** As far as we know KDE Connect reads only SMS and MMS. Not checked against its current version.
+- **It wouldn't bring back hidden sign-in codes** (spec 92, Out of scope).
+
+Idea for later, not approved: a Messages button in Phone Link that opens Google Messages for web, which has RCS and older
+conversations but not sign-in codes.
 
 ## Phase 0 (this spec's implementation scope)
 
@@ -387,7 +400,7 @@ Testing: unit tests + a nested walkthrough with `tools/fake-android.py` (no prob
   it must not leave the panel waiting with an empty verification key.
   `computerName` reads `DeviceName`; preferences that rename the computer set it. Update the
   entry only when DeviceName changes and the entry has no unapplied edit.
-- **Dropped UI** (spec decision): clipboard push (`features/phone/clipboard.js` removed), Messages
+- **Dropped UI** (spec decision): clipboard push (`features/phone/clipboard.js` removed; spec 169 replaces it), Messages
   / SMS, Send files (Quick Share replaces it in Phase 2; `phone-file-chooser.js` removed if
   nothing else uses it), signal strength. Panel tiles left: Locate, Files (1C-2), battery.
 - **Notifications contract.** `features/phone/notifications.js`: drop the desktop-to-phone
@@ -3563,7 +3576,7 @@ Where a finding no longer applies, say so in the commit message and skip it.
 - Real check (user): an iPhone with LocalSend on the same Wi-Fi, both directions, files and text.
 
 ## Out of scope
-Messages/SMS, clipboard, app streaming, Google-account-based Quick Share visibility (contacts),
+Messages/SMS, app streaming, Google-account-based Quick Share visibility (contacts),
 Windows' Quick Share binary.
 
 ## Phase 0 review notes (2026-11-14, carry into Phase 1)
@@ -4085,3 +4098,10 @@ before D-Bus startup. The 1000-file success and 1001-file cap checks across two 
 limit leaves enough room for the files and descriptor headroom. A separate subprocess with both limits at 1024 tests rejection of
 a 1000-file share 64 folders deep, two concurrent sends of 400 individually selected files, and reuse of the budget after sends
 and receives close.
+
+## Rev — KDE Connect 26.12's shorter discovery identity (2026-12-31)
+KDE Connect 26.12 on the desktop no longer sends `deviceType` or the capabilities before TLS. connectd required them, so it dropped the
+packet and closed the TCP connection, and the phone stage of `tools/connect-test.sh` timed out at discovery. `parse_discovery_identity`
+fills them in for the identity before TLS (UDP and TCP) only. The one inside TLS, which connectd uses, is still checked in full.
+The Android app (1.37.9 source, 2026-12-30) still sends them, with a TODO to stop, so phones work today but would have stopped connecting.
+KDE Connect also ignores a second connection from the same device within about a second, so the test now waits before the restart.

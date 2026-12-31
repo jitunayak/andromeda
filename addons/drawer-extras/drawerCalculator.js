@@ -66,7 +66,8 @@ class UnitChips extends St.Widget {
 export const DrawerCalculatorCard = GObject.registerClass(
 class DrawerCalculatorCard extends St.Button {
     _init(answer, wireButton, canCopy) {
-        const units = answer.kind === 'units';
+        // Units and currencies both show the amount in a few others.
+        const units = answer.kind !== 'math';
         const expression = units ? `${formatNumber(answer.amount)} ${answer.from.symbol}` : answer.expression;
         super._init({
             style_class: 'andromeda-drawer-result andromeda-drawer-dictionary andromeda-drawer-calculator',
@@ -131,7 +132,7 @@ class DrawerCalculatorCard extends St.Button {
             }
             content.add_child(chips);
         }
-        content.add_child(label(units ? 'Also: tap one to copy it' : 'Calculated on this computer', 'footer'));
+        content.add_child(label(answer.footer ?? (units ? 'Also: tap one to copy it' : 'Calculated on this computer'), 'footer'));
         this.set_child(stableTree(content));
     }
 

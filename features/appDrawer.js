@@ -47,6 +47,7 @@ import {DrawerRowPool} from '../lib/drawerRowPool.js';
 import {settleChildStyles} from '../lib/childStyles.js';
 import {addIdleWarmup, addStyleWarmup, WarmupOrder, warmStyleSlice} from '../lib/styleWarmup.js';
 import {guardAppDrag} from '../lib/appDrag.js';
+import {holdToDrag} from '../lib/holdDrag.js';
 import {appMenuIcon} from '../lib/appIconMenu.js';
 import {addGroupedMenuShadow, setMenuItemIcon} from '../lib/groupedMenu.js';
 import {MAX_FOLDER_APPS, MAX_FOLDER_NAME, UNNAMED_FOLDER, addToFolder, canPersistReconciledLayout, compareNames, createFolder,
@@ -509,9 +510,10 @@ class DrawerAppButton extends St.Button {
         rightClick.connect('recognize', () => this.popupMenu());
         this.add_action(rightClick);
         const longPress = new Clutter.LongPressGesture();
-        longPress.connect('recognize', () => this.popupMenu());
         this.add_action(longPress);
         this._draggable = DND.makeDraggable(this, {timeoutThreshold: 200});
+        holdToDrag(longPress, this._draggable.startGesture, held => this._iconGrow.setLifted(held),
+            () => this.popupMenu(), this);
         guardAppDrag(this._draggable, event => {
             // Release can arrive before Shell dispatches its queued drag motion.
             if (drawer._gridDrag?.source === this) {
@@ -1045,6 +1047,7 @@ export class AppDrawerFeature {
             if (this.isOpen && this._terms.length && !this._translate)
                 this._queryChanged();
         }, 'changed::drawer-time', answersChanged,
+        'changed::drawer-currency', answersChanged,
         'changed::drawer-weather', answersChanged,
         'changed::drawer-wikipedia', () => {
             this._settings.set_boolean('drawer-wikipedia-asked', true);
@@ -2701,6 +2704,11 @@ export class AppDrawerFeature {
     _canCloseGesture() {
         return this._enabled && this.isOpen && !this.isAnimating && !this._gesture &&
             !this._menuButton && !this._dragSource && !this._folderView && isUserSession(Main.sessionMode);
+    }
+
+    // The touch on the bar became a hold, which opens a menu or drags an icon. Lifting the finger no longer closes the drawer.
+    keepOpenForHold() {
+        this._barTouch = null;
     }
 
     _handlePress(event) {

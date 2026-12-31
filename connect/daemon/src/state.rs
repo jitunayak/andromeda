@@ -24,6 +24,9 @@ pub struct State {
     pub quick_share_visible_until: u64,
     #[serde(default = "bluetooth_scan_default")]
     pub quick_share_bluetooth_scan: bool,
+    // Written only while on, so an older service can still read the file.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub clipboard_sync: bool,
     #[serde(
         default,
         deserialize_with = "bluetooth_records",
@@ -292,6 +295,7 @@ impl Store {
                     quick_share_visibility: hidden_visibility(),
                     quick_share_visible_until: 0,
                     quick_share_bluetooth_scan: true,
+                    clipboard_sync: false,
                     legacy_import_pending: false,
                     quick_share_bluetooth_restore: BTreeMap::new(),
                 };
@@ -634,6 +638,24 @@ mod tests {
             );
         }
         assert_eq!(fs::read_dir(&store.root).unwrap().count(), 2);
+    }
+    #[test]
+    fn clipboard_sync_is_off_by_default_and_written_only_while_on() {
+        let fixture = Fixture::new();
+        let store = &fixture.0;
+        let mut state = store.load("Test".into()).unwrap();
+        assert!(!state.clipboard_sync);
+        let saved = || fs::read_to_string(store.root.join("state.json")).unwrap();
+        assert!(!saved().contains("clipboardSync"));
+        for enabled in [true, false] {
+            state.clipboard_sync = enabled;
+            store.save(&state).unwrap();
+            assert_eq!(saved().contains("clipboardSync"), enabled);
+            assert_eq!(
+                store.load("ignored".into()).unwrap().clipboard_sync,
+                enabled
+            );
+        }
     }
     #[test]
     fn quickshare_visibility_migration_validation_and_persistence() {

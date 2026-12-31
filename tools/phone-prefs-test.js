@@ -386,11 +386,13 @@ pendingBluetooth.reply(proxy);
 assert(pendingBluetooth.cancellable.is_cancelled() && !proxy.signals.size && pendingBluetooth !== closingBluetooth,
     'a stale proxy reply cannot replace the new watch after remap');
 const expander = page.rows[2].rows[0];
-const [files, paired] = expander.rows;
+const [files, clipboard, paired] = expander.rows;
 assert(expander.subtitle === 'Battery and notifications from your Android phone' &&
     files.title === "Show my phone's files in Files" && files.bindings.active === 'phone-files-enabled',
     'Phone Link exposes the phone files switch');
-assert(expander.rows.length === 2 && paired.rows.length === 1, 'only paired phones have a trust row');
+assert(clipboard.title === 'Sync clipboard' && clipboard.bindings.active === 'phone-clipboard-sync',
+    'Phone Link exposes the clipboard switch');
+assert(expander.rows.length === 3 && paired.rows.length === 1, 'only paired phones have a trust row');
 const trusted = paired.rows[0];
 const manage = trusted.suffixes[0];
 assert(trusted.title === 'Trusted device' && trusted.visible &&
@@ -453,14 +455,14 @@ manage.emit('clicked');
 const removedCall = shellCalls.at(-1);
 pages._phoneDevices.list[0].paired = false;
 pages._phoneDevices.emit('changed');
-assert(expander.rows.length === 1 && removedCall.at(-2).is_cancelled(),
+assert(expander.rows.length === 2 && removedCall.at(-2).is_cancelled(),
     'removing the phone row cancels its pending call');
 removedCall.at(-1)(shell, new Error('Cancelled'));
 assert(!manage.sensitive && trusted.subtitle === 'Ask before receiving Swoop Share files',
     'completion after removal leaves the old row alone');
 pages._phoneDevices.list[0].paired = true;
 pages._phoneDevices.emit('changed');
-const reopenedTrust = expander.rows[1].rows[0];
+const reopenedTrust = expander.rows[2].rows[0];
 const reopenedManage = reopenedTrust.suffixes[0];
 reopenedManage.emit('clicked');
 const closeCall = shellCalls.at(-1);

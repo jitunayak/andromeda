@@ -201,6 +201,64 @@ export async function drawerCalculator(ext, check) {
     });
 }
 
+export async function drawerCurrency(ext, check) {
+    await withSearch(ext, check, 'drawerCurrency', async ({drawer, settings, save, search, shots, until}) => {
+        save(settings, 'drawer-currency');
+        const state = drawer._answers;
+        const originalRates = state._rates, originalRegion = state._region;
+        const originalWeb = drawer._webSuggestionsClient;
+        const webRequests = [];
+        const card = () => drawer._resultRows.get('currency');
+        const texts = () => searchLabels(card()).map(label => label.text);
+        const table = {EUR: [1, '9999-12-31'], USD: [1.06, '2026-12-31'], INR: [99.64, '2026-12-30'],
+            GBP: [0.83, '2026-12-31'], JPY: [172.23, '2026-12-31']};
+        let finish;
+        const fake = {rates: null, fresh: false, destroy() {}, update() {
+            return new Promise(resolve => { finish = found => {
+                this.rates = found;
+                this.fresh = !!found;
+                resolve();
+            }; });
+        }};
+        state._rates = fake;
+        state._region = () => 'US';
+        drawer._webSuggestionsClient = {async search(query) { webRequests.push(query); return []; }, destroy() {}};
+        try {
+            settings.set_boolean('drawer-currency', true);
+            settings.set_boolean('drawer-web-suggestions', true);
+            await withClipboard(ext, async () => {
+                await search('$200 in INR');
+                check('drawerCurrency: loading card', texts().includes('USD to INR') && texts().includes('Getting exchange rates…'));
+                finish(null);
+                await until('a failed download says so', () => texts().includes("Couldn't get exchange rates"));
+                await search('$200 to INR');
+                finish(table);
+                await until('the converted amount shows', () => texts().includes('18,800 INR'));
+                const chips = card()._drawerButtons.slice(2).map(chip => chip.label).join('|');
+                check('drawerCurrency: amount, chips and rate', texts().includes('200 USD =') &&
+                    chips === '188.68 EUR|156.60 GBP|32,496 JPY' &&
+                    texts().includes('1 USD = 94 INR on Dec 30, from Frankfurter'), {texts: texts(), chips});
+                check('drawerCurrency: leads results and stays out of web suggestions',
+                    drawer._firstSearchResult() === card() && !webRequests.length, {webRequests});
+                await shots('currency', card);
+                tapKey(bouncerKeyboardDevice(), Clutter.KEY_Return);
+                await until('Enter copies', () => texts().includes('Copied'));
+                check('drawerCurrency: copied without separators', await clipboardText() === '18800 INR');
+                await search('20 pounds');
+                check('drawerCurrency: pounds alone are a weight', !card() && drawer._resultRows.has('calculator'));
+                await search('100 USD');
+                check('drawerCurrency: a bare amount converts', texts().includes('94.34 EUR'));
+                settings.set_boolean('drawer-currency', false);
+                await until('the switch removes the card', () => !card());
+            });
+        } finally {
+            state._rates = originalRates;
+            state._region = originalRegion;
+            drawer._webSuggestionsClient = originalWeb;
+        }
+    });
+}
+
 export async function drawerAnswers(ext, check) {
     await withSearch(ext, check, 'drawerAnswers', async ({drawer, settings, iface, save, search, shots, until}) => {
         save(settings, 'drawer-time', 'drawer-weather');

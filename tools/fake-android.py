@@ -133,10 +133,10 @@ class Phone:
                              'kdeconnect.notification.reply', 'kdeconnect.notification.action',
                              'kdeconnect.battery.request', 'kdeconnect.findmyphone.request',
                              'kdeconnect.telephony.request_mute', 'kdeconnect.sftp.request',
-                             'kdeconnect.share.request'],
+                             'kdeconnect.share.request', 'kdeconnect.clipboard'],
                          'outgoingCapabilities': ['kdeconnect.notification',
                              'kdeconnect.battery', 'kdeconnect.telephony', 'kdeconnect.sftp',
-                             'kdeconnect.share.request']}
+                             'kdeconnect.share.request', 'kdeconnect.clipboard']}
         self.udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.udp.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self.udp.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
@@ -402,6 +402,8 @@ class Phone:
             self.send(self.packet('telephony', command))
         elif kind == 'link':
             self.send(self.packet('share.request', {'url': command['url']}))
+        elif kind == 'clipboard':
+            self.send(self.packet('clipboard', {'content': command['content']}))
         else:
             raise ValueError('unknown command')
         return {'ok': True}

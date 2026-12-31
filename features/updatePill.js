@@ -11,6 +11,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {stable, stableTree} from '../lib/a11y.js';
 import {NotificationCardContent, notificationDismissButton, notificationIconCircle,
     styleNotificationCardAction} from '../lib/notificationCardContent.js';
+import {registerGlassProvider, unregisterGlassProvider} from '../lib/glassRegistration.js';
 import {closeAnchoredPopup, openAnchoredPopup} from '../lib/popupMotion.js';
 import {addSoftShadow, ShadowedBoxLayout} from '../lib/softShadow.js';
 import {topBarRect} from '../lib/topBars.js';
@@ -23,6 +24,7 @@ const center = Clutter.ActorAlign.CENTER;
 export const UPDATE_ROLE = 'andromeda-updater';
 export class UpdatePill {
     _enablePill() {
+        this._glass = registerGlassProvider(update => this._registerGlass(update));
         global.display.connectObject('in-fullscreen-changed', () => this._refresh(),
             'workareas-changed', () => this._queuePosition(), this);
         Main.layoutManager.connectObject('monitors-changed', () => {
@@ -36,6 +38,9 @@ export class UpdatePill {
     }
 
     _disablePill() {
+        if (this._glass)
+            unregisterGlassProvider(this._glass);
+        this._glass = null;
         this._theme?.disconnectObject(this);
         this._theme = null;
         global.display.disconnectObject(this);
@@ -252,6 +257,19 @@ export class UpdatePill {
         chrome.set_position(monitor.x, monitor.y);
         Main.layoutManager.addTopChrome(chrome, {trackFullscreen: true});
         this._card = {chrome, actor, surface, bodyScroll, meta, title, body, icon, content, actions};
+        if (this._glass.update)
+            this._registerGlass(this._glass.update);
+    }
+
+    _registerGlass(update) {
+        if (!this._card)
+            return;
+        const {actor} = this._card;
+        // The height follows the update's phase. Capturing the whole column keeps the glass while the card grows.
+        update(actor, () => ({flatten: true, sources: [{actor}], captureBounds: rect => {
+            const {y, height} = Main.layoutManager.primaryMonitor;
+            return {...rect, y, height};
+        }}));
     }
 
     _syncCard() {

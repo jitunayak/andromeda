@@ -501,7 +501,7 @@ from `dynamicColor.js`) are unchanged; only the connected state changes.
    pending and error labels are unchanged ("Opening Files…", "Files unavailable") and wrap if needed.
 3. Mockup A also draws **Send** and **Clipboard** tiles. They wait for the daemon to support
    `kdeconnect.share` and `kdeconnect.clipboard`; with them the row becomes four quarter-width tiles
-   with no layout change.
+   with no layout change. Rev 2026-12-31: clipboard sync is a switch in Settings instead of a tile (spec 169).
 4. **Tests:** `tools/phone-ui-test.js` (short label vs accessible name, half-row tiles, vertical stack,
    "Connected" with no battery); probe phone-link checks tile size, centering and the status text at 1
    and 1.667.

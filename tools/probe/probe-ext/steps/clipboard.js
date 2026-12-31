@@ -88,7 +88,8 @@ async function clipboardPasswords(ext, check) {
     };
     const offset = shellLogOffset();
     const requested = Number(GLib.getenv('PROBE_SCALE') || 1);
-    let restoreScale, fixture, client;
+    const sentToPhone = [];
+    let restoreScale, fixture, client, phoneSync;
     try {
         await probeDesktop(ext, check, 'clipboard passwords');
         if (requested !== 1)
@@ -117,6 +118,13 @@ async function clipboardPasswords(ext, check) {
         } finally {
             stream.close(null);
         }
+        const {PhoneClipboard} = await import(`file://${ext.path}/addons/phone-link/clipboardSync.js`);
+        phoneSync = new PhoneClipboard({clipboardSync: true, list: [{id: 'phone', paired: true, connected: true}],
+            connect: () => 1, disconnect() {}, sendClipboard: (_id, text) => sentToPhone.push(text)},
+        {get_boolean: () => true});
+        phoneSync.enable();
+        systemClipboard.set_text(clipboardType, 'Ordinary copy for the phone');
+        await until('an ordinary copy reaches the phone', () => sentToPhone.length === 1);
         client = launcher.spawnv(['gjs', '-m', fixture.get_path(), password]);
         await until('GTK clipboard owner is focused', () => global.display.focus_window?.get_title() === PASSWORD_FIXTURE_TITLE);
         await paintFrame();
@@ -124,6 +132,10 @@ async function clipboardPasswords(ext, check) {
         await until('marked clipboard copy promotes the existing item to newest and sensitive', () =>
             systemClipboard.get_mimetypes(clipboardType).includes(PASSWORD_MARKER) &&
             feature._items[0] === item && item.sensitive && feature._newestHash === item.hash);
+        await wait(250);
+        check('clipboard passwords: the password is not sent to the phone', sentToPhone.length === 1);
+        phoneSync.disable();
+        phoneSync = null;
         const {pinned, recent} = getClipboardEntries();
         check('clipboard passwords: shared history omits the password', ![...pinned, ...recent].some(entry => entry.hash === item.hash));
         check('clipboard passwords: shared history refuses to copy the password', !copyClipboardEntry({hash: item.hash}));
@@ -208,6 +220,7 @@ async function clipboardPasswords(ext, check) {
     } finally {
         feature._popup.close({animate: false});
         copyPrivateText(savedClipboard ?? '');
+        phoneSync?.disable();
         client?.force_exit();
         fixture?.delete(null);
         feature._items.splice(0, feature._items.length, ...saved.recent);

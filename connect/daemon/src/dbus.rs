@@ -18,6 +18,7 @@ pub enum Action {
     RejectKey(String),
     Unpair,
     Ring,
+    SendClipboard(String),
     QuickShareTrust(bool),
     Phone(crate::app::PhoneAction),
 }
@@ -319,6 +320,15 @@ impl Device {
         crate::callers::authorize(connection, Some(&header)).await?;
         self.action(Action::Ring).await
     }
+    async fn send_clipboard(
+        &self,
+        text: String,
+        #[zbus(header)] header: zbus::message::Header<'_>,
+        #[zbus(connection)] connection: &Connection,
+    ) -> fdo::Result<()> {
+        crate::callers::authorize_shell(connection, Some(&header)).await?;
+        self.action(Action::SendClipboard(text)).await
+    }
     #[zbus(signal)]
     pub async fn call_state(
         emitter: &SignalEmitter<'_>,
@@ -327,6 +337,8 @@ impl Device {
     ) -> zbus::Result<()>;
     #[zbus(signal)]
     pub async fn link_shared(emitter: &SignalEmitter<'_>, url: &str) -> zbus::Result<()>;
+    #[zbus(signal)]
+    pub async fn clipboard_received(emitter: &SignalEmitter<'_>, text: &str) -> zbus::Result<()>;
     #[zbus(out_args("verification_key"))]
     async fn request_pair(
         &self,

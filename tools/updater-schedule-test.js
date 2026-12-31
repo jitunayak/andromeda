@@ -73,6 +73,7 @@ const global = {display: signals};
 const St = {ThemeContext: {get_for_stage: () => signals}};
 import {updateIndicator} from '../lib/updateIndicator.js';
 const {UpdatePill} = new Function('GLib', 'Clutter', 'Main', 'global', 'St', 'canAnimateChip', `
+    const registerGlassProvider = () => ({update: null}), unregisterGlassProvider = () => {};
     ${plain('features/updatePill.js')}
     return {UpdatePill};
 `)(clock, Clutter, main, global, St, () => false);

@@ -560,6 +560,8 @@ async function panelMenuReopen(ext, check) {
                     }
                 });
                 await press();
+                // A button whose menu can be dragged opens on release, a frame later.
+                await poll(() => !id, 500, 10);
                 await settled(false);
                 if (id)
                     menu.disconnect(id);

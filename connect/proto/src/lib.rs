@@ -1,7 +1,9 @@
 //! Bounded KDE Connect v8 JSON lines. This crate performs no I/O.
 pub mod der;
 mod identity;
-pub use identity::{identity_packet, parse_identity, validate_device_type};
+pub use identity::{
+    identity_packet, parse_discovery_identity, parse_identity, validate_device_type,
+};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};

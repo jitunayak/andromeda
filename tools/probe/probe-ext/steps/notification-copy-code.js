@@ -45,6 +45,8 @@ async function notificationCopyCode(ext, check) {
     const appActions = ['read', 'Mark as read', 'open', 'Open'];
     const threeActions = [...appActions, 'reply', 'Reply'];
     const ids = [];
+    const settings = ext.stateObj._settings;
+    const savedAuto = settings.get_user_value('notification-auto-copy-code');
     let copied = false;
     try {
         await probeDesktop(ext, check, 'copy code');
@@ -116,7 +118,53 @@ async function notificationCopyCode(ext, check) {
             return record?.idle === 0 && buttons?.map(button => button.label).join('|') === 'Mark as read|Open' &&
                 notification.actions.length === 2;
         }, check);
+
+        const plain = 'Not a code';
+        const put = text => {
+            ignoreNextCopy(text);
+            clipboard.set_text(St.ClipboardType.CLIPBOARD, text);
+        };
+        const scanned = id => poll(() => feature._notifications.get(daemon._notifications.get(id))?.idle === 0, 4000, 20);
+        put(plain);
+        const manual = await send('551204 is your verification code', []);
+        ids.push(manual);
+        await scanned(manual);
+        check('copy code: nothing is copied by itself by default', await clipboardText() === plain);
+        settings.set_boolean('notification-auto-copy-code', true);
+        const auto = await send('663315 is your verification code', []);
+        ids.push(auto);
+        await scanned(auto);
+        check('copy code: a new code is copied by itself and its notification stays',
+            await clipboardText() === '663315' && daemon._notifications.has(auto));
+        await wait(250);
+        const entries = getClipboardEntries();
+        check('copy code: history leaves out an automatic copy',
+            [...entries.pinned, ...entries.recent].every(entry => entry.text !== '663315'));
+        put(plain);
+        const again = await send('Reminder: 663315 is your verification code', []);
+        ids.push(again);
+        await scanned(again);
+        check('copy code: the same code is not copied by itself twice', await clipboardText() === plain);
+        await send('774426 is your verification code', [], again);
+        // poll() doesn't await its predicate, so read the clipboard here.
+        const deadline = GLib.get_monotonic_time() + 4000000;
+        let text = await clipboardText();
+        while (text !== '774426' && GLib.get_monotonic_time() < deadline) {
+            await wait(20);
+            text = await clipboardText();
+        }
+        check('copy code: a new code in the same notification is copied', text === '774426');
+        put(plain);
+        feature.disable();
+        feature._autoCopied._times.clear();
+        feature.enable();
+        await scanned(auto);
+        check('copy code: codes already in the tray are left alone', await clipboardText() === plain);
     } finally {
+        if (savedAuto)
+            settings.set_value('notification-auto-copy-code', savedAuto);
+        else
+            settings.reset('notification-auto-copy-code');
         menu.close({animate: false});
         for (const id of ids)
             daemon._notifications.get(id)?.destroy();

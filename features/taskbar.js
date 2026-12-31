@@ -49,6 +49,7 @@ import {MotionTrace} from '../lib/motionTrace.js';
 import {PendingLaunches} from '../lib/pendingLaunches.js';
 import {acquireWindowEffects, isIconMotionWindow, WindowIconMotion} from '../lib/windowEffects.js';
 import {appDragActive, guardAppDrag} from '../lib/appDrag.js';
+import {holdToDrag} from '../lib/holdDrag.js';
 import {saveFavorite} from '../lib/favoriteOrder.js';
 import {APP_MENU_EDGE_MARGIN, appIconMenuPosition, appMenuIcon,
     FILES_USER_DIRECTORIES, filesMenuPlaces, filesMenuTrash} from '../lib/appIconMenu.js';
@@ -1040,10 +1041,15 @@ class TaskbarAppButton extends St.Button {
         this.add_action(rightClick);
         const longPress = new Clutter.LongPressGesture();
         longPress.connectObject(
-            'should-handle-sequence', (_gesture, event) => event.type() === Clutter.EventType.TOUCH_BEGIN,
-            'recognize', () => this.popupMenu(), this);
+            'should-handle-sequence', (_gesture, event) => event.type() === Clutter.EventType.TOUCH_BEGIN, this);
         this.add_action(longPress);
         this._draggable = DND.makeDraggable(this, {timeoutThreshold: 200});
+        holdToDrag(longPress, this._draggable.startGesture, held => {
+            // The drawer closes when a touch on the bar ends, but not for a hold.
+            if (held)
+                bar.feature._drawer()?.keepOpenForHold();
+            resetPressSquish.setLifted(held && !this._dragging);
+        }, () => this.popupMenu(), this);
         guardAppDrag(this._draggable);
         this._draggable.connectObject('drag-begin', () => {
             // Shell reads the source plate's transformed bounds after this signal.
@@ -2253,6 +2259,8 @@ function syncButtonLaunchRing(button, record, reduced) {
     }
 }
 
+const LIFTED_SCALE = 1.15;
+
 function addPressSquish(button, target, onPress = null) {
     const settings = St.Settings.get();
     const owner = {};
@@ -2263,6 +2271,7 @@ function addPressSquish(button, target, onPress = null) {
     let unmapId = 0;
     let destroyed = false;
     let held = false;
+    let lifted = false;
 
     const stopMotion = () => {
         target.remove_transition('scale-x');
@@ -2283,7 +2292,7 @@ function addPressSquish(button, target, onPress = null) {
         if (destroyed)
             return;
         cancelUnmap();
-        held = false;
+        held = lifted = false;
         pressed = button.has_style_pseudo_class('active');
         endScale = 1;
         finish();
@@ -2304,6 +2313,8 @@ function addPressSquish(button, target, onPress = null) {
         if (pressed === active)
             return;
         pressed = active;
+        if (lifted)
+            return;
         endScale = active ? 0.92 : 1;
         if (held && !active)
             return;
@@ -2327,7 +2338,7 @@ function addPressSquish(button, target, onPress = null) {
         if (!button.mapped && !unmapId) {
             unmapId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
                 unmapId = 0;
-                pressed = false;
+                pressed = lifted = false;
                 endScale = 1;
                 finish();
                 syncPress();
@@ -2341,6 +2352,20 @@ function addPressSquish(button, target, onPress = null) {
             finish();
     }, owner);
     return Object.assign(reset, {
+        // A finger resting on the icon: it grows, ready to be dragged.
+        setLifted(value) {
+            if (destroyed || held || lifted === value)
+                return;
+            lifted = value;
+            endScale = value ? LIFTED_SCALE : 1;
+            stopMotion();
+            if (!settings.enable_animations)
+                finish();
+            else if (value)
+                easeActor(target, {scale_x: endScale, scale_y: endScale, duration: 150}, STANDARD_DECELERATE);
+            else
+                stopSpring = springPressScale(target, target.scale_x, Math.max(target.width, target.height));
+        },
         hold() {
             stopMotion();
             held = true;

@@ -242,6 +242,23 @@ grays (#D6D6D6 dark, #323232 light). Thumbnails, the checked microphone and the 
     built twice. The two new sources are `LampEffect` and a `MetaShapedTexture` variant; the other extras are repeats, probably programs Cogl
     dropped and built again.
   - `PROBE_STEPS=desktopLens` checks it.
+- *Rev 22 (2026-12-31, user: "we should make the widgets frosted glass/liquid glass compatible", "add a toggle for widgets to get frosted
+  glass/liquid glass. Push this toggle and efforts to make widgets glassy only to dev"):* dev only at first; the user put it in the public beta
+  too later the same day ("everything here should be in beta too"). Glass widgets,
+  key `widget-glass-enabled`, off by default, in Appearance's Liquid glass group. It needs Frosted glass and follows Liquid glass and its strength.
+  - A plate behind the widget has the glass and the widget's own card turns clear (`lib/widgetGlass.js`), so it works for a card from the style
+    sheet and for one a widget draws itself: battery, calendar, disk space, system monitor and network. The plate takes the card's color.
+  - Clocks, weather, photos and toys have a shape or a picture instead of a card and stay as they are. So do a colored note, a note pinned above
+    windows, which has more than the wallpaper behind it, and a widget while it's dragged.
+  - The glass uses a blurred wallpaper of its own (`WallpaperGlass` with `surfaces`), since text needs more blur than an icon's lens. A
+    `GlassEffect` takes it through `backdrop` instead of copying the screen. Gray text is stronger, as everywhere on glass.
+  - `PROBE_STEPS=widgetGlass` checks it.
+- *Rev 23 (2026-12-31, user: "The 'Update andromeda' does not have frosted glass/liquid glass support"):* the card of the Update Andromeda pill
+  is a glass surface, registered by `UpdatePill` when the card is made. The panel is the glass and the card on it is clear. Its buttons and
+  the pill in the top bar stay opaque, like other buttons and chips. `PROBE_STEPS=updateChip` checks it.
+- *Rev 24 (2026-12-31, user: yes to glass on the Quick Share panel):* Quick Share's send and receive panels are glass surfaces, registered by
+  `QuickSharePanelBase`. A receive panel's cards are clear, like the update card; the send panel's device rows, tiles and buttons stay opaque.
+  `PROBE_MODE=quick-share` checks it.
 - The small corner pieces between a tiled window and the taskbar always look like the bar. They copied its own fill, which is transparent on
   glass, so bare wallpaper showed. The taskbar's glass now draws them too (`notches`, from the same capture and in the same tint), reaching
   one logical px under the bar so no seam shows. When the bar turns solid, or glass again, they fade with it.
@@ -286,7 +303,7 @@ They stay solid, with today's exact colors, when any of these is true:
 - There is no valid backdrop yet, or the view doesn't blend in sRGB primaries with gamma 2.2 (Mutter does on normal
   and HDR monitors, not with the native wide-gamut color mode). A failure must look like today's solid surface, never see-through.
 
-Not covered: the Quick Share and update panels, cards in the notification list, menus added by other extensions, the keyboard accent popup,
+Not covered: cards in the notification list, menus added by other extensions, the keyboard accent popup,
 tooltips, Drop-in's skin tone row, Glint's answer window (an app window), and the media pill, whose whole card is album art. Those keep today's look.
 
 ## How it is drawn

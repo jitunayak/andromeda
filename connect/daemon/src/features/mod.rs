@@ -1,4 +1,5 @@
 pub mod battery;
+pub mod clipboard;
 pub mod findmyphone;
 pub mod notifications;
 pub mod sftp;

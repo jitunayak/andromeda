@@ -10,6 +10,7 @@ import {ShadeReveal, getShadeReveal, setPullProvider, withPopupAnimation} from '
 import {ShadowPreparation} from '../lib/shadowPreparation.js';
 import {POPUP_SHADOW, retainShadowCache} from '../lib/softShadow.js';
 import {hasMenuSource, isForeignMenu} from '../lib/menuOwner.js';
+import {MenuDrag, MenuSourceDrag} from '../lib/menuDrag.js';
 
 export class PanelMenuRevealFeature {
     constructor() {
@@ -23,6 +24,7 @@ export class PanelMenuRevealFeature {
         for (const radius of [36, 28])
             this._shadowPreparations.push(new ShadowPreparation(POPUP_SHADOW[0].blur, radius));
         this._reveals = new Map();
+        this._drags = new Map();
         this._failed = new WeakSet();
         this._settings = St.Settings.get();
         this._settings.connectObject('notify::enable-animations', () => this._checkMotion(),
@@ -68,6 +70,18 @@ export class PanelMenuRevealFeature {
         // Already-open menus keep their settled appearance. Their first close
         // takes the same lazy path; no actor tree or menu-manager polling needed.
         setPullProvider(menu => this._prepare(menu).reveal ?? null);
+        this._sourceDrag = new MenuSourceDrag(menu => this._dragReveal(menu));
+    }
+
+    _dragReveal(menu) {
+        return this._motion() ? this._prepare(menu).reveal ?? null : null;
+    }
+
+    _watchDrag(menu) {
+        if (this._drags.has(menu))
+            return;
+        this._drags.set(menu, new MenuDrag(menu, target => this._dragReveal(target)));
+        menu.actor.connectObject('destroy', () => this._drags.delete(menu), this);
     }
 
     _motion() {
@@ -107,6 +121,7 @@ export class PanelMenuRevealFeature {
                 }, () => this._enabled && this._compatible(menu), isForeignMenu(menu));
                 this._reveals.set(menu, reveal);
                 reveal.enable();
+                this._watchDrag(menu);
             }
             return {reveal};
         } catch (error) {
@@ -159,6 +174,13 @@ export class PanelMenuRevealFeature {
     disable() {
         this._enabled = false;
         setPullProvider(null);
+        this._sourceDrag?.destroy();
+        this._sourceDrag = null;
+        for (const [menu, drag] of this._drags ?? []) {
+            menu.actor.disconnectObject(this);
+            drag.destroy();
+        }
+        this._drags?.clear();
         for (const {prototype, method, descriptor, wrapped} of this._hooks ?? []) {
             if (prototype[method] !== wrapped)
                 continue;

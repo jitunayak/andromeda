@@ -185,6 +185,7 @@ export class QuickSettingsFeature {
             fillBackground: true,
             beforeReveal: opening => this._prepareShade(opening),
             beforeDeferredClose: () => this._edit?.abandonDrag(),
+            canDrag: () => !this._edit?.editing,
             settled: () => this._settleShade(),
             cancelled: () => this._cancelShade(),
             fades: () => [[this._details._active?.menu.box.get_first_child(), 0.15, 0.25],

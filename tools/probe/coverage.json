@@ -88,6 +88,25 @@
       "scaled": true,
       "secs": {"desktopLens": 45}
     },
+    "hold-drag": {
+      "globs": ["features/desksOverview.js", "lib/holdDrag.js", "lib/iconGrow.js", "lib/touchSwipe.js", "tools/probe/holdDrag.js"],
+      "css": ["andromeda-desks-thumbnail-lifted"],
+      "steps": ["holdDrag"],
+      "modes": [],
+      "needs": [],
+      "scaled": true,
+      "secs": {"holdDrag": 60}
+    },
+    "widget-glass": {
+      "globs": ["addons/desktop/desktop.js", "lib/glass.js", "lib/glassMath.js", "lib/wallpaperGlass.js", "lib/widgetGlass.js",
+        "tools/probe/widgetGlass.js"],
+      "css": ["andromeda-widget-on-glass"],
+      "steps": ["widgetGlass"],
+      "modes": [],
+      "needs": [],
+      "scaled": true,
+      "secs": {"widgetGlass": 75}
+    },
     "liquid-overview": {
       "globs": ["features/desksOverview.js", "features/frostedGlass.js", "features/taskbar.js", "lib/glass.js", "tools/probe/liquidOverview.js"],
       "css": ["andromeda-desks-card", "andromeda-taskbar-surface"],
@@ -663,17 +682,18 @@
       "globs": ["addons/drawer-extras/drawerAnswers.js", "addons/drawer-extras/drawerExtras.js", "addons/drawer-extras/drawerAnswerCarousel.js", "lib/carouselMotion.js", "lib/wikipedia.js", "lib/httpFetch.js",
         "lib/drawerPlaces.js", "lib/drawerTime.js", "lib/drawerQuestions.js",
         "addons/drawer-extras/drawerCalculator.js", "lib/drawerCalculator.js",
+        "lib/drawerCurrency.js", "lib/currencyRates.js", "tools/drawer-currency-test.js",
         "addons/drawer-extras/drawerScopes.js", "lib/drawerScopes.js", "lib/drawerCommands.js", "tools/drawer-commands-test.js",
         "tools/carousel-motion-test.js", "tools/drawer-calculator-test.js", "tools/drawer-questions-test.js", "tools/drawer-scopes-test.js",
         "tools/probe/probe-ext/steps/drawer-scopes.js"],
       "css": ["andromeda-drawer-calculator", "andromeda-drawer-dictionary", "andromeda-drawer-keycap",
         "andromeda-drawer-result", "andromeda-drawer-fill-in", "andromeda-drawer-answer"],
-      "steps": ["drawerAnswers", "drawerAnswerCarousel", "drawerCalculator", "drawerClipboardNotes", "drawerShortcuts", "drawerDownloadsDesks", "drawerCommands", "drawerSearchSwitches"],
+      "steps": ["drawerAnswers", "drawerAnswerCarousel", "drawerCalculator", "drawerCurrency", "drawerClipboardNotes", "drawerShortcuts", "drawerDownloadsDesks", "drawerCommands", "drawerSearchSwitches"],
       "modes": ["shots"],
       "needs": [],
       "scaled": true,
       "lanes": ["s1", "s1667", "s2", "lt"],
-      "secs": {"drawerAnswers": 24, "drawerAnswerCarousel": 34, "drawerCalculator": 8, "drawerClipboardNotes": 10, "drawerShortcuts": 7, "drawerDownloadsDesks": 15, "drawerCommands": 8, "drawerSearchSwitches": 8}
+      "secs": {"drawerAnswers": 24, "drawerAnswerCarousel": 34, "drawerCalculator": 8, "drawerCurrency": 8, "drawerClipboardNotes": 10, "drawerShortcuts": 7, "drawerDownloadsDesks": 15, "drawerCommands": 8, "drawerSearchSwitches": 8}
     },
     "settings-drawer": {
       "globs": ["lib/settingsIndex.js", "features/appDrawer.js", "features/dynamicColor.js", "lib/adwaitaTint.js",
@@ -973,6 +993,16 @@
       "scaled": true,
       "secs": {"qsQuickNote": 8, "qsContrast": 2, "panelMenuClicks": 8, "panelMenuReopen": 40, "qsSliderDrags": 8}
     },
+    "menu-drag": {
+      "globs": ["lib/menuDrag.js", "lib/dragTrack.js", "lib/panelPull.js", "features/panelMenuReveal.js", "lib/shadeReveal.js",
+        "features/secondaryTopBar.js", "features/pressedPill.js", "tools/drag-track-test.js"],
+      "css": [],
+      "steps": ["menuDrag"],
+      "modes": ["menu-drag"],
+      "needs": [],
+      "scaled": true,
+      "secs": {"menuDrag": 90}
+    },
     "keyboard-menu": {
       "globs": ["features/keyboardMenu.js", "lib/keyboardMenuModel.js", "lib/menuPanel.js", "tools/keyboard-menu-test.js"],
       "css": ["andromeda-keyboard-", "andromeda-menu-panel"],
@@ -1184,6 +1214,15 @@
       "lanes": ["s1667", "lt"],
       "secs": {"phoneLink": 19, "phoneClickOff": 65}
     },
+    "phone-clipboard": {
+      "globs": ["addons/phone-link/clipboardSync.js", "addons/clipboard/clipboard.js", "addons/clipboard/copyCode.js", "lib/phoneClipboard.js", "tools/phone-clipboard-test.js"],
+      "css": [],
+      "steps": ["phoneClipboard"],
+      "modes": [],
+      "needs": [],
+      "scaled": false,
+      "secs": {"phoneClipboard": 8}
+    },
     "phone-motion": {
       "globs": ["addons/phone-link/panel.js", "lib/popupMotion.js", "tools/probe/phonePanelMotion.js"],
       "css": ["andromeda-phone-panel"],
@@ -1293,7 +1332,7 @@
       "secs": {"media": 12, "mediaScroll": 4}
     },
     "clipboard": {
-      "globs": ["addons/clipboard/clipboard.js", "lib/clipboardRows.js", "lib/clipboardShare.js", "lib/clipboardShortcut.js", "lib/shellShortcuts.js", "lib/tipsCatalog.js",
+      "globs": ["addons/phone-link/clipboardSync.js", "addons/clipboard/clipboard.js", "lib/clipboardRows.js", "lib/clipboardShare.js", "lib/clipboardShortcut.js", "lib/shellShortcuts.js", "lib/tipsCatalog.js",
         "tools/capture-clip-widgets-test.js", "tools/clipboard-rows-test.js", "tools/clipboard-share-test.js", "tools/clipboard-shortcut-test.js"],
       "css": ["andromeda-clipboard", "andromeda-panel-card-scroll", "andromeda-round-pin"],
       "steps": ["clipboard", "clipboardPins", "clipboardClosedRows", "clipboardSuperV", "clipboardPasswords", "clipboardShare"],

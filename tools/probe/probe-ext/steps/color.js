@@ -271,9 +271,22 @@ async function dynamicColorPerformance(ext, check) {
                 toggled && feature._installedTheme !== previousTheme, {target, toggleGapMs});
 
             await waitForWallpaper();
+            const slide = wallpapers[desktop.get_string('color-scheme') === 'prefer-dark' ? 1 : 0];
+            // The desktop portal ("Set as background" in Files) always writes the same file, so its path never changes.
+            const beforeFile = dynamicColorStats.themeSwaps;
+            const seedBeforeFile = feature._seed;
+            writeWallpaper(slide, '150 40 200');
+            const fileApplied = await poll(() => dynamicColorStats.themeSwaps > beforeFile && feature._seed !== null &&
+                feature._seed !== seedBeforeFile && feature._installedSet?.data.seed === feature._seed, 8000);
+            check('dynamic-color: an overwritten wallpaper file applies without locking',
+                fileApplied && !Main.screenShield.locked && !Main.screenShield.active,
+                {swaps: dynamicColorStats.themeSwaps - beforeFile, seedBeforeFile, seed: feature._seed});
+            await waitForWallpaper();
+
             const beforeSlide = dynamicColorStats.themeSwaps;
             const previousSeed = feature._seed;
-            const slide = wallpapers[desktop.get_string('color-scheme') === 'prefer-dark' ? 1 : 0];
+            // These writes stand in for slides, so the file monitors stay out of the way.
+            feature._extractPickedWallpaper = () => {};
             writeWallpaper(slide, '38 214 87');
             feature._extract(true);
             let idle = false;
@@ -311,6 +324,7 @@ async function dynamicColorPerformance(ext, check) {
                         GLib.get_monotonic_time() <= lockedSlideAt + 2000000, 2000, 16);
                 }
             } finally {
+                delete feature._extractPickedWallpaper;
                 shield.disconnect(lockId);
                 if (shield.locked || shield.active || Main.sessionMode.currentMode === 'unlock-dialog') {
                     shield.deactivate(false);

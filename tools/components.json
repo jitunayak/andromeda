@@ -21,6 +21,7 @@
     },
     "phone-link": {
       "kind": "addon",
+      "needs": ["clipboard"],
       "features": ["phone"],
       "files": ["addons/phone-link/*"]
     },

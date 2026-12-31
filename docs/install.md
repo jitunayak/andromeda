@@ -79,10 +79,46 @@ An RPM spec is in `packaging/andromeda.spec`.
 With your permission, setup can open ufw for Phone Link (TCP `1716–1764`, UDP `1716`) and Swoop Share
 (TCP `24860–24867` and `53317–53320`, UDP `53317`).
 
-On Android 15 or later, your phone hides sign-in codes from KDE Connect. To let KDE Connect and
-this computer read those codes, enable USB debugging once and run
-`adb shell appops set org.kde.kdeconnect_tp RECEIVE_SENSITIVE_NOTIFICATIONS allow`.
-Run the same command with `ignore` in place of `allow` to hide the codes again.
+### Clipboard sync with your phone
+
+Turn on **Sync clipboard** in Andromeda's settings, under **Devices** > **Phone Link**. In KDE Connect on your phone, open
+this computer's plugin settings and check that **Clipboard sync** is on.
+
+- **Computer to phone:** copy text here, then paste it on your phone.
+- **Phone to computer:** copy text on your phone, then tap **Send clipboard** in KDE Connect. Android 10 and later don't
+  let KDE Connect read what you copy in other apps, so this can't happen by itself.
+
+Text only, up to 64 KB. Copies marked as passwords and sign-in codes copied with Andromeda aren't sent.
+
+### Sign-in codes from your phone
+
+On Android 15 or later, your phone hides sign-in codes from KDE Connect, so they show here as "Code hidden by your
+phone". You can let KDE Connect, and so this computer, read them. You need a USB cable and `adb`, which is in the
+`android-tools` package on Fedora and Arch and `adb` on Debian and Ubuntu.
+
+1. On your phone, open **Settings** > **About phone** and tap **Build number** seven times to turn on Developer options.
+   On some phones it's under **About phone** > **Version**.
+2. In **Developer options**, turn on **USB debugging**. On OnePlus, Oppo and Realme phones, you may also need to turn on
+   **Disable system optimisation** (**Disable permission monitoring** on older versions), near the end of the list.
+3. Connect the phone to your computer and accept the prompt on the phone.
+4. Run:
+
+   ```sh
+   adb shell appops set org.kde.kdeconnect_tp RECEIVE_SENSITIVE_NOTIFICATIONS allow
+   ```
+
+   If it fails with a `SecurityException` about `MANAGE_APP_OPS_MODES`, check the extra setting in step 2.
+5. To check it, run the line below. It should print `RECEIVE_SENSITIVE_NOTIFICATIONS: allow`.
+
+   ```sh
+   adb shell appops get org.kde.kdeconnect_tp RECEIVE_SENSITIVE_NOTIFICATIONS
+   ```
+6. Turn off **USB debugging** and anything else you turned on in step 2. The permission should stay. If codes are hidden
+   again later, for example after reinstalling KDE Connect, repeat these steps.
+
+To hide the codes again, run the command in step 4 with `ignore` in place of `allow`.
+
+To have new codes copied as they arrive, turn on **Copy codes automatically** in Andromeda Settings > Top Bar.
 
 ## Uninstall
 

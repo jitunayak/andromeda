@@ -288,6 +288,10 @@ def main():
             ident, details = offer()
             return ident, details, future
 
+        # The daemon creates the folder when it starts (spec 59). Hidden part files count too.
+        def saved():
+            return sorted(str(path.relative_to(downloads)) for path in downloads.rglob('*'))
+
         def cooling_down(peer):
             pump()
             offers_before = sum(member == 'IncomingTransfer' for member, _ in signals)
@@ -297,7 +301,8 @@ def main():
             assert sum(member == 'IncomingTransfer' for member, _ in signals) == offers_before
 
         ident, details, prepared = prepare()
-        assert not downloads.exists(), 'pending offer opened the download directory'
+        time.sleep(0.5)
+        assert saved() == [], 'a pending offer wrote to the download directory'
         assert sorted(details['files']) == sorted([('sample.txt', 0), ('sample (1).txt', len(payload))])
         denied(outsider, 'AnswerTransfer', '(sb)', (ident, True))
         assert not prepared.done()
@@ -325,6 +330,8 @@ def main():
         call(QS, 'CancelTransfer', '(s)', (ident,))
         result(ident, 'canceled')
         assert not any(p.name.endswith('.andromeda-part') for p in downloads.iterdir())
+        accepted_files = saved()
+        assert accepted_files == ['sample (1).txt', 'sample.txt'], accepted_files
 
         ident, _, prepared = prepare(peer=peers[BOB])
         answer(ident, False)
@@ -336,6 +343,7 @@ def main():
         ident, _, prepared = prepare(peer=peers[CAROL])
         assert prepared.result(timeout=12)[0] == 403
         result(ident, 'timed-out')
+        assert saved() == accepted_files, 'a declined or ignored offer wrote to the download directory'
 
         ident, _, prepared = prepare()
         assert peers[BOB].request('POST', 'cancel')[0] == 403
@@ -351,6 +359,7 @@ def main():
             disconnected, _ = offer()
         result(disconnected, 'canceled')
         cooling_down(peers[BOB])
+        assert saved() == accepted_files, 'a canceled offer wrote to the download directory'
 
         time.sleep(max(0, alice_retry - time.monotonic()))
         ident, _, prepared = prepare()

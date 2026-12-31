@@ -263,6 +263,7 @@ pub struct Controller {
     recent_requests: BTreeMap<String, Instant>,
     tray: Tray,
     phone_enabled: bool,
+    clipboard_sync: bool,
     app_owned: bool,
     app_active: std::sync::Arc<std::sync::atomic::AtomicBool>,
     errors: std::sync::Arc<std::sync::RwLock<std::collections::HashMap<String, String>>>,
@@ -293,6 +294,7 @@ impl Controller {
         let mut controller = Self {
             tray: Tray::new(connection.clone()),
             phone_enabled: false,
+            clipboard_sync: false,
             app_owned: false,
             app_active: Default::default(),
             errors,
@@ -650,6 +652,15 @@ impl Controller {
                     }
                 }
             }
+            "kdeconnect.clipboard" if self.clipboard_sync => {
+                if let Some(text) = features::clipboard::text(&packet) {
+                    let path = entry.device.path().try_into()?;
+                    if let Some(emitter) = self.callers.shell_emitter(&self.connection, path).await
+                    {
+                        Device::clipboard_received(&emitter, text).await?;
+                    }
+                }
+            }
             _ => {}
         }
         Ok(())
@@ -792,6 +803,7 @@ impl Controller {
     }
     async fn configure(&mut self, state: &State, kind: &str) -> Result<()> {
         self.phone_enabled = state.features.iter().any(|f| f == "phone");
+        self.clipboard_sync = state.clipboard_sync;
         for entry in self.devices.values() {
             entry.revoke_quick_share_trust();
         }
@@ -815,6 +827,7 @@ impl Controller {
                     state.device_id.clone().ok_or("missing device id")?,
                     state.device_name.clone(),
                     kind.into(),
+                    state.clipboard_sync,
                 ),
                 credentials,
             };
@@ -1040,6 +1053,22 @@ impl Controller {
             }
             Action::Ring => {
                 return self.phone_action(id, PhoneAction::Ring, false).await;
+            }
+            Action::SendClipboard(text) => {
+                if !self.phone_enabled || !self.clipboard_sync {
+                    return Err(failed("clipboard sync is off"));
+                }
+                if !features::clipboard::valid(&text) {
+                    return Err(fdo::Error::InvalidArgs("text is empty or too long".into()));
+                }
+                entry
+                    .live
+                    .as_ref()
+                    .filter(|_| entry.trust.is_some())
+                    .ok_or_else(|| failed("not connected"))?
+                    .send
+                    .try_send(features::clipboard::packet(&text))
+                    .map_err(|_| failed("link is busy or closed"))?;
             }
             Action::Phone(action) => return self.phone_action(id, action, true).await,
             Action::Unpair => {
@@ -1267,7 +1296,7 @@ impl Controller {
                     if changed.is_err() { break; }
                     let next = configuration.borrow_and_update().clone();
                     let phone_enabled = |state: &State| state.features.iter().any(|f| f == "phone");
-                    if phone_enabled(&current) != phone_enabled(&next) || current.device_name != next.device_name {
+                    if phone_enabled(&current) != phone_enabled(&next) || current.device_name != next.device_name || current.clipboard_sync != next.clipboard_sync {
                         self.configure(&next,&kind).await?;
                     }
                     current = next;
@@ -1406,7 +1435,7 @@ async fn run_link(
                 tokio::select! {
                     packet = &mut reading => {
                         let packet = packet?;
-                        if matches!(packet.packet_type.as_str(), "kdeconnect.pair" | "kdeconnect.notification" | "kdeconnect.battery" | "kdeconnect.telephony" | "kdeconnect.sftp" | "kdeconnect.share.request") {
+                        if matches!(packet.packet_type.as_str(), "kdeconnect.pair" | "kdeconnect.notification" | "kdeconnect.battery" | "kdeconnect.telephony" | "kdeconnect.sftp" | "kdeconnect.share.request" | "kdeconnect.clipboard") {
                             events.send(Event {id:id.clone(),generation,packet:Some(packet)}).await?;
                         }
                         break;

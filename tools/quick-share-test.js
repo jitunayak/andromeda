@@ -1612,7 +1612,8 @@ const {QuickSharePanelBase, QuickShareChip, canAnimateChip, easeChipWidth, leavi
     'isDisposed', 'stable', 'stableTree', 'setTimelineBezier', 'STANDARD', 'createQuickShareFileTile', 'addSoftShadow', 'global',
     'openAnchoredPopup', 'closeAnchoredPopup', 'isAnchoredPopupOpenHeld', 'ShadowedBoxLayout', 'topBarActor', 'topBarRect',
     'settleChildStyles',
-    `${strip(read('features/quickSharePanelBase.js'))}
+    `const registerGlassProvider = () => ({}), unregisterGlassProvider = () => {};
+${strip(read('features/quickSharePanelBase.js'))}
 return {QuickSharePanelBase, QuickShareChip, canAnimateChip, easeChipWidth, leavingChips, releaseChipWidth,
     box, label, scroll, finishQuickShareChipLeaves, finishQuickSharePanelLeaves};`)(
     atk, panelClutter, fakeGLib, {registerClass: klass => klass}, pango,

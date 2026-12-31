@@ -44,6 +44,9 @@ export async function updateChip(ext, check, {paintFrame, poll, shot}) {
     const savedState = destination.query_exists(null) ? destination.load_contents(null)[1] : null;
     const savedLater = settings.get_string('update-later');
     const savedChannel = settings.get_string('update-channel');
+    const iface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+    const savedGlass = [[settings, 'frosted-glass-enabled'], [settings, 'liquid-glass-enabled'], [iface, 'color-scheme']]
+        .map(([source, key]) => [source, key, source.get_user_value(key)]);
     const put = (phase, percent = 0, extra = {}) => {
         const snapshot = {schema: 1, phase, percent, installed, target, channel: 'branch', branch: 'master',
             changes: ['Smooth wheel scrolling in the app drawer'], moreChanges: 6,
@@ -171,6 +174,35 @@ export async function updateChip(ext, check, {paintFrame, poll, shot}) {
                 check(`updater: Escape closes the ${phase} card`, await poll(closed));
             }
         }
+
+        // Spec 136 Rev 23: the card is glass, whether the glass or the card came first.
+        const {glassFor} = await import(`file://${ext.path}/lib/glassRegistration.js`);
+        put('available');
+        if (!await poll(() => ready('Update Andromeda'), 3000))
+            throw new Error('Update chip missing before the glass checks');
+        await clickActor(chip());
+        if (!await poll(shown))
+            throw new Error('Update card missing before the glass checks');
+        const {actor: panel, surface} = feature._card;
+        const alpha = actor => actor.get_theme_node().get_background_color().alpha;
+        const glassy = () => Boolean(glassFor(panel)?._sources[0].filled) && alpha(surface) === 0;
+        for (const [name, on, liquid, scheme] of [['frosted-dark', true, false, 'prefer-dark'], ['liquid-dark', true, true, 'prefer-dark'],
+            ['liquid-light', true, true, 'default'], ['frosted-light', true, false, 'default'], ['solid', false, false, 'default']]) {
+            iface.set_string('color-scheme', scheme);
+            settings.set_boolean('frosted-glass-enabled', on);
+            settings.set_boolean('liquid-glass-enabled', liquid);
+            await new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, 2500, () => (resolve(), GLib.SOURCE_REMOVE)));
+            check(`updater: ${name} card`, shown() && (on ? glassy() : !glassFor(panel) && alpha(surface) === 255),
+                {open: feature._cardOpen, effect: Boolean(glassFor(panel)), filled: glassFor(panel)?._sources[0].filled, card: alpha(surface)});
+            const color = actor => actor.get_theme_node().get_foreground_color().to_string();
+            check(`updater: ${name} gray text is one strength`, color(feature._card.body) === color(feature._card.meta),
+                [color(feature._card.body), color(feature._card.meta)]);
+            await shot(`updater-glass-${name}`, screenshotBounds(chip(), panel), 14);
+        }
+        settings.set_boolean('frosted-glass-enabled', true);
+        check('updater: the open card turns to glass again', await poll(glassy, 3000));
+        escape();
+        check('updater: Escape closes the glass card', await poll(closed));
 
         put('failed', 62, {step: 'build', error: 'build-failed', failedAt, checkError: 'github-auth'});
         check('updater: a GitHub sign-in check leaves the same failure dismissed',
@@ -320,6 +352,12 @@ export async function updateChip(ext, check, {paintFrame, poll, shot}) {
         }
         settings.set_string('update-later', savedLater);
         settings.set_string('update-channel', savedChannel);
+        for (const [source, key, value] of savedGlass) {
+            if (value)
+                source.set_value(key, value);
+            else
+                source.reset(key);
+        }
         moveTo(...previousPointer);
         await poll(() => !Main.layoutManager.primaryMonitor.inFullscreen);
     }

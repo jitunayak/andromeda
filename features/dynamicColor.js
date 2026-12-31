@@ -1261,6 +1261,13 @@ function widgetRules(c, scheme) {
     css += rule(strong('local'), {'background-color': hex(c.surfaceContainer), 'color': hex(c.onSurface)});
     css += rule(`${strong('local-detail')}, ${strong('media-artist')}`, {'color': hex(c.onSurfaceVariant)});
     css += rule(strong('wellbeing-muted'), {'color': hex(c.onSurfaceVariant)});
+    // On glass, gray text is stronger, as in glassInkRule().
+    const glassGray = layer(hex(c.onSurfaceVariant), hex(c.onSurface), 0.7);
+    css += rule(['local-detail', 'media-artist', 'wellbeing-muted', 'event-time']
+        .map(name => `.andromeda-widget-on-glass ${strong(name)}`).join(', ') +
+        ', .andromeda-widget-on-glass .andromeda-widget.andromeda-widget .andromeda-declarative-ink-onSurfaceVariant.andromeda-declarative-ink-onSurfaceVariant.andromeda-declarative-ink-onSurfaceVariant',
+    {'color': glassGray});
+    css += rule('.andromeda-widget-on-glass > .andromeda-widget.andromeda-widget.andromeda-widget', {'-widget-onSurfaceVariant': glassGray});
     css += rule(strong('wellbeing-error') + '.andromeda-widget-wellbeing-muted', {'color': hex(c.error)});
     css += rule(strong('wellbeing-pill'), {'background-color': hex(c.secondaryContainer), 'color': hex(c.onSecondaryContainer)});
     css += rule(strong('wellbeing-break-icon'), {'color': hex(c.primary)});
@@ -1497,6 +1504,8 @@ function desksRules(c, scheme) {
     // Same fill as the desk cards, so empty desks are dark in dark mode too.
     css += rule(`${prefix}-thumbnails${prefix}-thumbnails .workspace-thumbnail`,
         {'background-color': rgba(argbOf(tile), 0.7)});
+    css += rule(`${prefix}-thumbnails${prefix}-thumbnails .workspace-thumbnail${prefix}-thumbnail-lifted`,
+        {'background-color': tile});
     css += rule(`${prefix}-thumbnails${prefix}-thumbnails .workspace-thumbnail-indicator`, {'border-color': hex(c.primary)});
     css += rule(`${prefix}-thumbnail-drop${prefix}-thumbnail-drop`,
         {'border-color': hex(c.primary), 'background-color': rgba(c.primary, 0.3)});
@@ -1598,6 +1607,9 @@ function notificationCardRules(c, scheme) {
         '.andromeda-notification-headlines .message-body', '.andromeda-notification-code-label',
         '.andromeda-notification-code-hint', '.andromeda-notification-tile-glyph',
         '.andromeda-notification-progress-label']), ink);
+    const glassCard = '.andromeda-quick-share-panel.andromeda-share-receive-panel.andromeda-glass .andromeda-share-receive-card';
+    css += glassInkRule(within([glassCard], ['.andromeda-notification-meta', '.andromeda-notification-headlines .message-body',
+        '.andromeda-notification-code-hint', '.andromeda-notification-progress-label']), ink);
     css += rule(within(popupCards, ['.andromeda-notification-code-chip', '.andromeda-notification-file-tile']),
         {'background-color': hex(panel)});
     css += rule(within(popupCards, ['.andromeda-notification-progress']), {'color': hex(c.primary)});
@@ -2098,6 +2110,7 @@ function extensionRoleRules(c, scheme, light, dark, dotFiles = new Map()) {
     css += rule(`${phone}, ${share}`, {'background-color': panel, 'color': ink.text});
     css += rule(receive, {'background-color': hex(tile)});
     css += rule(`${share} .andromeda-share-secondary`, {'color': ink.textVariant});
+    css += glassInkRule(`${share}.andromeda-glass .andromeda-share-secondary`, ink);
     css += rule(`${share} .andromeda-share-device, ${share} .andromeda-share-hidden-phone`,
         {'background-color': hex(tile), 'color': ink.text});
     const send = `${share}.andromeda-share-send-panel`;
@@ -3832,8 +3845,14 @@ export class DynamicColorFeature {
         for (const file of files) {
             const monitor = file.monitor_file(Gio.FileMonitorFlags.NONE, cancellable);
             const id = monitor.connect('changed', () => {
-                if (this._enabled)
+                if (!this._enabled)
+                    return;
+                // A slideshow resolves to a second file. A picture overwritten in place was picked by someone:
+                // the desktop portal ("Set as background") always writes ~/.config/background.
+                if (files.length > 1)
                     this._extract(true);
+                else
+                    this._extractPickedWallpaper();
             });
             this._wallpaperMonitors.push({monitor, id});
         }
