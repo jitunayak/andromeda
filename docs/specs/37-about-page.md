@@ -1350,3 +1350,9 @@ Dev: `"version": 74` stays, `"version-name": "nightly-12312026-2"`. Public: a qu
 168 (currencies in the app drawer), 92 Rev 3 (copy codes automatically, off by default), 136 Rev 22 (glass widgets, off by default), Rev 23 and 24 (glass on the Update card and Swoop Share),
 colors after a second "Set as background" (issue #15), 60 (phones that send KDE Connect 26.12's shorter discovery identity can connect), and `NOTICE.md` (current crate list, Lobe Icons' license, two missing picture credits). Dev's What's New drops its oldest entry (cap 10).
 Checked with unit tests, lint, the Connect tests and targeted probes on the combined commit; no full sweep. The LocalSend stage failed only because its test was out of date (fixed). OWED: a real phone, a real touchscreen, an HDR screen and two monitors.
+
+## *Rev 113* silent update, still version 74 nightly-12312026-2 (2026-12-31)
+The user said yes to releasing the tray and widget service change to Dev and public as soon as it passes. Dev keeps its version name and What's New.
+Public: `tools/release-stable.sh --quiet --version-name "Public Beta"`, without `--add-items`; GitHub release update 16 has one line about it.
+**In:** 35 and 52 (the tray watcher and the widget service each have a bus connection of their own, `lib/ownedName.js`), and a lint rule for bus names.
+Checked with unit tests, lint, the private bus test and the tray and widget probes. OWED: a real Flatpak app and a real widget provider app.

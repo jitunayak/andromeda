@@ -14,6 +14,7 @@ done
 # ESLint does not resolve named imports; a missing export only fails when the shell loads it.
 python3 -I tools/check-imports.py
 python3 -I tools/check-components.py
+python3 -I tools/check-bus-names.py
 python3 -I tools/stock-check/check.py
 # Probe code, tests and the separate GTK drag process run outside the production
 # Shell path. The greeter validator is part of the hash-pinned admin bundle.

@@ -412,7 +412,13 @@ export async function systemTrayProbe(ext, check, {wait, poll, shot, out, featur
         settings.set_boolean('system-tray-enabled', false);
         await until('disable removes feature', () => !ext.stateObj._features.has('system-tray'));
         await wait(100);
-        check('system-tray: watcher released on disable', await owner() === null);
+        // Its connection closes on its own time.
+        let left = await owner();
+        for (let i = 0; left && i < 40; i++) {
+            await wait(25);
+            left = await owner();
+        }
+        check('system-tray: watcher released on disable', left === null);
         check('system-tray: disable clears watches, sources and actors', feature._watcher === null &&
             feature._panel === null && feature._items.size === 0 && feature._tooltip === null);
         settings.set_boolean('system-tray-enabled', true);

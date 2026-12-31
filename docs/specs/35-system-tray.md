@@ -34,7 +34,7 @@ Escape closes the whole popup. Returning restores focus to the item.
 ## Protocol and lifetime
 
 Own org.kde.StatusNotifierWatcher with Gio bus ownership flags NONE: never replace
-another owner. Export /StatusNotifierWatcher with RegisterStatusNotifierItem/Host,
+another owner. The name has a bus connection of its own (`lib/ownedName.js`) that exports only the watcher. Export /StatusNotifierWatcher with RegisterStatusNotifierItem/Host,
 RegisteredStatusNotifierItems, IsStatusNotifierHostRegistered=true, ProtocolVersion=0
 and registration/removal/host signals. Accept service names (default
 /StatusNotifierItem) and paths relative to the caller's unique name. Watch every

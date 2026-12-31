@@ -211,7 +211,7 @@ assert(activated.id === 'minus' && activated.token === 'context-token', 'rendere
         disconnectObject(owner) { this.handlers = this.handlers.filter(entry => entry.owner !== owner); }
         emit(name) { for (const entry of [...this.handlers]) if (entry.name === name) entry.callback(this); }
     }
-    const owned = [], released = [], exports = [], proxies = [], busCalls = [], pending = new Map();
+    const owned = [], released = [], proxies = [], busCalls = [], pending = new Map();
     let owns = ':1.50', introspections = 0, timerId = 0;
     const connection = {
         call(_name, _path, iface, method, args, _replyType, flags, timeout, _cancel, callback) {
@@ -224,14 +224,11 @@ assert(activated.id === 'minus' && activated.token === 'context-token', 'rendere
         call_finish: result => result,
     };
     const busGio = Object.create(Gio);
-    busGio.bus_own_name = (_type, name, _flags, acquired, _owned, lost) => {
-        owned.push({name, acquired, lost}); Promise.resolve().then(() => acquired(connection)); return owned.length;
-    };
-    busGio.bus_unown_name = id => released.push(id);
-    busGio.DBusExportedObject = {wrapJSObject(xml, implementation) {
-        const object = {xml, implementation, export(bus, path) { this.bus = bus; this.path = path; }, unexport() { this.unexported = true; }};
-        exports.push(object); return object;
-    }};
+    class OwnedName {
+        constructor(name, path, xml, implementation) { Object.assign(this, {name, path, xml, implementation}); owned.push(this); }
+        destroy() { released.push(this); }
+    }
+    busGio.DBus = {session: connection};
     busGio.DBusProxy = {
         new_for_bus(_type, flags, _iface, name, path, iface, _cancel, callback) {
             const proxy = new Signals();
@@ -247,9 +244,9 @@ assert(activated.id === 'minus' && activated.token === 'context-token', 'rendere
     timerGLib.timeout_add = (_priority, delay, callback) => { const id = ++timerId; pending.set(id, {delay, callback}); return id; };
     timerGLib.source_remove = id => pending.delete(id);
     const plain = read('lib/widgets/providers.js').replace(/^import[^;]+;\n/gmu, '').replace(/^export /gm, '');
-    const Adapter = new Function('Gio', 'GLib', 'GObject', 'ensureDirectory', 'io', 'packageProcess', 'widgetCache', 'MAX_DOCUMENT',
+    const Adapter = new Function('Gio', 'GLib', 'OwnedName', 'GObject', 'ensureDirectory', 'io', 'packageProcess', 'widgetCache', 'MAX_DOCUMENT',
         'parseDesktopWidgets', 'ownsInstance', 'checkUpdateSize', 'parseProviderLayout', 'activationParams', 'UpdateLimiter',
-        plain + '; return ProviderRegistry;')(busGio, timerGLib, {Object: Signals, registerClass: (...args) => args.at(-1)},
+        plain + '; return ProviderRegistry;')(busGio, timerGLib, OwnedName, {Object: Signals, registerClass: (...args) => args.at(-1)},
         () => {}, async (object, method, finish, ...args) => new Promise((resolve, reject) => {
             object[method](...args, (_object, result) => { try { resolve(object[finish](result)); } catch (error) { reject(error); } });
         }), async () => {}, '/tmp/provider-cache-double', MAX_DOCUMENT, parseDesktopWidgets, ownsInstance,
@@ -257,7 +254,7 @@ assert(activated.id === 'minus' && activated.token === 'context-token', 'rendere
     const apps = new Signals(); apps.get_installed = () => [];
     const adapter = new Adapter();
     adapter.enable(apps, () => true, context => context); await adapter.ready; await flush();
-    assert(owned.length === 1 && owned[0].name === 'org.gnome.Andromeda.Widgets' && exports[0].path === '/org/gnome/Andromeda/Widgets', 'enable owns and exports the exact session-bus service');
+    assert(owned.length === 1 && owned[0].name === 'org.gnome.Andromeda.Widgets' && owned[0].path === '/org/gnome/Andromeda/Widgets' && owned[0].xml.includes('org.gnome.Andromeda.Widgets1'), 'enable owns and exports the exact session-bus service');
     assert(apps.handlers.length === 1 && apps.handlers[0].name === 'installed-changed', 'only AppSystem notification used for provider discovery');
     adapter.definitions = [definition];
     const live = {...state, item: {...state.item}, cancel: new Gio.Cancellable(), users: new Set(), addedOwner: null, adding: null};
@@ -286,10 +283,9 @@ assert(activated.id === 'minus' && activated.token === 'context-token', 'rendere
     const cancellation = adapter._cancel;
     adapter.disable();
     assert(cancellation.is_cancelled() && live.cancel.is_cancelled() && !pending.size && !apps.handlers.length &&
-        proxies.every(proxy => !proxy.handlers.length) && exports[0].unexported && released.join() === '1', 'disable cancels instances, sources, signals, export and name ownership');
+        proxies.every(proxy => !proxy.handlers.length) && released.length === 1 && released[0] === owned[0], 'disable cancels instances, sources, signals and the service');
     adapter.enable(apps, () => true, context => context); await adapter.ready; await flush();
-    owned[0].acquired(connection); owned[0].lost();
-    assert(exports.length === 2 && !exports[1].unexported, 'late callbacks from previous enable cannot disturb current export');
+    assert(owned.length === 2 && released.length === 1, 'enabling again starts a new service');
     adapter.disable();
 }
 

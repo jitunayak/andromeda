@@ -649,7 +649,7 @@
       "secs": {"quickSwitch": 45}
     },
     "system-tray": {
-      "globs": ["addons/conveniences/systemTray.js", "lib/menuTray.js", "tools/probe/systemTray.js", "tools/probe/tray-watcher.js"],
+      "globs": ["addons/conveniences/systemTray.js", "lib/statusNotifier.js", "lib/ownedName.js", "tools/owned-name-test.js", "lib/menuTray.js", "tools/probe/systemTray.js", "tools/probe/tray-watcher.js"],
       "css": ["andromeda-system-tray", "andromeda-sni"],
       "steps": ["systemTray"],
       "modes": [],

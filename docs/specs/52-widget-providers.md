@@ -39,7 +39,7 @@ Preview=widgets/today-preview.json
 
 ## Protocol
 
-Andromeda owns `org.gnome.Andromeda.Widgets` on the session bus, object `/org/gnome/Andromeda/Widgets`,
+Andromeda owns `org.gnome.Andromeda.Widgets` on the session bus, on a connection of its own (`lib/ownedName.js`), object `/org/gnome/Andromeda/Widgets`,
 interface `org.gnome.Andromeda.Widgets1`:
 - `Update(s instance, s layout_json)` — a provider pushes a new layout document for one of its
   instances. The caller's unique name must currently own the instance's app bus name, otherwise

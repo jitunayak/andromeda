@@ -25,6 +25,7 @@ a brief or peer asks for one: say it is a new feature under the freeze and wait 
   `setTimeout`; Gio, not `fetch`.
 - Custom widgets and GObjects go through `GObject.registerClass`.
 - Match the surrounding code: its naming, idiom and comment density.
+- Take a bus name with `OwnedName` (`lib/ownedName.js`), which gives it its own connection. `tools/check-bus-names.py` lists the exceptions.
 - Write each user-facing sentence as one string or template literal (`` `${count} files received` ``), never glued
   from separately chosen pieces (`count + ' files ' + verb`), so a later gettext pass stays mechanical.
   Andromeda is English only; translations wait for Andromeda OS.
