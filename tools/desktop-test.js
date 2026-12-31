@@ -625,7 +625,7 @@ const {DesktopFeature: Host, PROPERTIES_LAUNCH, setShellVariant} = new Function(
     'desktopCall', 'deleteTree', 'validName', 'nearestFreeCells', 'DesktopDropTarget', 'DesktopSnackbar', 'ShellMountOperation', 'widgetResize', 'groupDragCells', 'subtractBar', 'taskbarEdge', 'showClockFaces', 'showBadgeShapes', 'disposeSoundTheme', 'ShortcutChooser', 'syncDesktop', 'toDisplay', 'fromDisplay', 'appIcon', 'quickShareAvailable', 'shareWithQuickShare', 'DesktopDragSurface', 'MAX_WIDGET_COPIES', 'canAddWidget', 'widgetCount',
     'ABOUT_COMPUTER_DESKTOP_ID', 'aboutComputerDesktopEntry',
     'PendingLaunches', 'acquireWindowEffects', 'WindowIconMotion', 'monitorForIconRect', 'isIconMotionWindow', 'physicalPixelNudge',
-    'appLauncherName', 'planAppFiles', 'desktopComputerIcon', 'setReactiveQuiet', 'QuietFocusWidget', 'DeskIcon',
+    'appLauncherName', 'planAppFiles', 'desktopComputerIcon', 'setReactiveQuiet', 'QuietFocusWidget', 'DeskIcon', 'glassFor',
     shellStyleBindings + folderValues + '\n' + widgetGeometrySource + '\n' +
     launchValues + '\n' +
     source.slice(source.indexOf('export class DesktopFeature')).replace('export class', 'class') +
@@ -663,7 +663,8 @@ const {DesktopFeature: Host, PROPERTIES_LAUNCH, setShellVariant} = new Function(
     ABOUT_COMPUTER_DESKTOP_ID, aboutComputerDesktopEntry, PendingLaunches,
     () => ({hasMap: false, release() {}}),
     class { finishFullscreen() {} finishAll() {} }, monitorForIconRect, window => window.eligible !== false, physicalPixelNudge,
-    appLauncherName, planAppFiles, desktopComputerIcon, (actor, reactive) => { actor.reactive = reactive; }, st.Widget, st.Icon);
+    appLauncherName, planAppFiles, desktopComputerIcon, (actor, reactive) => { actor.reactive = reactive; }, st.Widget, st.Icon, () => null);
+Host.prototype._wallpaperGlass = {setMonitor() {}, destroy() {}};
 const Item = new Function('GObject', 'St', 'Clutter', 'DND', 'global', 'accessible', 'unit', 'guardAppDrag', 'watchAppIdentity', 'addIconGrow',
     `${new TextDecoder().decode(root.resolve_relative_path('lib/widgetDrag.js').load_contents(null)[1])
         .replace(/^import[^;]+;\n/gmu, '').replaceAll('export ', '')}

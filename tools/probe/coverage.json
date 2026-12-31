@@ -78,6 +78,16 @@
       "scaled": true,
       "secs": {"iconLens": 45}
     },
+    "desktop-lens": {
+      "globs": ["addons/desktop/desktop.js", "lib/glass.js", "lib/glassMath.js", "lib/iconLens.js", "lib/iconPlate.js", "lib/wallpaperGlass.js",
+        "tools/probe/desktopLens.js"],
+      "css": ["andromeda-desktop-folder-icon"],
+      "steps": ["desktopLens"],
+      "modes": [],
+      "needs": [],
+      "scaled": true,
+      "secs": {"desktopLens": 45}
+    },
     "liquid-overview": {
       "globs": ["features/desksOverview.js", "features/frostedGlass.js", "features/taskbar.js", "lib/glass.js", "tools/probe/liquidOverview.js"],
       "css": ["andromeda-desks-card", "andromeda-taskbar-surface"],

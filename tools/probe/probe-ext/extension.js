@@ -2442,6 +2442,12 @@ async function run() {
             await liquidGlassProbe(ext, check, {poll, probeDesktop, probeScale, shot, wait});
         });
     }
+    if (!mode || only.includes('desktopLens')) {
+        await step('desktopLens', async () => {
+            const {desktopLensProbe} = await import(`file://${ext.path}/tools/probe/desktopLens.js`);
+            await desktopLensProbe(ext, check, {featureReady, pixelAt, poll, probeDesktop, probeScale, shot, wait});
+        });
+    }
     if (!mode || only.includes('iconLens')) {
         await step('iconLens', async () => {
             const {iconLensProbe} = await import(`file://${ext.path}/tools/probe/iconLens.js`);

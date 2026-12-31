@@ -8,13 +8,13 @@ const APPS = ['org.gnome.Nautilus', 'org.gnome.Epiphany', 'org.gnome.Ptyxis', 'o
     'org.gnome.Settings', 'org.gnome.DiskUtility', 'org.gnome.Logs', 'org.gnome.Yelp', 'org.gnome.Extensions', 'org.gnome.Calculator',
     'org.gnome.Characters', 'org.gnome.clocks', 'org.gnome.Weather', 'org.gnome.Maps', 'org.gnome.Loupe'];
 
-// Themed icons in the taskbar are lenses on Liquid glass (spec 136 Rev 17), and plain on a solid bar.
+// Icon masks in the taskbar are lenses on Liquid glass, behind themed and color icons (spec 136 Rev 18, 20), and plain on a solid bar.
 // PROBE_LIQUID_WALLPAPER=<file> uses a wallpaper of your own. PROBE_ICON_LENS_COST=1 also times frames with and without lenses.
 export async function iconLensProbe(ext, check, {log, poll, probeDesktop, probeScale, shot, wait}) {
     const {glassStats} = await import(`file://${ext.path}/lib/glass.js`);
     const {_settings: settings, _features: features} = ext.stateObj;
     const keys = ['frosted-glass-enabled', 'liquid-glass-enabled', 'liquid-glass-strength', 'themed-icons', 'app-icon-shape', 'app-icon-circles',
-        'taskbar-always-show'];
+        'taskbar-always-show', 'desktop-icons-enabled'];
     const saved = keys.map(key => [key, settings.get_user_value(key)]);
     const iface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
     const background = new Gio.Settings({schema_id: 'org.gnome.desktop.background'});
@@ -24,7 +24,9 @@ export async function iconLensProbe(ext, check, {log, poll, probeDesktop, probeS
     const bar = () => features.get('taskbar')._bars[Main.layoutManager.primaryIndex];
     const plates = () => [...bar().buttons.values()].map(button => button._iconPlate).filter(plate => plate.mapped);
     const effects = () => plates().flatMap(plate => plate._plateLayer.get_effects().filter(effect => effect._lens));
-    const lensed = () => plates().filter(plate => plate.hasGlyph);
+    // An icon that fills its shape has no mask to draw.
+    const lensed = () => plates().filter(plate => plate._plate.mapped);
+    const glyphs = () => plates().filter(plate => plate.hasGlyph).length;
     const redraw = async () => {
         const before = glassStats.lenses;
         bar()._glassEffect.redraw();
@@ -43,6 +45,8 @@ export async function iconLensProbe(ext, check, {log, poll, probeDesktop, probeS
             await wait(3000);
         }
         global.settings.set_strv('favorite-apps', APPS.map(id => `${id}.desktop`));
+        // The desktop's icons are lenses too (desktopLens), and would be counted here.
+        settings.set_boolean('desktop-icons-enabled', false);
         settings.set_boolean('app-icon-circles', true);
         settings.set_boolean('themed-icons', true);
         settings.set_boolean('frosted-glass-enabled', true);
@@ -62,14 +66,29 @@ export async function iconLensProbe(ext, check, {log, poll, probeDesktop, probeS
                 await wait(500);
                 const drawn = await redraw();
                 check(`icon lens: every ${shape} mask is a lens, ${dark ? 'dark' : 'light'}`, drawn >= lensed().length &&
-                    effects().length === plates().length && effects().every(effect => !effect._failed), {drawn, plates: plates().length, glyphs: lensed().length});
+                    effects().length === plates().length && effects().every(effect => !effect._failed), {drawn, plates: plates().length, masks: lensed().length, glyphs: glyphs()});
                 const name = `icon-lens-${dark ? 'dark' : 'light'}-${shape}`;
                 const live = glassStats.lenses;
                 await shot(name, bar(), 40);
                 check(`icon lens: a screenshot has them too, ${dark ? 'dark' : 'light'} ${shape}`, glassStats.lenses - live >= lensed().length,
                     {drawn: glassStats.lenses - live});
             }
+            // The same icons in their own colors, on white masks.
+            settings.set_boolean('themed-icons', false);
+            for (const shape of ['circle', 'square']) {
+                settings.set_string('app-icon-shape', shape);
+                const color = await poll(() => !glyphs() && lensed().length > 0, 5000, 50);
+                await wait(700);
+                const masks = lensed().length;
+                const drawn = await redraw();
+                check(`icon lens: color icons on ${shape} lenses, ${dark ? 'dark' : 'light'}`, color && drawn >= masks &&
+                    effects().every(effect => !effect._failed), {drawn, plates: plates().length, masks});
+                await shot(`icon-lens-color-${dark ? 'dark' : 'light'}-${shape}`, bar(), 40);
+            }
+            settings.set_boolean('themed-icons', true);
+            await poll(() => glyphs() > 0, 5000, 50);
             settings.set_string('app-icon-shape', 'circle');
+            await wait(700);
         }
         const allocations = glassStats.allocations;
 

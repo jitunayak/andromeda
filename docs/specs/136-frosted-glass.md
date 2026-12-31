@@ -215,13 +215,33 @@ grays (#D6D6D6 dark, #323232 light). Thumbnails, the checked microphone and the 
     along their real edge. Half the bend of a surface; at least 46% of the mask's color stays, for the glyph. Strength 0 is the solid mask.
   - Where the bar is solid (a maximized window, Power Saver, high contrast), on Frosted glass, and in a picture of the icon elsewhere (a
     drag), the mask is the usual solid one. It fades with the bar.
-  - Full-color icons keep their white mask, and an app without a themed glyph its solid disc. The app drawer has none yet: the user wanted the taskbar's cost first.
+  - Full-color icons kept their white mask, and an app without a themed glyph its solid disc, until Rev 20. The app drawer has none yet: the
+    user wanted the taskbar's cost first.
   - Cost, 2560x1600 at 167%, 10 icons, CPU and GPU of a whole frame, median: 1.23 ms to 1.57 ms when the
     whole bar repaints, 0.99 ms to 1.08 ms when one icon moves, no difference when the bar doesn't change. Nothing paints at rest. `PROBE_STEPS=iconLens
     PROBE_ICON_LENS_COST=1` measures it again.
 - *Rev 19 (2026-12-31, user: "should we make auto hide taskbar keep its glassy transparency?", then "yes"):* a taskbar that hides
   automatically stays glass over maximized and tiled windows, since it slides over them instead of ending at their edge. Its icons stay
   lenses (Rev 18). An always-shown taskbar still turns solid.
+- *Rev 20 (2026-12-31, user: "the liquid glass button icons didn't apply to the icons without tint"):* every icon mask in the taskbar is a
+  lens, also behind a color icon: a white one with Themed icons off, and the themed disc of an app without a glyph. A bar with both kinds
+  looked broken. A color icon can't change its colors to suit what shows through, so its lens keeps at least 62% of the mask's color instead of
+  46%. An icon that fills its circle has no mask, so nothing changes there.
+- *Rev 21 (2026-12-31, user: "Glass button doesn't apply to the desktop icons"):* with Liquid glass on, icon masks on the desktop are lenses
+  like the taskbar's: apps, places, app launchers and folders. Files, drives and other icons without a mask stay as they are, and so do the
+  small masks inside a folder and the icons of an open one, which lie on its card.
+  - No glass surface lies behind these icons, so `WallpaperGlass` (`lib/wallpaperGlass.js`) blurs the wallpaper for them, at half the monitor's
+    pixels. It paints the wallpaper into its own picture instead of copying the screen: Mutter doesn't paint the wallpaper under windows,
+    so a copy would have pieces of them. The picture is made again only when the wallpaper, its size or the strength changes.
+  - `DesktopFeature.syncLens()` puts the effect on an icon only while Liquid glass is on. With it off there is no effect and no picture.
+  - A copy of the icons (the overview opening, a desk switch, a drag) keeps its lenses, since they always show the wallpaper. An icon dragged
+    over a window shows the wallpaper too, not the window.
+  - On a native wide-gamut or HDR view the masks stay solid, like all glass. The probe only fakes that answer; no real HDR display was tested.
+  - Known limit: a long run in one shell can pass Cogl's warning about 50 shader programs. Over the same ~20 probe steps at 1.6666667,
+    `666326102` built 43 fragment programs from 37 sources, and this with the added `desktopLens` step 56 from 39. The lens program was
+    built twice. The two new sources are `LampEffect` and a `MetaShapedTexture` variant; the other extras are repeats, probably programs Cogl
+    dropped and built again.
+  - `PROBE_STEPS=desktopLens` checks it.
 - The small corner pieces between a tiled window and the taskbar always look like the bar. They copied its own fill, which is transparent on
   glass, so bare wallpaper showed. The taskbar's glass now draws them too (`notches`, from the same capture and in the same tint), reaching
   one logical px under the bar so no seam shows. When the bar turns solid, or glass again, they fade with it.

@@ -185,4 +185,7 @@ console.log('App icon edges: grown mask coverage, straight widths and arch arc w
     assert(solid.tint === 1 && solid.bend === 0 && solid.shine === 0, 'strength 0 is the solid mask');
     assert(usual.tint === 0.5 && usual.bend === 10 && usual.rim === 20, 'the usual lens');
     assert(strong.tint === 0.46 && strong.bend === 10, 'a strong lens keeps the glyph readable');
+    const color = [0, 0.5, 1].map(strength => iconLensParams(strength, 40, false));
+    assert(color.map(({tint}) => tint).join() === '1,0.62,0.62', 'a lens behind a color icon keeps more of the mask');
+    assert(color[1].bend === usual.bend && color[1].rim === usual.rim, 'a color icon has the same lens');
 }

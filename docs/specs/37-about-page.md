@@ -1337,3 +1337,9 @@ Dev: `"version": 74` stays, `"version-name": "nightly-12312026-1"`. Public: a qu
 **In:** 136 Rev 16 fixes for Liquid glass: Phone Link's main buttons and Empty Trash keep their accent fill, and joined app drawer results, clipboard rows and notification cards share one edge.
 136 Rev 17 (glass on the layout picker), 18 (themed taskbar icons are lenses) and 19 (an auto-hiding taskbar stays glass). 19 Rev 21 (themed icons for Glint's apps). The user asked for all of it in one release.
 Dev's What's New keeps 10 entries. Unit tests, lint and targeted probes on this commit; no full sweep.
+
+## *Rev 111* silent update, still version 74 nightly-12312026-1 (2026-12-31)
+The user asked for "a silent dev and release update" with the Liquid glass icon fix, then for a release once it is out. Dev keeps its version name and What's New.
+Public: `tools/release-stable.sh --quiet --version-name "Public Beta"`, without `--add-items`; GitHub release update 14 lists the fixes.
+**In:** 136 Rev 20 (taskbar icons without a tint are lenses too) and 21 (desktop icons are lenses, solid on HDR and wide-gamut screens).
+Checked with unit tests, lint and targeted probes; no full sweep. Not tested on real hardware, an HDR screen or two monitors.

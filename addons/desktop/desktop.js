@@ -58,6 +58,9 @@ import {PREVIEWER_ID, applicationsForType, archiveCommand, archiveFormats, deskt
 import {DesktopThumbnails} from '../../lib/desktopThumbnails.js';
 import {DesktopDropTarget} from '../../lib/desktopDrop.js';
 import {DesktopDragSurface} from '../../lib/desktopDragSurface.js';
+import {glassFor, registerGlassProvider, unregisterGlassProvider} from '../../lib/glassRegistration.js';
+import {IconLensEffect} from '../../lib/iconLens.js';
+import {WallpaperGlass} from '../../lib/wallpaperGlass.js';
 import {showBadgeShapes, showClockFaces, showWidgetPicker} from './widgetPicker.js';
 import {motionTime, easeActor, STANDARD, STANDARD_ACCELERATE, EMPHASIZED_DECELERATE} from '../../lib/motion.js';
 import {DesktopSnackbar} from '../../features/desktopSnackbar.js';
@@ -434,6 +437,9 @@ class DesktopItem extends St.Widget {
         }
         this._content = feature.content(item);
         this.add_child(this._content);
+        // An open folder's icons lie on its card, not on the wallpaper.
+        if (!folder)
+            feature.syncLens(this._content._desktopIcon);
         this._iconGrow = item.type === 'widget' ? null : addIconGrow(this, () => this._content._desktopIcon);
         this._dragStartScale = 1;
         this._focusRing = accessible(new St.Widget({style_class: 'andromeda-desktop-focus-ring',
@@ -737,6 +743,7 @@ class DesktopItem extends St.Widget {
             width: this.width, height: this.height}));
         const content = this.feature.content(this.item);
         actor.add_child(content);
+        this.feature.syncLens(content._desktopIcon);
         if (this._dragging && this._dragStartScale !== 1) {
             const icon = content._desktopIcon;
             icon.set_pivot_point(0.5, 0.5);
@@ -899,7 +906,11 @@ export class DesktopFeature {
             layout_manager: new Clutter.FixedLayout()}));
         this._layer._delegate = this;
         this._watchPixelSnapLayer(this._layer);
+        this._wallpaperGlass = new WallpaperGlass();
+        this._group.add_child(this._wallpaperGlass);
         this._group.add_child(this._layer);
+        this._glass = registerGlassProvider(update => update(this._wallpaperGlass,
+            () => this._wallpaperGlass.config(() => this._syncLenses())));
         this._outline = accessible(new St.Widget({style_class: 'andromeda-desktop-drop', visible: false}));
         this._layer.add_child(this._outline);
         // Clutter can explicitly focus a hidden actor. Keeping it hidden also
@@ -1083,6 +1094,7 @@ export class DesktopFeature {
             const previous = content._desktopIcon;
             const icon = content._desktopIcon = this._placeIcon(item);
             content.insert_child_below(icon, previous);
+            this.syncLens(icon);
             actor._iconGrow.sync();
             previous.destroy();
             icon.connectObject('notify::allocation', () => this._queuePixelSnapItem(actor), this);
@@ -2157,6 +2169,7 @@ export class DesktopFeature {
         }
         this._area = g.area;
         this._areaMonitor = g.monitor;
+        this._wallpaperGlass.setMonitor(g.monitor);
         this._gridColumns = g.columns;
         this._gridRows = g.rows;
         this._syncVisible();
@@ -2559,6 +2572,26 @@ export class DesktopFeature {
             this._layer.add_child(this._toyLayer);
         }
         return this._toyLayer;
+    }
+
+    // With Liquid glass on, the mask of an icon on the desktop is a lens on the wallpaper (spec 136 Rev 21).
+    syncLens(icon) {
+        if (!(icon instanceof IconPlate || icon instanceof IconPlateBackground))
+            return;
+        const actor = icon._plateLayer ?? icon;
+        const glass = glassFor(this._wallpaperGlass);
+        if (glass && !icon._lens) {
+            icon._lens = new IconLensEffect(icon, () => glassFor(this._wallpaperGlass), {wallpaper: true});
+            actor.add_effect(icon._lens);
+        } else if (!glass && icon._lens) {
+            actor.remove_effect(icon._lens);
+            icon._lens = null;
+        }
+    }
+
+    _syncLenses() {
+        for (const actor of this._actors.values())
+            this.syncLens(actor._content._desktopIcon);
     }
 
     _isComputerPlace(item) {
@@ -5520,6 +5553,7 @@ export class DesktopFeature {
             {style_class: 'andromeda-desktop-folder-icon', width: Math.round(box.width), height: Math.round(box.height)});
         background.set_position(Math.round(box.x), Math.round(box.y));
         background.set_pivot_point(0.5, 0.5);
+        this.syncLens(background);
         return background;
     }
 
@@ -6322,7 +6356,12 @@ export class DesktopFeature {
         this._pinnedActors?.clear();
         pinnedLayer?.destroy();
         this._overviewShowing = false;
+        if (this._glass)
+            unregisterGlassProvider(this._glass);
+        this._glass = null;
         this._layer?.destroy();
+        this._wallpaperGlass?.destroy();
+        this._wallpaperGlass = null;
         disposeSoundTheme();
         this._toyLayer = null;
         const taskbar = this._extension._features.get('taskbar');
