@@ -5,6 +5,7 @@ import Mtk from 'gi://Mtk';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 
 async function createPhonePanel(ext) {
     const [{PhonePanel}, {PhonePairing}, {PhoneFeature}] = await Promise.all([
@@ -141,6 +142,30 @@ export async function liquidGlassProbe(ext, check, {poll, probeDesktop, probeSca
                 const {tint, sigma} = glassFor(host())._liquid(scheme !== 'default');
                 check(`liquid glass: ${scheme} ${name} is calm behind its text`, tint >= 0.55 && sigma >= 15, {tint, sigma});
                 await shot(`liquid-${name}-${scheme}`, shown(), 40);
+                if (name === 'drawer') {
+                    drawer._entry.set_text('se');
+                    const joined = () => [...drawer._resultSections.values()].map(({group}) => group)
+                        .find(group => group?.mapped && group.has_style_class_name('andromeda-drawer-group') &&
+                            drawer._resultChildren(group).length > 1);
+                    const found = await poll(() => joined() && !drawer._searchTimeline, 8000, 20);
+                    check(`liquid glass: ${scheme} drawer search has joined results`, found);
+                    if (found) {
+                        await wait(700);
+                        const rows = drawer._resultChildren(joined());
+                        check(`liquid glass: ${scheme} joined drawer results share one edge`,
+                            joined().get_theme_node().get_box_shadow()?.inset &&
+                            rows.every(row => row.has_style_pseudo_class('focus') || !row.get_theme_node().get_box_shadow()));
+                        check(`liquid glass: ${scheme} drawer results keep their 66px steps`, rows.every((row, i) =>
+                            Math.abs(row.y + row.height - (66 * i + 64)) < 1), rows.map(row => [row.y, row.height]));
+                        await shot(`liquid-drawer-search-${scheme}`, shown(), 40);
+                        rows[1].add_style_pseudo_class('hover');
+                        await wait(400);
+                        await shot(`liquid-highlight-drawer-${scheme}`, shown(), 40);
+                        rows[1].remove_style_pseudo_class('hover');
+                    }
+                    drawer._entry.set_text('');
+                    await wait(500);
+                }
                 if (name.endsWith('-menu') && name !== 'desk-menu') {
                     const rows = [];
                     const walk = actor => actor.get_children().forEach(child => {
@@ -160,6 +185,42 @@ export async function liquidGlassProbe(ext, check, {poll, probeDesktop, probeSca
                 await wait(700);
             }
             await shot(`liquid-taskbar-${scheme}`, bar, 20);
+            // Joined notification cards share one rim. A card that is swiped away closes its own.
+            const tray = features.get('notifications');
+            const sources = ['One', 'Two', 'Three'].map(title => {
+                const source = new MessageTray.Source({title: `Rim ${title}`, iconName: 'mail-unread-symbolic'});
+                Main.messageTray.add(source);
+                source.addNotification(new MessageTray.Notification({source, title, body: 'A joined card', isTransient: false}));
+                return source;
+            });
+            try {
+                tray._panel.menu.open({animate: false});
+                const cards = () => tray._liveGroups();
+                await until(`${scheme} notification cards`, () => cards().length >= 3 && cards().every(card => card.mapped));
+                await wait(700);
+                const ends = () => cards().map(card => card.get_effects().find(({_shape: shape}) => shape)._shape.slice(4).join());
+                const joined = () => cards().map((_card, i, {length}) => `${Number(i === 0)},${Number(i === length - 1)}`);
+                check(`liquid glass: ${scheme} notification cards close the rim only at the stack's ends`,
+                    `${ends()}` === `${joined()}` && cards().every(card => !card.get_theme_node().get_box_shadow() &&
+                        card.get_theme_node().lookup_color('-andromeda-rim', false)[0]), ends());
+                await shot(`liquid-notifications-${scheme}`, tray._panel.menu.box, 40);
+                const [above, swiped, below] = cards();
+                for (const [card, top, bottom] of [[above, 0, 1], [swiped, 1, 1], [below, 1, 0]]) {
+                    tray._corners.beginSwipe(card);
+                    tray._corners.setSwipe(card, top, bottom);
+                }
+                swiped.translation_x = 60;
+                await wait(300);
+                check(`liquid glass: ${scheme} a swiped notification has a rim of its own`, ends()[1] === '1,1', ends());
+                await shot(`liquid-notification-swipe-${scheme}`, tray._panel.menu.box, 40);
+                swiped.translation_x = 0;
+                [above, swiped, below].forEach(card => tray._corners.endSwipe(card));
+                check(`liquid glass: ${scheme} notification cards join again`, `${ends()}` === `${joined()}`, ends());
+            } finally {
+                tray._panel.menu.close({animate: false});
+                sources.forEach(source => source.destroy());
+            }
+            await wait(500);
         }
         settings.set_int('liquid-glass-strength', 50);
 

@@ -9,6 +9,10 @@ import GioUnix from 'gi://GioUnix';
 import GLib from 'gi://GLib';
 import Rsvg from 'gi://Rsvg';
 import {closeOutsideCracks, fitThemedMask, generateThemedMask, insideDistance, normaliseMask, outlineMask} from '../lib/themedGlyph.js';
+import {WEB_ASSISTANTS} from '../lib/assistants.js';
+import {FLATPAK_BROWSERS} from '../lib/compatibility.js';
+import {LOCAL_APPLICATION_ID} from '../lib/localModelHandoff.js';
+import {providerDesktopId} from '../lib/magicPointerDesktopEntry.js';
 import {chromiumMonochromeDirectory, findChromiumMonochrome, isDeveloperIcon, isWebApp, lawnicon, shippedThemedIcon, solidIcon, themedIconNames, tracesWell} from '../lib/themedIconLookup.js';
 
 const root = Gio.File.new_for_uri(import.meta.url).get_parent().get_parent();
@@ -739,6 +743,14 @@ assert(lawnicon({name: 'Google Drive (PWA)', startupWMClass: 'crx_drive'})?.name
     !lawnicon({name: 'Google Drive', id: 'native.desktop'}) &&
     !lawnicon({name: 'Weather', id: 'org.gnome.Weather.desktop', iconNames: ['org.gnome.Weather']}),
 'Lawnicons glyphs follow the reviewed map: web apps by slug, native apps by icon name or id, never by name');
+for (const provider of WEB_ASSISTANTS) {
+    for (const appId of [undefined, ...FLATPAK_BROWSERS.map(([browserId]) => browserId)]) {
+        const id = providerDesktopId(provider.name, appId);
+        assert(lawnicon({id, name: provider.name, exec: `xdg-open "${provider.webUrl}"`}), `${id}: Glint's assistant app has a themed glyph`);
+    }
+}
+for (const id of [`${LOCAL_APPLICATION_ID}.desktop`, 'org.gnome.Andromeda.MagicPointer.Web.desktop'])
+    assert(shippedThemedIcon({id, name: 'Glint'}), `${id}: Glint's own window has a themed glyph`);
 for (const [key, name] of Object.entries(reviewed.solid)) {
     assert(key === key.toLowerCase() && root.resolve_relative_path(`icons/themed/solid/${name}`).query_exists(null) &&
         solidIcon({id: `${key}.desktop`})?.name === `solid/${name}`, `${key}: the solid glyph ${name} ships and resolves`);

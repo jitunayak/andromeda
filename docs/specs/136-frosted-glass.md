@@ -155,13 +155,20 @@ Draw order inside one masked draw: blurred backdrop, luminance curve, tint, edge
     white at 12% / 45%. `liquidFills()` in `features/dynamicColor.js` lists the surfaces: Quick Settings, notification cards and footer,
     the next event, launcher pills (the desk button too), the APU power panel, clipboard, stash, Phone Link, the app drawer's search bar and
     results, Drop-in's fields, menu panels, Glint's setup, Dictation and Alt+Tab's desk switch. Accents, urgent cards and selected rows stay solid.
+    Phone Link's primary buttons and Empty Trash lost their fill at first, leaving dark text on dark glass (user, 2026-12-31: "buttons like
+    this looks broken").
   - Those fills and themed icons in the taskbar have a lit edge, white 32% dark / 90% light (100% on icons), brightest on top. On black it is
     what shows a search bar's shape. Focus rings replace it. Phone Link's joined rows are one card with one edge, with a thin
-    line between them (user, 2026-12-30).
+    line between them (user, 2026-12-30). So are the app drawer's joined results (user, 2026-12-31: "these individual rims for each items
+    in the app drawer looks weird"); a highlighted one lights up inside the card, without an edge.
+    The clipboard's joined rows and the notification tray's stacked cards too (user, 2026-12-31). A clipboard row stays solid while it is
+    hovered. Notification cards keep their own fill, since each can be swiped away: `lib/joinedRim.js` draws the edge's sides on every card and
+    closes it only at the stack's ends, and a swipe closes it around the card (`NotificationCorners`). An open group's rows have no edges inside.
+    Quick Insert needed nothing: its rows are bare.
   - Highlighted rows and bare buttons (menus, the calendar, the gear and pencil in Quick Settings) get a tile's fill and edge. They and the tiles light up
     instead of graying (user, 2026-12-30: "make sure highlighting items, ie settings, is also legible and has the same effect", "Make sure it
     follows liquid glass principles"). Dark: the edge goes to 50%, pressed 70%. Light: the wash goes to 50%, pressed 64%, with a 100% edge.
-    They are fills, never glass on glass. Keyboard focus rings stay.
+    They are fills, never glass on glass (Rev 18 has one exception). Keyboard focus rings stay.
     In the taskbar, app, desktop and window menus the highlight floats 4px inside its card with corners that follow the card's; rows
     keep their size.
   - Glass with text right on it is blurred to sigma 15 or more and tinted 56% (`readableParams()`), on every surface but Quick Settings
@@ -172,6 +179,10 @@ Draw order inside one masked draw: blurred backdrop, luminance curve, tint, edge
 - Gray text: while glass is drawn, `ink.textVariant` in `features/dynamicColor.js` is mixed 70% of the way from its usual color toward
   `ink.text`. Over the worst of six test wallpapers the usual gray reached only 3.3:1. With Dynamic Color off, `frosted-glass.css` carries the
   same mix of the static colors (#DADADA dark, #2B2B2B light), scoped to the `andromeda-static-dark` and `-light` classes.
+- *Rev 17 (2026-12-31, user: "tiling assistant dropdown is missing its frosted glass/liquid glass treatment"):* the layout picker that drops
+  down while a window is dragged (spec 47) is glass. The sheet slides and fades as a whole, so it is host and only source, flattened, like
+  the widget picker (Rev 9). It registers when it is first placed, because glass needs its host on the stage. On glass its tiles are translucent steps of
+  white (4% dark, 30% light; hovered 10% and 55%), and the outlines are mixed 70% toward `onSurface`.
 
 ## Surfaces
 Plain and grouped popup menus, the window menu, app menus, the two-card desktop menu; every top bar panel (Quick Settings and its detail
@@ -195,6 +206,22 @@ grays (#D6D6D6 dark, #323232 light). Thumbnails, the checked microphone and the 
 
 *Rev 6 (2026-12-17, user: "when frosted glass is turned on, the corners don't change opaque like the taskbar when a window is split" and
 "when clicking on the edit quick settings button, the quick settings goes opaque for a second before turning into frosted glass"):*
+- *Rev 18 (2026-12-31, user: "why didn't liquid glass apply to the app icon masks?", "They should look like lenses", "Make the lenses less
+  strong"):* with Liquid glass on, the mask of a themed icon in the taskbar is a lens. This is the one glass on glass.
+  - `IconLensEffect` (`lib/iconLens.js`) sits on the button's `_plateLayer` and paints the lens instead of the solid mask and its Rev 16
+    edge. It bends the bar's own blurred picture (`lensBackdrop()` in `lib/glass.js`), so each icon adds one draw and no capture, blur or
+    texture of its own. The unblurred capture made streaks of fine detail at the rim.
+  - One 64 px map per shape (`generateIconLensMap()`) holds the depth, the direction and the outline, so all five shapes bend and shine
+    along their real edge. Half the bend of a surface; at least 46% of the mask's color stays, for the glyph. Strength 0 is the solid mask.
+  - Where the bar is solid (a maximized window, Power Saver, high contrast), on Frosted glass, and in a picture of the icon elsewhere (a
+    drag), the mask is the usual solid one. It fades with the bar.
+  - Full-color icons keep their white mask, and an app without a themed glyph its solid disc. The app drawer has none yet: the user wanted the taskbar's cost first.
+  - Cost, 2560x1600 at 167%, 10 icons, CPU and GPU of a whole frame, median: 1.23 ms to 1.57 ms when the
+    whole bar repaints, 0.99 ms to 1.08 ms when one icon moves, no difference when the bar doesn't change. Nothing paints at rest. `PROBE_STEPS=iconLens
+    PROBE_ICON_LENS_COST=1` measures it again.
+- *Rev 19 (2026-12-31, user: "should we make auto hide taskbar keep its glassy transparency?", then "yes"):* a taskbar that hides
+  automatically stays glass over maximized and tiled windows, since it slides over them instead of ending at their edge. Its icons stay
+  lenses (Rev 18). An always-shown taskbar still turns solid.
 - The small corner pieces between a tiled window and the taskbar always look like the bar. They copied its own fill, which is transparent on
   glass, so bare wallpaper showed. The taskbar's glass now draws them too (`notches`, from the same capture and in the same tint), reaching
   one logical px under the bar so no seam shows. When the bar turns solid, or glass again, they fade with it.
@@ -232,7 +259,7 @@ just before it shows and unregisters on destroy.
 
 They stay solid, with today's exact colors, when any of these is true:
 - Power Saver is on (`lib/powerSaver.js`), or Shell's high contrast setting is on (`St.Settings` `high-contrast`).
-- The taskbar only, while the overview is closed: on that bar's monitor and the active desk, a window that isn't minimized is maximized,
+- The taskbar only, when it's always shown (Rev 19) and the overview is closed: on that bar's monitor and the active desk, a window that isn't minimized is maximized,
   or tiled windows fill the screen together (user, 2026-12-15): a half or two quarters on each side with no strip of desktop between them.
   A window keeps its tile while the divider resizes it, so the bar doesn't flicker. One tiled window with the desktop beside it keeps
   the glass. With Andromeda's tiling off, Mutter's own side-by-side pair (`get_tile_match()`) counts.
@@ -266,6 +293,7 @@ texture when only something below it changed, which is why a video behind the No
 | Desk switch pop-up | the monitor-sized pop-up, which fades | its `_list` |
 | Alt+Tab (Quick Switch) | `_panel`, which fades | itself |
 | Widget picker and choosers | `card`, which fades | itself |
+| Layout picker | the sheet, which fades | itself |
 | Window previews | `TaskbarPreviews` | itself |
 | Lock screen cards | the notification list's scroll view | every card |
 | Glint's hint | the hint's slot | `_hintSurface` |

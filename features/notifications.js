@@ -16,6 +16,7 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {ensureActorVisibleInScrollView} from 'resource:///org/gnome/shell/misc/animationUtils.js';
 
+import {JoinedRimEffect} from '../lib/joinedRim.js';
 import {registerShader} from '../lib/shaderEffect.js';
 import {IconChip} from './iconChip.js';
 import {NotificationBanner} from './notificationBanner.js';
@@ -207,14 +208,19 @@ class NotificationSwipeCorners extends Clutter.ShaderEffect {
         `);
 
 export class NotificationCorners {
-    constructor(getDismissButton = null) {
+    // The tray's cards share a rim on Liquid glass. The lock screen's are glass themselves.
+    constructor(getDismissButton = null, {rims = false} = {}) {
         this._cards = new Map();
+        this._rims = rims;
         this._getDismissButton = getDismissButton;
     }
 
     setBase(actor, radii) {
         if (!this._cards.has(actor)) {
-            this._cards.set(actor, {style: actor.style});
+            const rim = this._rims ? new JoinedRimEffect() : null;
+            this._cards.set(actor, {style: actor.style, rim, round: [0, 0]});
+            if (rim)
+                actor.add_effect(rim);
             actor.connectObject('destroy', () => this._cards.delete(actor), this);
         }
         const state = this._cards.get(actor);
@@ -226,6 +232,17 @@ export class NotificationCorners {
             actor.style = next;
         if (state.mask)
             this.setSwipe(actor, ...state.round);
+        else
+            this._syncRim(state);
+    }
+
+    // The rim closes where the stack ends, and where a swipe has rounded the card.
+    _syncRim({rim, radii, round}) {
+        if (!rim)
+            return;
+        const amounts = radii.map((_radius, i) => round[i < 2 ? 0 : 1]);
+        rim.setShape(radii.map((radius, i) => radius + (28 - radius) * amounts[i]),
+            [radii[0] === 28 ? 1 : round[0], radii[2] === 28 ? 1 : round[1]]);
     }
 
     getBase(actor) {
@@ -250,6 +267,7 @@ export class NotificationCorners {
             const amount = i < 2 ? top : bottom;
             return radius + (28 - radius) * amount;
         }));
+        this._syncRim(state);
     }
 
     endSwipe(actor) {
@@ -257,13 +275,17 @@ export class NotificationCorners {
         if (state?.mask) {
             actor.remove_effect(state.mask);
             state.mask = null;
+            state.round = [0, 0];
+            this._syncRim(state);
         }
     }
 
     destroy(restore = true) {
-        for (const [actor, {style}] of this._cards) {
+        for (const [actor, {style, rim}] of this._cards) {
             actor.disconnectObject(this);
             this.endSwipe(actor);
+            if (rim)
+                actor.remove_effect(rim);
             if (restore)
                 actor.style = style;
         }
@@ -429,7 +451,7 @@ export class NotificationsFeature {
                 ? actor._notificationToMessage.get(this._computerNotifications(actor).at(-1))
                 : actor;
             return this._messages.get(message)?.dismiss?.button;
-        });
+        }, {rims: true});
         this._injections = new InjectionManager();
         this._dateMenu = Main.panel.statusArea.dateMenu;
         this._notificationSettings = new Gio.Settings({schema_id: 'org.gnome.desktop.notifications'});

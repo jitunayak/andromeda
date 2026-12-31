@@ -2442,6 +2442,12 @@ async function run() {
             await liquidGlassProbe(ext, check, {poll, probeDesktop, probeScale, shot, wait});
         });
     }
+    if (!mode || only.includes('iconLens')) {
+        await step('iconLens', async () => {
+            const {iconLensProbe} = await import(`file://${ext.path}/tools/probe/iconLens.js`);
+            await iconLensProbe(ext, check, {log, poll, probeDesktop, probeScale, shot, wait});
+        });
+    }
     if (!mode || only.includes('liquidOverview')) {
         await step('liquidOverview', async () => {
             const {liquidOverviewProbe} = await import(`file://${ext.path}/tools/probe/liquidOverview.js`);
@@ -2477,6 +2483,12 @@ async function run() {
         await step('glassScheme', async () => {
             const {glassSchemeProbe} = await import(`file://${ext.path}/tools/probe/glassScheme.js`);
             await glassSchemeProbe(ext, check, {featureReady, poll, probeDesktop, probeScale, wait});
+        });
+    }
+    if (!mode || only.includes('layoutPickerGlass')) {
+        await step('layoutPickerGlass', async () => {
+            const {layoutPickerGlassProbe} = await import(`file://${ext.path}/tools/probe/layoutPickerGlass.js`);
+            await layoutPickerGlassProbe(ext, check, {poll, probeDesktop, probeScale, shot, wait});
         });
     }
     if (!mode || only.includes('glintGlass')) {

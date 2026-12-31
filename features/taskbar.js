@@ -33,6 +33,7 @@ import {currentApp, watchAppIdentity} from '../lib/appIdentity.js';
 import {wantsLightClass, connectShellStyle, disconnectShellStyle} from '../lib/shellStyle.js';
 import {cubicBezier, setTimelineBezier} from '../lib/easing.js';
 import {IconPlate, reloadThemedGlyphs, setIconCircles, setIconShape, setThemedIcons} from '../lib/iconPlate.js';
+import {IconLensEffect} from '../lib/iconLens.js';
 import {ThemedIconPack} from '../lib/themedIconPack.js';
 import {DeskIcon} from '../lib/deskIcon.js';
 import {addonSlot} from '../lib/slots.js';
@@ -897,6 +898,8 @@ class TaskbarAppButton extends St.Button {
         }
         this._plate = this._iconPlate._plate;
         this._plateLayer = this._iconPlate._plateLayer;
+        if (!inOverflow)
+            this._plateLayer.add_effect(new IconLensEffect(this._iconPlate, () => bar._glassEffect ?? null));
         // Below the plate and icon, so it shows for both and bounces with them.
         const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
         const iconSize = Math.round(sizes.iconPlate * scale);
@@ -5214,9 +5217,10 @@ class Taskbar extends St.Widget {
         }
     }
 
-    // A maximized window, or tiled windows that fill the screen together, leave no desktop for the glass to show.
+    // A maximized window, or tiled windows that fill the screen together, end at an always-shown bar and leave no desktop
+    // for the glass to show. An auto-hiding bar slides over the windows and keeps its glass (spec 136 Rev 19).
     _screenFilled(windows) {
-        if (Main.overview.visible)
+        if (!this._alwaysShow || Main.overview.visible)
             return false;
         const workspace = global.workspace_manager.get_active_workspace();
         const shown = [...windows].filter(window => window.get_monitor() === this.monitorIndex && !window.minimized &&

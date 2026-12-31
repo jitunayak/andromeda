@@ -5874,6 +5874,16 @@
 .andromeda-menus-light .andromeda-layout-picker-target.andromeda-layout-picker-hover { background-color: #e2e3d5; }
 .andromeda-menus-light .andromeda-layout-picker-pane { border-color: #45483c; }
 .andromeda-menus-light .andromeda-layout-picker-pane.andromeda-layout-picker-selected { background-color: #596225; border-color: #596225; }
+/* Frosted glass (136 Rev 17): the tiles are translucent steps over the sheet's glass, and the outlines are
+   mixed 70% toward the text color. Dynamic Color writes its own. */
+.andromeda-static-dark .andromeda-layout-picker.andromeda-glass .andromeda-layout-picker-target { background-color: rgba(255, 255, 255, 0.04); }
+.andromeda-static-dark .andromeda-layout-picker.andromeda-glass .andromeda-layout-picker-target.andromeda-layout-picker-hover { background-color: rgba(255, 255, 255, 0.1); }
+.andromeda-static-light .andromeda-layout-picker.andromeda-glass .andromeda-layout-picker-target { background-color: rgba(255, 255, 255, 0.3); }
+.andromeda-static-light .andromeda-layout-picker.andromeda-glass .andromeda-layout-picker-target.andromeda-layout-picker-hover { background-color: rgba(255, 255, 255, 0.55); }
+.andromeda-static-dark .andromeda-layout-picker.andromeda-glass .andromeda-layout-picker-pane { border-color: #dbdbcb; }
+.andromeda-static-light .andromeda-layout-picker.andromeda-glass .andromeda-layout-picker-pane { border-color: #282921; }
+.andromeda-static-dark .andromeda-layout-picker.andromeda-glass .andromeda-layout-picker-pane.andromeda-layout-picker-selected { border-color: #c1ca80; }
+.andromeda-static-light .andromeda-layout-picker.andromeda-glass .andromeda-layout-picker-pane.andromeda-layout-picker-selected { border-color: #596225; }
 
 .andromeda-split-divider .andromeda-split-divider-bar { background-color: #45483c; }
 .andromeda-split-divider .andromeda-split-divider-handle {

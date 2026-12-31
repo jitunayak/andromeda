@@ -1331,3 +1331,9 @@ icons in the app drawer), 31 Rev 48 (desktop drags offer Copy and Move), 136 Rev
 136 Rev 16 (see-through Liquid glass fills, glass on Dictation), 107 (Firefox address bar) and
 162 Rev 9 with 93 Rev 20 (betta tail). The user asked for all of it in one release. Dev's What's New drops its oldest entry (cap 10).
 Checked with unit tests, lint and targeted probes on the combined commit; no full sweep. Known: the LocalSend test stage fails with and without the phone links change.
+
+## *Rev 110* nightly-12312026-1, still version 74 (2026-12-31)
+Dev: `"version": 74` stays, `"version-name": "nightly-12312026-1"`. Public: a quiet update 13 that keeps "Public Beta".
+**In:** 136 Rev 16 fixes for Liquid glass: Phone Link's main buttons and Empty Trash keep their accent fill, and joined app drawer results, clipboard rows and notification cards share one edge.
+136 Rev 17 (glass on the layout picker), 18 (themed taskbar icons are lenses) and 19 (an auto-hiding taskbar stays glass). 19 Rev 21 (themed icons for Glint's apps). The user asked for all of it in one release.
+Dev's What's New keeps 10 entries. Unit tests, lint and targeted probes on this commit; no full sweep.

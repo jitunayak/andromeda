@@ -779,6 +779,8 @@ The user: "When the user enables icon theme, it should pull from github", then a
   knows the name as a brand. Reviewed choices from Rev 18 win, and `tools/icons/icon-pack-review.json` blocks wrong matches.
   `tools/icon-pack-sheet.js` draws it for review.
 - Published 2026-12-30 with the user's approval. Short web app names such as "Calendar" and "Docs" mean Google's apps on purpose.
+- Revision 2 (public issue 11): Aeri (`ytm-rs`) uses the YouTube Music glyph and ZapFast (`zapfast`) the WhatsApp one. `apps` in
+  `tools/icons/icon-pack-review.json` gives an app that no source lists the icon of one that is already in the pack.
 - Known limit: a new pack is read into memory and parsed once per revision (about 1.5 MB), which can cost a short hitch.
 
 ## *Rev 20* A switch for the app drawer (user, 2026-12-30)
@@ -791,3 +793,12 @@ drawer out; this brings it back as a choice.
   Themed icons alone, beside color apps; now they match the rest of the drawer.
 - `IconPlate` takes `drawer: true`; `wantsGlyph()` is the only place that decides. Switching restyles live icons, no rebuild.
 - Known limit: with it on, the first sign-in after an icon theme change makes a mask for every app in the drawer, in idle time.
+
+## *Rev 21* Glint's apps are tinted too (user, 2026-12-31)
+
+The user: "the gemini logo app (for glint) is not tinted". Neither were ChatGPT, Claude, the local model or the fallback window: their desktop
+entries have no `--app-id`, so they are looked up as native apps, and no map knew their ids.
+- `apps` in `data/themed-icons.json` maps the three assistants to their Lawnicons glyphs. With a Flatpak browser the id is
+  `<browser>.AndromedaGlint.<name>`; `reviewedKeys()` reads it as the normal id.
+- The local model and the fallback window have our own drawings in `icons/themed/`: the chip with a sparkle, the pointer with a sparkle.
+- `tools/themed-icons-test.js` checks every assistant with every supported browser id. The downloaded pack needs no new revision.

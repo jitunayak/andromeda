@@ -1,4 +1,8 @@
 {
+    "apps": {
+        "ytm-rs": "youtube-music",
+        "zapfast": "whatsapp"
+    },
     "skip_apps": [
         "io.github.debasish_patra_1987.linuxthemestore",
         "io.github.nelson_lang.nelson",

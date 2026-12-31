@@ -2338,7 +2338,6 @@ for (const style of ['standard', 'vivid', 'neutral']) {
                 const glassColor = channels(panel).map(channel => channel * tint + (scheme.isDark ? 150 : 90) * (1 - tint));
                 for (const [name, surface, text] of [
                     ['tile', actor('quick-toggle', liquidMenu), actor('quick-toggle-subtitle', actor('quick-toggle', liquidMenu))],
-                    ['notification card', notificationGroup, actor('message-header', notificationGroup)],
                     ['next event', glance, glance],
                     ['second event', glance, actor('chromeos-calendar-row chromeos-calendar-glance-second-open', glance)],
                     ['launcher', actor('andromeda-taskbar-launcher-pill', launcher), actor('andromeda-taskbar-launcher-glyph', launcher)],
@@ -2372,6 +2371,73 @@ for (const style of ['standard', 'vivid', 'neutral']) {
                     phoneRow['box-shadow'] === 'none' && phoneRow['background-color'] === 'transparent',
                 'liquid glass: joined phone rows share one edge');
                 const hoverSheet = liquidSheet.map(entry => ({...entry, selector: entry.selector.replaceAll(/:(hover|focus|active)/g, '.test-$1')}));
+                const drawerGroup = actor('andromeda-drawer-group', drawerSearch.parent);
+                const drawerRow = state => computed(actor(`andromeda-drawer-result ${state}`, drawerGroup), hoverSheet);
+                assert(computed(drawerGroup, hoverSheet)['box-shadow'].startsWith('inset 0 0.3px') &&
+                    drawerRow('')['box-shadow'] === 'none' && drawerRow('')['background-color'] === 'transparent',
+                'liquid glass: joined drawer results share one edge');
+                const [drawerHover, drawerPress] = ['test-hover', 'test-active'].map(drawerRow);
+                assert(drawerHover['box-shadow'] === 'none' && drawerPress['box-shadow'] === 'none' &&
+                    channels(drawerPress['background-color'])[3] > channels(drawerHover['background-color'])[3],
+                'liquid glass: a highlighted drawer result lights up without an edge');
+                for (const state of ['test-focus', 'test-focus test-hover', 'test-focus test-active'])
+                    assert(drawerRow(state)['box-shadow'] === `inset 0 0 0 2px ${deps.hexFromArgb(roles.primary)}`,
+                        `liquid glass: a drawer result keeps its focus ring ${state}`);
+                const clipGroup = actor('andromeda-clipboard-group', actor('andromeda-clipboard-panel andromeda-glass', liquid));
+                const clipRow = state => computed(actor(`andromeda-clipboard-row ${state}`, clipGroup), liquidSheet.map(entry =>
+                    ({...entry, selector: entry.selector.replaceAll(/:(hover|highlighted|active|selected)/g, '.test-$1')})));
+                assert(computed(clipGroup, liquidSheet)['box-shadow'].startsWith('inset 0 0.3px') &&
+                    clipRow('')['box-shadow'] === 'none' && clipRow('')['background-color'] === 'transparent',
+                'liquid glass: joined clipboard rows share one edge');
+                assert(clipRow('test-hover')['background-color'].startsWith('#') && clipRow('test-hover')['box-shadow'] === 'none' &&
+                    clipRow('test-selected')['background-color'].startsWith('rgba') &&
+                    clipRow('test-hover test-selected')['background-color'].startsWith('#') &&
+                    clipRow('test-hover test-selected')['box-shadow'] === `inset 0 0 0 2px ${deps.hexFromArgb(roles.primary)}`,
+                'liquid glass: a highlighted clipboard row is solid under its buttons and keeps its ring');
+                const calmTint = readableParams(liquidParams(0.5, scheme.isDark), 0.5, scheme.isDark).tint;
+                const calmGlass = channels(panel).map(channel => channel * calmTint + (scheme.isDark ? 150 : 90) * (1 - calmTint));
+                const [noteR, noteG, noteB, noteAlpha] = channels(computed(notificationGroup, liquidSheet)['background-color']);
+                worstLiquid['notification card'] = Math.min(worstLiquid['notification card'] ?? 99,
+                    ratio(channels(computed(actor('message-header', notificationGroup), liquidSheet).color),
+                        glassColor.map((channel, i) => channel * (1 - noteAlpha) + [noteR, noteG, noteB][i] * noteAlpha)));
+                assert(worstLiquid['notification card'] >= 4.5, 'liquid glass: notification card gray text stays readable');
+                const openGroup = actor('andromeda-notification-group andromeda-notification-group-expanded', notificationGroup.parent);
+                for (const [name, make] of [
+                    ['notification card', state => actor(`andromeda-notification-group ${state}`, notificationGroup.parent)],
+                    ['open group row', state => actor(`message andromeda-notification andromeda-notification-row ${state}`, openGroup)],
+                    ['phone card', state => actor(`message andromeda-notification ${state}`, actor('andromeda-phone-notification-cards', liquidMenu))]]) {
+                    const [rest, hover, press] = ['', 'test-hover', 'test-active'].map(state => computed(make(state), hoverSheet));
+                    for (const style of [rest, hover, press]) {
+                        assert(style['box-shadow'] === 'none' && style['-andromeda-rim']?.startsWith('rgba') && channels(style['background-color'])[3] < 0.7,
+                            `liquid glass: a ${name} is translucent and shares its stack's edge`);
+                        const [r, g, b, alpha] = channels(style['background-color']);
+                        // The tray has the calm glass (readableParams()). A card at rest is also checked for its gray text.
+                        const contrast = ratio(channels(ink.text), calmGlass.map((channel, i) => channel * (1 - alpha) + [r, g, b][i] * alpha));
+                        assert(contrast >= 4.5, `liquid glass: ${name} text stays readable (${contrast.toFixed(2)})`);
+                    }
+                    assert(new Set([rest, hover, press].map(style => style['background-color'])).size === 3, `liquid glass: a ${name} lights up`);
+                }
+                const openStyle = computed(openGroup, hoverSheet);
+                assert(openStyle['-andromeda-rim'] === 'transparent' && openStyle['background-color'] === 'transparent',
+                    'liquid glass: an open group leaves the edge to its rows');
+                assert(!('-andromeda-rim' in computed(notificationGroup, sheet)), 'without liquid glass a notification card has no shared edge');
+                // Accent buttons share a class with see-through ones, so they have to be listed too.
+                const trashMenu = actor('andromeda-glass-ink', actor('andromeda-desktop-menu andromeda-taskbar-app-menu', liquid));
+                const plainSheet = hoverSheet.filter(entry => !entry.selector.includes('.andromeda-liquid'));
+                for (const [name, classes, parent, text] of [
+                    ['primary phone button', 'andromeda-phone-button andromeda-phone-primary', phonePanel, roles.onPrimary],
+                    ['Empty Trash', 'andromeda-desktop-menu-card andromeda-files-empty-trash', trashMenu, roles.onSecondaryContainer]]) {
+                    for (const state of ['', 'test-hover', 'test-focus', 'test-active']) {
+                        const [glassy, solid] = [hoverSheet, plainSheet].map(entries => computed(actor(`${classes} ${state}`, parent), entries));
+                        assert(glassy['background-color'] === solid['background-color'] && glassy.color === deps.hexFromArgb(text),
+                            `liquid glass: ${name} keeps its accent fill ${state}`);
+                        assert(!glassy['box-shadow']?.startsWith('inset 0 0.3px'), `liquid glass: ${name} has no lit edge ${state}`);
+                    }
+                }
+                const phoneRing = `inset 0 0 0 2px ${deps.hexFromArgb(roles.primary)}`;
+                assert(computed(actor('andromeda-phone-button test-hover test-focus', actor('andromeda-phone-panel andromeda-glass keyboard', liquid)),
+                    hoverSheet.map(entry => ({...entry, selector: entry.selector.replace('StButton.', '.')})))['box-shadow'] === phoneRing,
+                'liquid glass: a hovered phone button keeps its focus ring');
                 const glassInkMenu = parent => actor('popup-menu-content andromeda-glass-ink', parent);
                 const appMenuRoot = actor('andromeda-desktop-menu andromeda-taskbar-app-menu', liquid);
                 const deskMenuRoot = actor('andromeda-desktop-rev2', liquid);
@@ -2555,6 +2621,14 @@ for (const style of ['standard', 'vivid', 'neutral']) {
                 assert(computed(target, sheet)['background-color'] === deps.hexFromArgb(roles.surfaceContainerHigh) &&
                     computed(hovered, sheet)['background-color'] === deps.hexFromArgb(roles.surfaceContainerHighest),
                 'layout picker idle and hovered targets follow their container roles');
+                const glassPicker = actor('andromeda-layout-picker andromeda-glass', group);
+                const glassTile = actor('andromeda-layout-picker-target', glassPicker);
+                const glassHover = actor('andromeda-layout-picker-target andromeda-layout-picker-hover', glassPicker);
+                const glassSelected = actor('andromeda-layout-picker-pane andromeda-layout-picker-selected', glassHover);
+                assert([glassTile, glassHover].every(tile => computed(tile, sheet)['background-color'].startsWith('rgba(255, 255, 255, 0.')) &&
+                    computed(glassTile, sheet)['background-color'] !== computed(glassHover, sheet)['background-color'] &&
+                    computed(glassSelected, sheet)['border-color'] === deps.hexFromArgb(roles.primary),
+                'layout picker tiles are translucent on glass, and the selected part keeps the primary color');
                 assert(computed(pane, sheet)['border-color'] === deps.hexFromArgb(roles.onSurfaceVariant) &&
                     computed(selected, sheet)['background-color'] === deps.hexFromArgb(roles.primary) &&
                     computed(selected, sheet)['border-color'] === deps.hexFromArgb(roles.primary),

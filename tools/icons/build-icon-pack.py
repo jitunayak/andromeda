@@ -150,6 +150,12 @@ def main():
                 apps[key] = f'lawnicons-{glyph}'
             node.clear()
 
+    # Apps no source lists, reviewed by hand: each uses the icon of an app that is already in the pack.
+    for key, other in review['apps'].items():
+        if key in kept or key in apps:
+            sys.exit(f'{key} already has an icon; remove it from icon-pack-review.json')
+        apps[key] = apps[other]
+
     used = {*apps.values(), *web.values()}
     notice = (
         'Themed app icons for Andromeda.\n\n'

@@ -1,5 +1,6 @@
 import GLib from 'gi://GLib';
-import {generateIconShapeMask, ICON_SHAPES, iconShapeContains, iconShapeDiagonal} from '../lib/iconShapeGeometry.js';
+import {iconLensParams} from '../lib/glassMath.js';
+import {generateIconLensMap, generateIconShapeMask, ICON_SHAPES, iconShapeContains, iconShapeDiagonal} from '../lib/iconShapeGeometry.js';
 import {taskbarDotGeometry} from '../lib/taskbarDots.js';
 
 function assert(condition, message) {
@@ -153,3 +154,35 @@ for (const scale of [1, 1.25, 1.5, 1.6666667, 2]) {
     }
 }
 console.log('App icon edges: grown mask coverage, straight widths and arch arc widths PASS');
+
+// A lens map gives each shape its outline, its depth and a direction that points out of it.
+{
+    const size = 64, margin = 1 / 16;
+    for (const shape of ICON_SHAPES) {
+        const map = generateIconLensMap(shape, size, margin);
+        assert(map.length === size * size * 4, `${shape}: lens map size`);
+        const texel = (x, y) => {
+            const at = value => Math.min(size - 1, Math.floor((value / (1 + 2 * margin) + 0.5) * size));
+            const index = (at(y) * size + at(x)) * 4;
+            return [...map.subarray(index, index + 4)];
+        };
+        let wrong = 0;
+        for (let row = 0; row < size; row++) {
+            for (let column = 0; column < size; column++) {
+                const x = ((column + 0.5) / size - 0.5) * (1 + 2 * margin);
+                const y = ((row + 0.5) / size - 0.5) * (1 + 2 * margin);
+                const edge = map[(row * size + column) * 4 + 3];
+                if (Math.abs(edge - 127.5) > 1 && edge > 127.5 !== iconShapeContains(shape, x, y))
+                    wrong++;
+            }
+        }
+        assert(wrong === 0, `${shape}: ${wrong} lens texels on the wrong side of the outline`);
+        assert(texel(0, 0)[0] > 150, `${shape}: the middle is deep`);
+        assert(texel(-0.44, 0)[1] < 90 && texel(0.44, 0)[1] > 165, `${shape}: directions point out at the sides`);
+        assert(texel(0, -0.42)[2] < 110 && texel(0, 0.42)[2] > 145, `${shape}: directions point out above and below`);
+    }
+    const solid = iconLensParams(0, 40), usual = iconLensParams(0.5, 40), strong = iconLensParams(1, 40);
+    assert(solid.tint === 1 && solid.bend === 0 && solid.shine === 0, 'strength 0 is the solid mask');
+    assert(usual.tint === 0.5 && usual.bend === 10 && usual.rim === 20, 'the usual lens');
+    assert(strong.tint === 0.46 && strong.bend === 10, 'a strong lens keeps the glyph readable');
+}

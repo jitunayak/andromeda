@@ -1126,7 +1126,7 @@ function desktopIconRules(c, scheme) {
         `${appMenu}.andromeda-desktop-keyfocus .andromeda-glass-ink .andromeda-desktop-menu-card:focus`].join(', '),
     {'background-color': wash.hover});
     css += rule(rows.map(selector => `${onGlass(selector)}:active`).join(', '), {'background-color': wash.pressed});
-    const emptyTrash = `${appMenu} .andromeda-files-empty-trash.andromeda-files-empty-trash.andromeda-files-empty-trash`;
+    const emptyTrash = `${appMenu} .andromeda-desktop-menu-card${'.andromeda-files-empty-trash'.repeat(3)}`;
     css += rule([emptyTrash, ...[':hover', ':focus', ':active', ':active:hover', ':active:focus']
         .map(state => emptyTrash + state)].join(', '),
     {'background-color': hex(c.secondaryContainer), 'color': hex(c.onSecondaryContainer)});
@@ -1763,7 +1763,7 @@ function liquidFills(c, scheme) {
             plain: innerStates(iconContainer, argbOf(ink.text))},
         {scope: /andromeda-dictation-circle|andromeda-quick-switch-track(?![\w-])/, lit: tiles, plain: []},
         {scope: /andromeda-panel-row|andromeda-keyboard-property/, lit: tiles, plain: []},
-        {scope: /andromeda-phone-(card|avatar|tile|group-row|key|button|icon-button)(?![\w-])/, plain: [],
+        {scope: /andromeda-phone-(card|avatar|tile|group-row|key|button|icon-button|primary)(?![\w-])/, plain: [],
             lit: [...tiles, ...states(c.surfaceContainerHigh, argbOf(ink.text))]},
         {scope: /andromeda-drawer-(search|result)(?![\w-])/, plain: [],
             lit: [[rgba(scheme.neutralPalette.tone(dark ? 6 : 98), TILE_ALPHA), base], ...tiles.slice(1)]},
@@ -1843,6 +1843,59 @@ function liquidRules(css, c, scheme) {
     out += rule(`${phone} .andromeda-phone-group .andromeda-phone-group-row`, {'background-color': 'transparent',
         'box-shadow': 'none', 'border-top': `1px solid ${rgba(c.onSurface, 0.14)}`});
     out += rule(`${phone} .andromeda-phone-group .andromeda-phone-group-row.andromeda-phone-group-first`, {'border-top': '0'});
+    // A primary button is solid, so highlighting it adds no edge. The focus ring beats every highlight's edge.
+    out += rule([':hover', ':active'].map(state => `${phone} .andromeda-phone-primary${state}`).join(', '), {'box-shadow': 'none'});
+    out += rule(`${phone}.keyboard StButton:focus`, {'box-shadow': `inset 0 0 0 2px ${hex(c.primary)}`});
+    // So are the app drawer's joined results. The line takes 1px of the gap, so the rows stay in place.
+    const group = '.andromeda-liquid .andromeda-app-drawer.andromeda-app-drawer .andromeda-drawer-group';
+    const result = `${group} .andromeda-drawer-result`;
+    const glow = alpha => `rgba(255, 255, 255, ${alpha})`;
+    out += rule(group, {'background-color': surfaces.find(({scope}) =>
+        scope.test('.andromeda-drawer-result')).lit.values().next().value, 'border-radius': '28px', 'box-shadow': edge});
+    out += rule(result, {'background-color': 'transparent', 'box-shadow': 'none',
+        'border-top': `1px solid ${rgba(c.onSurface, 0.14)}`, 'margin-bottom': '1px'});
+    out += rule(`${result}.andromeda-drawer-first`, {'border-top': '0'});
+    out += rule(`${result}.andromeda-drawer-last`, {'margin-bottom': '0'});
+    // A highlighted row adds light to the card's fill. An edge would box it in.
+    out += rule(`${result}:hover, ${result}:focus`,
+        {'background-color': glow(scheme.isDark ? 0.08 : 0.22), 'box-shadow': 'none'});
+    out += rule(`${result}:active`, {'background-color': glow(scheme.isDark ? 0.14 : 0.4), 'box-shadow': 'none'});
+    out += rule(`${result}:focus`, {'box-shadow': `inset 0 0 0 2px ${hex(c.primary)}`});
+    // And the clipboard's. Its rows sit inside the edge, since a highlighted one is solid and would cover it.
+    const {tile} = bubbleColors(c, scheme);
+    const clips = '.andromeda-liquid .andromeda-clipboard-panel .andromeda-clipboard-group';
+    const clip = `${clips} .andromeda-clipboard-row`;
+    out += rule(clips, {'background-color': surfaces.find(({scope}) =>
+        scope.test('.andromeda-clipboard-row')).lit.values().next().value, 'border-radius': '20px', 'box-shadow': edge,
+    'padding': '1px', 'spacing': '1px'});
+    out += rule(clip, {'background-color': 'transparent', 'box-shadow': 'none', 'border-top': `1px solid ${rgba(c.onSurface, 0.14)}`});
+    out += rule(`${clip}.andromeda-clipboard-first, ${clip}.andromeda-clipboard-only`, {'border-top': '0'});
+    // St draws no ring on a transparent row, and leaves dark specks in its corners.
+    out += rule(`${clip}:selected`, {'background-color': glow(scheme.isDark ? 0.08 : 0.22)});
+    out += rule(`${clip}:hover, ${clip}:highlighted`, {'background-color': tileLayer(tile, c.onSurface, scheme, 0.08)});
+    out += rule(`${clip}:active`, {'background-color': tileLayer(tile, c.onSurface, scheme, 0.12)});
+    out += rule(`${clip}:selected`, {'box-shadow': `inset 0 0 0 2px ${hex(c.primary)}`});
+    // Notification cards leave their stack one at a time, so each keeps its fill and draws its part of the stack's
+    // edge (lib/joinedRim.js). Under the dark fill the edge needs more light to look the same.
+    const note = '.andromeda-liquid .chromeos-notifications-menu .andromeda-notification-group';
+    const open = `${note}.andromeda-notification-group-expanded`;
+    const openRow = `${open} .message.andromeda-notification.andromeda-notification-row`;
+    const phoneCards = '.andromeda-liquid .andromeda-phone-notification-cards';
+    const phoneCard = `${phoneCards} .message.andromeda-notification`;
+    const any = (selectors, states) => selectors.flatMap(selector => states.map(state => selector + state)).join(', ');
+    const hovered = [':hover', '.andromeda-notification-hover'], pressed = [':active', '.andromeda-notification-active'];
+    out += rule(any([note, openRow, phoneCard], ['', ...hovered, ...pressed]) +
+        `, ${open} .message-group-header, ${phoneCards} .andromeda-phone-notification-group-header`,
+    {'box-shadow': 'none', '-andromeda-rim': glow(scheme.isDark ? 0.48 : 0.9)});
+    // A highlighted dark card used to have only a brighter edge. In light style its fill already changes.
+    if (scheme.isDark) {
+        for (const [states, light] of [[hovered, 0.08], [pressed, 0.14]]) {
+            const [fill, alpha] = veil([hex(scheme.secondaryPalette.tone(4)), 0.34], '#ffffff', light);
+            out += rule(any([note, openRow, phoneCard], states), {'background-color': rgba(argbOf(fill), alpha)});
+        }
+    }
+    // An open group's header and rows are the cards.
+    out += rule(any([open], ['', ...hovered, ...pressed]), {'background-color': 'transparent', '-andromeda-rim': 'transparent'});
     // Focus rings that only the stylesheet has.
     const compact = '.andromeda-liquid .andromeda-taskbar.andromeda-taskbar-compact .andromeda-taskbar-launcher';
     out += rule(`${compact}:focus .andromeda-taskbar-launcher-pill, ${compact}:drop .andromeda-taskbar-launcher-pill`,
@@ -2741,6 +2794,15 @@ function extensionRoleRules(c, scheme, light, dark, dotFiles = new Map()) {
     css += rule(`${picker} .andromeda-layout-picker-pane`, {'border-color': hex(c.onSurfaceVariant)});
     css += rule(`${picker} .andromeda-layout-picker-pane.andromeda-layout-picker-selected`,
         {'background-color': hex(c.primary), 'border-color': hex(c.primary)});
+    // On glass the tiles are translucent steps, and the outlines are mixed 70% toward onSurface (136 Rev 17).
+    const pickerTile = `${picker}.andromeda-glass .andromeda-layout-picker-target`;
+    css += rule(pickerTile, {'background-color': scheme.isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(255, 255, 255, 0.3)'});
+    css += rule(`${pickerTile}.andromeda-layout-picker-hover`,
+        {'background-color': scheme.isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(255, 255, 255, 0.55)'});
+    css += rule(`${picker}.andromeda-glass .andromeda-layout-picker-pane`,
+        {'border-color': layer(c.onSurfaceVariant, c.onSurface, 0.7)});
+    css += rule(`${picker}.andromeda-glass .andromeda-layout-picker-pane.andromeda-layout-picker-selected`,
+        {'border-color': hex(c.primary)});
     const divider = '.andromeda-split-divider.andromeda-split-divider';
     css += rule(`${divider} .andromeda-split-divider-bar`, {'background-color': hex(c.outlineVariant)});
     css += rule(`${divider} .andromeda-split-divider-handle`, {

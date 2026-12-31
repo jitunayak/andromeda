@@ -39,6 +39,15 @@
       "scaled": true,
       "secs": {"glassScheme": 40}
     },
+    "layout-picker-glass": {
+      "globs": ["lib/glass.js", "lib/layoutPicker.js", "tools/probe/bannerGlass.js", "tools/probe/layoutPickerGlass.js"],
+      "css": ["andromeda-layout-picker"],
+      "steps": ["layoutPickerGlass"],
+      "modes": [],
+      "needs": [],
+      "scaled": true,
+      "secs": {"layoutPickerGlass": 25}
+    },
     "window-picker": {
       "globs": ["addons/screenshots/windowPicker.js", "addons/screenshots/screenCapture.js", "lib/screenCapture.js", "lib/glass.js",
         "tools/probe/windowPicker.js", "tools/probe/picker-window.js"],
@@ -51,13 +60,23 @@
     },
     "liquid-glass": {
       "globs": ["features/frostedGlass.js", "features/osd.js", "lib/glass.js", "lib/glassMath.js", "lib/unifiedMenus.js",
-        "addons/dictation/speechFeature.js", "tools/probe/liquidGlass.js"],
+        "addons/dictation/speechFeature.js", "lib/joinedRim.js", "tools/probe/liquidGlass.js"],
       "css": ["andromeda-liquid"],
       "steps": ["liquidGlass"],
       "modes": [],
       "needs": [],
       "scaled": true,
       "secs": {"liquidGlass": 60}
+    },
+    "icon-lens": {
+      "globs": ["features/taskbar.js", "lib/glass.js", "lib/glassMath.js", "lib/iconLens.js", "lib/iconPlate.js", "lib/iconShapeGeometry.js",
+        "tools/probe/iconLens.js"],
+      "css": ["andromeda-icon-plate", "andromeda-themed-icon"],
+      "steps": ["iconLens"],
+      "modes": [],
+      "needs": [],
+      "scaled": true,
+      "secs": {"iconLens": 45}
     },
     "liquid-overview": {
       "globs": ["features/desksOverview.js", "features/frostedGlass.js", "features/taskbar.js", "lib/glass.js", "tools/probe/liquidOverview.js"],

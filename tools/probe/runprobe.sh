@@ -91,6 +91,7 @@
 # PROBE_MODE=wallpaper-blur checks cache sharing, crop pixels, warm animations and teardown.
 # PROBE_MODE=frosted-glass-shots saves the live glass surfaces against the wallpaper in light and dark.
 # PROBE_LIQUID=<0-100> runs both frosted glass modes and the glassSlide and overviewPerf steps with Liquid glass at that strength.
+# PROBE_STEPS=iconLens PROBE_ICON_LENS_COST=1 also times whole frames with and without the lenses.
 # PROBE_MODE=notification-banners checks heads-up timing, hover, actions, tray alignment and dismissal with shots.
 # PROBE_MODE=notification-swipe traces a pointer-drag fly-out and the following card and tray resizing.
 # Run with MONITOR=2560x1600 and PROBE_SCALE=1, 1.6666667 or 2 to check the three scales.
@@ -958,7 +959,7 @@ env -i GTK_IM_MODULE=${PROBE_GTK_IM:-wayland} HOME="$H" TMPDIR="$H/tmp" XDG_CONF
   PROBE_SOFTWARE_RENDERER="${PROBE_SOFTWARE_RENDERER:-}" PROBE_COGL_DEBUG="${PROBE_COGL_DEBUG:-}" \
   USER="$USER" LANG="${PROBE_LANG:-en_US.UTF-8}" ${CLUTTER_TEXT_DIRECTION:+CLUTTER_TEXT_DIRECTION="$CLUTTER_TEXT_DIRECTION"} PROBE_SESSION="${SESSION_MODE:-user}" PROBE_GREETER_THEME="${PROBE_GREETER_THEME:-}" PROBE_LATE_ENABLE="${PROBE_LATE_ENABLE:-}" PROBE_APPS="${PROBE_APPS:-}" PROBE_SCALE="${PROBE_SCALE:-1}" PROBE_CONTINUE="${PROBE_CONTINUE:-}" PROBE_STEPS="${PROBE_STEPS:-}" PROBE_SKIP="${PROBE_SKIP:-}" PROBE_EXIT_SETTLE="${PROBE_EXIT_SETTLE:-}" \
   PROBE_SCALE2="${PROBE_SCALE2:-1}" PROBE_TEXT_SCALE="$PROBE_TEXT_SCALE" PROBE_TASKBAR_IDLE_TRACE="${PROBE_TASKBAR_IDLE_TRACE:-}" \
-  PROBE_CORNERS_LONG="${PROBE_CORNERS_LONG:-}" PROBE_LIQUID_WALLPAPER="${PROBE_LIQUID_WALLPAPER:-}" PROBE_LIQUID="${PROBE_LIQUID:-}" \
+  PROBE_ICON_LENS_COST="${PROBE_ICON_LENS_COST:-}" PROBE_CORNERS_LONG="${PROBE_CORNERS_LONG:-}" PROBE_LIQUID_WALLPAPER="${PROBE_LIQUID_WALLPAPER:-}" PROBE_LIQUID="${PROBE_LIQUID:-}" \
   ANDROMEDA_RAMBLER_FAKE="${ANDROMEDA_RAMBLER_FAKE-$RAMBLER_FAKE_DEFAULT}" \
   ANDROMEDA_UNINSTALL_FAKE=1 \
   ANDROMEDA_UPDATE_TESTING=1 ANDROMEDA_UPDATE_FORCE_RECEIVE=1 ANDROMEDA_UPDATE_WORKER=/usr/bin/true \
