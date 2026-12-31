@@ -3136,3 +3136,10 @@ The first swipe starts at 1, so the overview jumps open and the strip misses its
 
 Checks with probe `overviewFirstSwipe` cover finger tracking and the strip raise, including after a simulated skipped startup.
 With the Andromeda Outline wallpaper set through `PROBE_KEYS`, the headless shell starts in the same order as a real login.
+
+## Rev 81 — A new user starts with one desk (2026-12-31, bug fix)
+New installs started with one or two desks by chance. The first time Desks turns on, it keeps the current workspace count, and GNOME's dynamic workspaces may or may not have added their empty spare by then.
+
+On that first run only (nothing saved yet, dynamic workspaces on), Desks leaves out the last workspace unless it is active or has a window. Everyone else keeps their desks, empty ones too.
+
+Checks: `desks-settings-test.js`, and probe `firstDeskCount` with one and two starting workspaces, an active second one, and an existing user's empty desks.

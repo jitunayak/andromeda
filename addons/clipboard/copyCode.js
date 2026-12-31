@@ -1,4 +1,3 @@
-import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import St from 'gi://St';
@@ -12,7 +11,7 @@ import {findCode, RecentCodes} from '../../lib/copyCode.js';
 import {styleNotificationCardAction} from '../../lib/notificationCardContent.js';
 import {addOverflowButton, removeEmptyNotificationButtonRow, wrapNotificationAddAction} from '../../lib/notificationOverflow.js';
 import {HIDDEN_PHONE_CODE_BODY, isHiddenPhoneNotification} from '../../lib/phoneNotificationSections.js';
-import {ignoreNextCopy} from './clipboard.js';
+import {ignoreNextCopy, showCopied} from './clipboard.js';
 
 const CLIPBOARD = St.ClipboardType.CLIPBOARD;
 const ANDROMEDA_APP = /^(?:org\.gnome\.Andromeda|io\.github\.kentallenduke\.Andromeda)(?:\.|$)/;
@@ -208,9 +207,7 @@ export class CopyCodeFeature {
             return GLib.SOURCE_REMOVE;
         });
 
-        const monitor = global.display.get_current_monitor();
-        if (!Main.layoutManager.monitors[monitor]?.inFullscreen)
-            Main.osdWindowManager.showOne(monitor, new Gio.ThemedIcon({name: 'edit-copy-symbolic'}), 'Code copied');
+        showCopied('Code copied');
     }
 
     _cancelClear() {

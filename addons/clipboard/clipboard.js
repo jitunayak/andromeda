@@ -210,6 +210,13 @@ export function copyPrivateText(text) {
     return owner;
 }
 
+// For copies nobody made by hand. A new message replaces the one on screen.
+export function showCopied(label) {
+    const monitor = global.display.get_current_monitor();
+    if (!Main.layoutManager.monitors[monitor]?.inFullscreen)
+        Main.osdWindowManager.showOne(monitor, new Gio.ThemedIcon({name: 'edit-copy-symbolic'}), label);
+}
+
 export function setPrivateClipboardOwner(owner, {restored = true} = {}) {
     (restored ? restoredOwners : privateOwners).add(owner);
     global.display.get_selection().set_owner(Meta.SelectionType.SELECTION_CLIPBOARD, owner);

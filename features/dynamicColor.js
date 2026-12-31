@@ -1357,7 +1357,10 @@ function widgetRules(c, scheme) {
         'background-color': tone(scheme.primaryPalette, 90, 30), 'color': tone(scheme.primaryPalette, 30, 90)});
     css += rule(`${photo('contact-action')}:hover, ${photo('contact-action')}:focus`, {
         'background-color': tone(scheme.primaryPalette, 80, 40), 'color': tone(scheme.primaryPalette, 20, 95)});
-    css += rule(`${strong('local-button')}:hover, ${strong('local-button')}:focus, ${strong('clipboard-item')}:active, ${strong('local-action')}:focus`,
+    // More than 0.08 leaves gray text under 4.5:1 in light mode.
+    css += rule(`${strong('local-button')}:hover, ${strong('local-button')}:focus`,
+        {'background-color': hex(layer(c.surfaceContainer, c.onSurface, 0.08))});
+    css += rule(`${strong('clipboard-item')}:active, ${strong('local-action')}:focus`,
         {'background-color': hex(layer(c.surfaceContainer, c.onSurface, 0.12))});
     css += rule(strong('picker-card'), {'background-color': panel, 'color': hex(c.onSurface)});
     css += rule(strong('face-card'), {'background-color': hex(c.surfaceContainer), 'color': hex(c.onSurface)});

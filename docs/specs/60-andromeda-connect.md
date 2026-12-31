@@ -270,9 +270,10 @@ works unchanged once 1C switches the adapter:
   on link up send `kdeconnect.notification.request {request: true}`. Each packet: `id` (≤ 256
   chars), `appName` (≤ 64), `title`/`text`/`ticker` (≤ 4 KiB each, controls stripped except
   newline), `isClearable`, `silent` (silent ones are posted only when they arrive as the
-  answer to our request, i.e. never bannered: priority `low`), `requestReplyId` (UUID, else
-  ignored), `actions` (≤ 8 strings ≤ 64 chars → buttons via `activateNotification`),
-  `isCancel` (withdraw). Category `x-andromeda-phone-app:<appName>`. Title is `title` or
+  answer to our request, i.e. never bannered: priority `low`), `requestReplyId` (UUID or the
+  notification's own `id`, else ignored), `actions` (≤ 8 strings ≤ 64 chars → buttons via `activateNotification`),
+  `isCancel` (withdraw). Category `x-andromeda-phone-app:<appName>`. `x-andromeda-chat` is true when the packet has a
+  `conversation` or a `requestReplyId`; an update with the same `payloadHash` and no payload keeps its image (*Rev 2026-12-31*, spec 39 I). Title is `title` or
   `appName`; body `text` or `ticker`. Icon payload: when `payloadSize` ≤ 512 KiB and
   `payloadTransferInfo.port` is in 1739–1764, open a second TCP connection to the phone's
   address on that port, TLS **client** with the same identity, require the pinned
@@ -4105,3 +4106,9 @@ packet and closed the TCP connection, and the phone stage of `tools/connect-test
 fills them in for the identity before TLS (UDP and TCP) only. The one inside TLS, which connectd uses, is still checked in full.
 The Android app (1.37.9 source, 2026-12-30) still sends them, with a TODO to stop, so phones work today but would have stopped connecting.
 KDE Connect also ignores a second connection from the same device within about a second, so the test now waits before the restart.
+
+## Rev — reply IDs that are notification keys (2026-12-31)
+KDE Connect for Android changed `requestReplyId` from a random UUID to the notification's own key (`c3dbe2b96`, 2026-12-28;
+not in 1.37.8). connectd accepted UUIDs only, so those notifications would have lost Reply. It now also accepts an ID equal to the
+packet's `id`, gives the Shell a UUID of its own for it and puts the phone's ID back in `kdeconnect.notification.reply`. The Shell's ID
+format is unchanged, so only the Connect service needs the update.

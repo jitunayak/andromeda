@@ -1834,6 +1834,13 @@ for (const wallpaper of [seed, 0xff4285f4, 0xfffbbc04, 0xff6750a4, 0xff993333, 0
             assertTaskbarAttentionStyles([...fallbackRules, ...sheet], !scheme.isDark,
                 {fill: hex(roles.errorContainer), label: hex(roles.onErrorContainer),
                     previewTitle: hex(scheme.isDark ? roles.error : scheme.errorPalette.tone(30))}, tag);
+            for (const state of ['hover', 'focus']) {
+                const button = actor(`andromeda-widget-local-button test-${state}`, actor('andromeda-widget andromeda-widget-local'));
+                const fill = computed(button, sheet)['background-color'];
+                const gray = computed(actor('andromeda-widget-local-detail', button), sheet).color;
+                const ratio = deps.Contrast.ratioOfTones(...[gray, fill].map(color => deps.lstarFromArgb(parseInt(color.slice(1), 16))));
+                assert(ratio >= 4.5, `${tag}: gray text on a widget button with ${state} is ${ratio.toFixed(2)}:1`);
+            }
             const menu = actor('andromeda-owned-menu');
             const split = actor('quick-toggle-has-menu chromeos-qs-dual', menu);
             const grid = actor('quick-settings-grid', actor('andromeda-runtime', menu));

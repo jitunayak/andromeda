@@ -1,4 +1,4 @@
-import {defaultDeskName, deskName, isDefaultDeskName, limitDeskName} from '../lib/desksSettings.js';
+import {defaultDeskName, deskName, isDefaultDeskName, limitDeskName, startingDeskCount} from '../lib/desksSettings.js';
 
 function equal(actual, expected, label) {
     if (actual !== expected)
@@ -18,5 +18,17 @@ for (const [index, expected] of ['Desktop 1', 'Desktop 2', 'Desktop 3', 'Work', 
 equal(limitDeskName(longName), '🪐'.repeat(27) + 'e', 'limit counts code points');
 equal(limitDeskName('🪐'.repeat(29)), '🪐'.repeat(28), 'limit preserves supplementary characters');
 equal(limitDeskName('Work'), 'Work', 'short custom name');
+
+for (const [count, lastUsed, firstRun, expected, label] of [
+    [1, 0, true, 1, 'new user, no spare yet'],
+    [2, 0, true, 1, 'new user, with the spare'],
+    [3, 1, true, 2, 'windows on two, with the spare'],
+    [2, 1, true, 2, 'windows on two, no spare yet'],
+    [3, 2, true, 3, 'the last one is active or has a window'],
+    [4, 0, false, 4, 'existing user keeps empty desks'],
+    [2, 0, false, 2, 'existing user keeps an empty last desk'],
+    [0, -1, true, 1, 'never below one'],
+])
+    equal(startingDeskCount(count, lastUsed, firstRun), expected, label);
 
 print('desks-settings: PASS');

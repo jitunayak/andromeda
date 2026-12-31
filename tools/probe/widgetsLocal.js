@@ -120,7 +120,10 @@ export async function widgetsLocal(ext, check, {wait, paintFrame, poll, shot, pr
                 if (background) {
                     const fg = luminance(child.get_theme_node().get_foreground_color()), bg = luminance(background);
                     const contrast = (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
-                    check(`widgets: ${name} text contrast >=4.5`, contrast >= 4.5, `${child.text}: ${contrast}`);
+                    check(`widgets: ${name} text contrast >=4.5`, contrast >= 4.5, {text: child.text, contrast,
+                        ink: child.get_theme_node().get_foreground_color().to_string(),
+                        fill: parent.get_theme_node().get_background_color().to_string(), on: parent.style_class,
+                        state: parent.get_style_pseudo_class()});
                 }
                 return;
             }

@@ -107,9 +107,10 @@ class PhoneNotificationGroupHeader extends St.BoxLayout {
     }
 
     sync(notifications) {
-        // The phone doesn't send its icon with every notification.
+        // The phone doesn't send an icon with every notification.
+        const images = notifications.map(notification => this._tray._addonSections.cardImages(notification));
         this._tray._syncPhoneAppIcon(this.icon,
-            notifications.find(notification => this._tray._hasPhoneAppIcon(notification, this.icon)) ?? notifications[0]);
+            ['app', 'image'].map(circle => images.find(item => item.circle === circle)).find(item => item) ?? images[0]);
         syncNotificationPill(this.pill, this.fold, notifications.length);
         this.fold.accessible_name = `Collapse ${notifications.length} notifications`;
     }
@@ -347,6 +348,8 @@ export class PhoneNotificationSections {
 
     // The tray is turning off: Phone Link times its own banners again.
     releaseTray() { this.phone?._notifications?.setBannerTimerOwned(false); }
+
+    cardImages(notification) { return this.phone._notifications.cardImages(notification); }
 
     formatBody(body) { return formatPhoneNotificationBody(body); }
 

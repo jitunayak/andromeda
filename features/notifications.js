@@ -17,6 +17,7 @@ import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension
 import {ensureActorVisibleInScrollView} from 'resource:///org/gnome/shell/misc/animationUtils.js';
 
 import {JoinedRimEffect} from '../lib/joinedRim.js';
+import {RoundedBoxClip} from '../lib/roundedClip.js';
 import {registerShader} from '../lib/shaderEffect.js';
 import {IconChip} from './iconChip.js';
 import {NotificationBanner} from './notificationBanner.js';
@@ -309,12 +310,11 @@ class NotificationImageEffect extends Clutter.ShaderEffect {}, 'uniform sampler2
             cogl_color_out = cogl_color_in * texture2D(tex, uv) * mask;
         `);
 
-const NotificationCircleEffect = registerShader(
-class NotificationCircleEffect extends Clutter.ShaderEffect {}, 'uniform sampler2D tex;', `
-            vec2 uv = cogl_tex_coord_in[0].xy;
-            float edgeDistance = length(uv - vec2(0.5)) - 0.5;
-            float mask = 1.0 - smoothstep(-1.0 / 40.0, 0.0, edgeDistance);
-            cogl_color_out = cogl_color_in * texture2D(tex, uv) * mask;
+// A themed glyph is a black mask. Paint it in the circle's foreground color.
+const NotificationGlyphEffect = registerShader(
+class NotificationGlyphEffect extends Clutter.ShaderEffect {}, 'uniform sampler2D tex; uniform vec3 ink;', `
+            float mask = texture2D(tex, cogl_tex_coord_in[0].xy).a;
+            cogl_color_out = cogl_color_in.a * mask * vec4(ink, 1.0);
         `);
 
 // Measure the stock ScaleLayout wrappers so animating rows still shrink.
@@ -1118,6 +1118,11 @@ export class NotificationsFeature {
         this._addonSections?.setAddon(addon);
     }
 
+    syncSectionCards() {
+        if (this._messages)
+            this._queueSync();
+    }
+
     expandSectionStack(notification) {
         const message = this._addonSections?.messages.get(notification);
         return message?.mapped ? this._addonSections.expandStack(message) : false;
@@ -1701,25 +1706,39 @@ export class NotificationsFeature {
     }
 
     _phoneAppIcon() {
-        const actor = this._addonSections.icon(20);
-        actor.add_style_class_name('andromeda-notification-app-icon');
-        const effect = new NotificationCircleEffect();
-        actor.add_effect(effect);
-        return {actor, effect, fallback: actor.gicon};
+        const image = this._addonSections.icon(20);
+        image.add_style_class_name('andromeda-notification-app-icon');
+        const effect = new RoundedBoxClip(1000);
+        image.add_effect(effect);
+        const ink = new NotificationGlyphEffect({enabled: false});
+        image.add_effect(ink);
+        image.connectObject('style-changed', () => {
+            const color = image.get_theme_node().get_foreground_color();
+            ink.set_uniform_float('ink', 3, [color.red / 255, color.green / 255, color.blue / 255]);
+        }, image);
+        const letter = new St.Label({style_class: 'andromeda-notification-app-letter', visible: false,
+            x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER});
+        // The card already names the app.
+        letter.clutter_text.accessible_role = Atk.Role.REDUNDANT_OBJECT;
+        const actor = stable(new St.Widget({layout_manager: new Clutter.BinLayout()}));
+        actor.add_child(image);
+        actor.add_child(letter);
+        return {actor, image, letter, effect, ink};
     }
 
-    _hasPhoneAppIcon(notification, {fallback}) {
-        return !!notification.gicon && !notification.gicon.equal(fallback);
-    }
-
-    _syncPhoneAppIcon(icon, notification) {
-        const {actor, effect, fallback} = icon;
-        const ownIcon = this._hasPhoneAppIcon(notification, icon);
+    _syncPhoneAppIcon({image, letter, effect, ink}, {circle, gicon, glyph, size, letter: text}) {
+        const fills = size === 40;
+        letter.visible = circle === 'letter';
+        letter.text = text;
+        image.visible = !letter.visible;
         // Preserve the daemon's .symbolic.png hint: St recolors masks from
         // CSS foreground on restyle, while ordinary bitmaps stay untinted.
-        actor.gicon = ownIcon ? notification.gicon : fallback;
-        effect.enabled = ownIcon;
-        actor[ownIcon ? 'add_style_class_name' : 'remove_style_class_name']('andromeda-notification-phone-icon');
+        image.gicon = gicon;
+        image.icon_size = size;
+        effect.enabled = fills;
+        ink.enabled = glyph;
+        image[fills ? 'add_style_class_name' : 'remove_style_class_name']('andromeda-notification-phone-icon');
+        image[glyph ? 'add_style_class_name' : 'remove_style_class_name']('andromeda-notification-phone-glyph');
     }
 
     _buildCardContent(message, state) {
@@ -1960,6 +1979,7 @@ export class NotificationsFeature {
         if (message.translation_x !== 0 || !message.notification)
             this._finishMessage(message, state);
         const phone = !!this._addonSections?.device(message.notification);
+        const phoneImages = phone ? this._addonSections.cardImages(message.notification) : null;
         state.sourceIcon.visible = phone ? false : state.sourceIconVisible;
         if (phone && !state.phoneIcon) {
             state.phoneIcon = this._phoneAppIcon();
@@ -1968,11 +1988,11 @@ export class NotificationsFeature {
         if (state.phoneIcon)
             state.phoneIcon.actor.visible = phone;
         if (phone)
-            this._syncPhoneAppIcon(state.phoneIcon, message.notification);
+            this._syncPhoneAppIcon(state.phoneIcon, phoneImages);
         this._syncPhoneBody(message);
         this._syncMessageText(message, state);
         this._syncTimestamp(message, state);
-        const image = !state.card && !phone && !!message.icon && !this._isSymbolicIcon(message);
+        const image = !state.card && !!message.icon && (phone ? phoneImages.thumbnail : !this._isSymbolicIcon(message));
         message._icon.visible = image;
         state.thumbnail.visible = image;
         if (image)

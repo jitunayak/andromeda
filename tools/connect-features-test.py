@@ -10,6 +10,7 @@ import socket
 import subprocess
 import sys
 import time
+import uuid
 
 import gi
 
@@ -368,6 +369,18 @@ def main():
         wait('reply id shape', lambda: added('reply|' + REPLY))
         action('replyNotification', GLib.Variant('(ssa{ss})', (REPLY, 'answer', {})))
         wait('phone reply', lambda: received('notification.reply', requestReplyId=REPLY, message='answer'))
+        # Newer Android apps send the notification's own key as the reply ID.
+        key = '0|com.example.chat|1|conv|10'
+        send('notification', id=key, appName='Chat', title='Reply', text='Question', requestReplyId=key)
+        prefix = f'{dev_id}|{key}|'
+        def key_ids():
+            return [p['id'][len(prefix):] for p in log('tray.jsonl')
+                    if p['method'] == 'AddNotification' and p['id'].startswith(prefix)]
+        wait('reply id for a notification key', key_ids)
+        local = key_ids()[-1]
+        assert str(uuid.UUID(local)) == local, local
+        action('replyNotification', GLib.Variant('(ssa{ss})', (local, 'answer to key', {})))
+        wait('phone reply by key', lambda: received('notification.reply', requestReplyId=key, message='answer to key'))
         action('closeNotification', GLib.Variant('s', 'reply'))
         wait('phone close request', lambda: received('notification.request', cancel='reply'))
         wait('local dismissal withdrawal', lambda: removed('reply|' + REPLY))

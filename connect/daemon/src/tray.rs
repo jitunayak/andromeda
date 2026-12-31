@@ -68,6 +68,14 @@ impl Notification {
     pub fn icon(&mut self, bytes: Vec<u8>) {
         self.icon = Some(bytes.into());
     }
+    /// The phone leaves an unchanged image out of an update.
+    pub fn keep_icon(&mut self, old: &Notification) {
+        self.icon = old.icon.clone();
+    }
+    #[cfg(test)]
+    pub fn has_icon(&self) -> bool {
+        self.icon.is_some()
+    }
 }
 
 const POST_INTERVAL: Duration = Duration::from_millis(125);

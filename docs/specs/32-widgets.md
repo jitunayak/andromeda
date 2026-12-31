@@ -2080,3 +2080,9 @@ User: "I can't resize widgets with my finger". The handles only listened for a m
 - **How:** decide at `TOUCH_BEGIN` in the stage's `captured-event` and stop it there, so the widget's tap, hold and drag never start. Take
   `global.stage.grab(global.stage)`, not a grab on the handle: a touch beside the handle never had it in its event chain.
 - Checks: `tools/widget-handles-test.js` (nearest dot), probe `widgetHandles` with a virtual touchscreen.
+
+## Rev 55 (2026-12-31): Gray text on a hovered widget button (bug fix)
+The year in At a Glance dropped to 4.49:1 while the pointer was on the date, and as low as 4.32:1 with other wallpapers (light mode, standard contrast).
+The hover and focus layer of widget buttons is now 8% instead of 12%, like the other rows with a hover layer. The lowest is then 4.64:1.
+
+Checks: `tools/dynamic-color-test.js` for every style in light and dark, and probe `widgets`, whose contrast check now reports the colors.

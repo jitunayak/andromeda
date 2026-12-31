@@ -394,6 +394,35 @@ its first line break ("Googlebook:"). Chosen layout (Android / Googlebook phone 
    icon and hides the thumbnail, computer cards unchanged. Nested: `tools/phone-demo.sh` +
    `fake-phone.sh ping` shows the card with the app icon in the circle and no thumbnail.
 
+### Rev 2026-12-31: app icon on the left, a photo on the right
+
+Issue #19. The user saw a mockup of three styles and said "yes, build your version"; this lifts the feature freeze for this one
+change. It replaces items 1 and 2 for cards whose image is a photo. Titles, text, time and actions are unchanged, and so are
+computer cards and the lock screen, which doesn't show the phone's image.
+
+1. **What the phone sends** (KDE Connect for Android's source, checked 2026-12-31). One image: the notification's large
+   picture, or without one its one-color status icon. Never the launcher icon, and nothing says which one it was. Real data that helps: the
+   package name (in the notification key), `conversation` for chats, `requestReplyId` for anything that can be replied to.
+   The daemon passes the last two on as `x-andromeda-chat`.
+2. **Is it a photo?** One visible color on a clear background is a status icon. Any other image is a photo when the notification is a chat
+   or can be replied to, or when the app is in the short list `PHOTO_APPS` (`lib/phoneApps.js`). **In doubt it is the app's icon** and
+   stays in the circle, so a shop's own logo never shows twice. It now fills the circle as item 1 always asked; it was drawn at 20 px. An image is never both in the circle and on the right.
+3. **Circle.** The app's icon: from the installed app (section T's match, drawn like a computer card's), then the themed icon
+   set, then the status icon the phone sent (in the circle's foreground color), then the first letter of the app's name. The phone glyph stays for Andromeda's own
+   cards (pairing, calls, battery) and for apps without a name. The header of an open group follows the same order.
+4. **Photo.** The computer card's 48 px thumbnail, radius 8, beside the pill; also in open group rows and banners.
+5. **Updates.** The phone sends an unchanged image's hash (`payloadHash`) without the image. Connect now keeps the image it
+   has; before, a second message in a chat lost the picture.
+6. **Tests.** `tools/phone-notification-image-test.js`, `tools/phone-shell-test.js`, the daemon's `notifications` tests, probe step
+   `phoneCardImages`.
+
+**Known limits:**
+- An app outside the list that sends photos without a reply button keeps the photo in the circle. Adding it is one line.
+- A chat app that uses its own logo as a chat's picture shows that logo on the right.
+- An update that arrives while the first image is still downloading loses the image, as before.
+- The phone squeezes every picture into a small square, so wide artwork looks narrow. That happens on the phone.
+- A name and letter come from the phone. Only apps in `lib/phoneApps.js` get an icon from this computer.
+
 ## J. Collapsed phone section is a stack (Rev 2026-11-13, user chose "Newest card + plates")
 
 User (2026-11-13, screenshot): collapsing a phone section showed the header over an empty

@@ -510,14 +510,14 @@ impl Controller {
                 features::packet("notification.request", serde_json::json!({"cancel":remote}))
             }
             PhoneAction::Reply(reply, text) => {
-                if !entry
+                let reply = entry
                     .notifications
                     .live
                     .iter()
-                    .any(|r| r.reply.as_deref() == Some(&reply))
-                {
-                    return Err(app::invalid());
-                }
+                    .filter_map(|r| r.reply.as_ref())
+                    .find(|(local, _)| *local == reply)
+                    .map(|(_, phone)| phone.clone())
+                    .ok_or_else(app::invalid)?;
                 features::packet(
                     "notification.reply",
                     serde_json::json!({"requestReplyId":reply,"message":text}),

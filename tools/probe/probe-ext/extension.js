@@ -210,7 +210,7 @@ import {phoneNotifSection} from './steps/phone-notifications.js';
 import {phoneSilent} from './steps/phone-silent.js';
 import {phoneLink} from './steps/phone.js';
 import {phoneClickOff} from './steps/phone-click-off.js';
-import {phoneClipboard} from './steps/phone-clipboard.js';
+import {phoneClipboard, phoneCopiedMessage} from './steps/phone-clipboard.js';
 import {pixelShift} from './steps/pixel-shift.js';
 import {powerExtras} from './steps/power-extras.js';
 import {qsDetailsWalk} from './steps/qs-details-walk.js';
@@ -246,6 +246,7 @@ import {quickSwitch} from './steps/switcher.js';
 import {systemTray} from './steps/system-tray.js';
 import {deskSwipeFollow} from './steps/taskbar-desk-pill.js';
 import {deskSwitchFinish} from './steps/desk-switch-finish.js';
+import {firstDeskCount} from './steps/first-desk-count.js';
 import {overviewFirstSwipe} from './steps/overview-first-swipe.js';
 import {taskbarDots} from './steps/taskbar-notification-dots.js';
 import {taskbarAlignment, taskbarPosition} from './steps/taskbar-position.js';
@@ -2505,6 +2506,12 @@ async function run() {
                 shot, shots: mode === 'shots', spawnTaskbarWindow, windowMotionDone});
         });
     }
+    if (!mode || only.includes('phoneCardImages')) {
+        await step('phoneCardImages', async () => {
+            const {phoneCardImagesProbe} = await import(`file://${ext.path}/tools/probe/phoneCardImages.js`);
+            await phoneCardImagesProbe(ext, check, {featureReady, paintFrame, poll, probeDesktop, probeScale, shot, wait});
+        });
+    }
     if (!mode || only.includes('bannerGlass')) {
         await step('bannerGlass', async () => {
             const {bannerGlassProbe} = await import(`file://${ext.path}/tools/probe/bannerGlass.js`);
@@ -2566,7 +2573,7 @@ async function run() {
     await step('liveGreeterProbe', () => liveGreeterProbe(ext, check));
     const overviewSteps = {overviewPrebuild, overviewStateRace, drawerDuringOverview, desksRev3, desksDrag, desksWindowDrag, desksPreviewHover,
         overviewSnap, overviewSnapSlow, quarterWorkArea, desksNewDeskPill, desksCardScale, desksPreviewFade, desksLeftWall, overviewDeskExit, overviewExitShift,
-        deskLabel, deskSwipeFollow, deskSwitchFinish, snapAssist, snapLanding};
+        deskLabel, deskSwipeFollow, deskSwitchFinish, firstDeskCount, snapAssist, snapLanding};
     // desksDragShots is an option of desksDrag (screenshots), not a step of its own.
     const options = new Set(['desksDragShots']);
     if (only.length && only.every(name => Object.hasOwn(overviewSteps, name) || options.has(name))) {
@@ -3770,6 +3777,7 @@ async function run() {
     await step('windowPress', () => windowPress(ext, check));
     await step('phoneSilent', () => phoneSilent(ext, check));
     await step('phoneClipboard', () => phoneClipboard(ext, check));
+    await step('phoneCopiedMessage', () => phoneCopiedMessage(ext, check));
     await step('phone-notif-section', () => phoneNotifSection(ext, check));
     await step('quickSwitch', () => quickSwitch(ext, check));
     await step('drawerDictionary', () => drawerDictionary(ext, check));
@@ -3820,6 +3828,7 @@ async function run() {
     await step('deskLabel', () => deskLabel(ext, check));
     await step('deskSwipeFollow', () => deskSwipeFollow(ext, check));
     await step('deskSwitchFinish', () => deskSwitchFinish(ext, check));
+    await step('firstDeskCount', () => firstDeskCount(ext, check));
     if (mode !== 'shots')
         await step('appThemingReach', () => appThemingReach(ext, check));
     await step('cursorShake', () => cursorShake(ext, check));

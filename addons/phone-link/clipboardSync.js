@@ -5,7 +5,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {phoneClipboardText, phoneClipboardTypes} from '../../lib/phoneClipboard.js';
 import {isUserSession} from '../../lib/sessionMode.js';
 import {copyPrivateText, isClipboardSecret, isOwnCopy, isPasswordMarker,
-    isPrivateClipboardOwner} from '../clipboard/clipboard.js';
+    isPrivateClipboardOwner, showCopied} from '../clipboard/clipboard.js';
 
 const CLIPBOARD = St.ClipboardType.CLIPBOARD;
 
@@ -57,8 +57,11 @@ export class PhoneClipboard {
     _received(id, text) {
         // KDE Connect doesn't say whether the text is a password, so keep it out of
         // clipboard history. A private copy is also never sent back.
-        if (this._active && this._phones.some(phone => phone.id === id))
+        // History leaves it out, so the message is the only sign that it arrived.
+        if (this._active && this._phones.some(phone => phone.id === id)) {
             copyPrivateText(text);
+            showCopied('Text from your phone copied');
+        }
     }
 
     disable() {

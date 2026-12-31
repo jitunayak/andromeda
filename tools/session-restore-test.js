@@ -1240,7 +1240,9 @@ feature.disable(); await flush();
         Gio: {Cancellable: Gio.Cancellable, DBus: {session: fakeBus}, BusNameWatcherFlags: {NONE: 0}},
     });
     const Copy = loadSubscriber('addons/clipboard/copyCode.js', 'CopyCodeFeature', {St: {ClipboardType: {CLIPBOARD: 0}}, RecentCodes: class {}});
-    const Phone = loadSubscriber('addons/phone-link/notifications.js', 'PhoneNotifications');
+    const Phone = loadSubscriber('addons/phone-link/notifications.js', 'PhoneNotifications', {
+        Shell: {AppSystem: {get_default: () => ({connectObject() {}, disconnectObject() {}})}},
+    });
     const subscribers = [new SessionRestoreFeature(extension, settings), new LowSpace(), new Copy(),
         new Phone({get_boolean: () => false, connectObject() {}, disconnectObject() {}})];
     for (const [enable, disable] of [

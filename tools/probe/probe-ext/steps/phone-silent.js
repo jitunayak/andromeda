@@ -46,6 +46,8 @@ async function phoneSilent(ext, check) {
         fixture._settings = settings;
         fixture._service = {status: {state: 'running'}, recheck() {}};
         fixture.devices = {list: [device]};
+        fixture._notifications = {cardImages: notification => original._notifications.cardImages(notification),
+            setBannerTimerOwned() {}, hidePairRequests() {}, disable() {}};
         fixture._panel = new original._panel.constructor(fixture);
         extension._features.set('phone', fixture);
         tray.setSectionsAddon(fixture);

@@ -29,6 +29,15 @@ keeps it out of clipboard history and stops it from being sent back.
 `kdeconnect.clipboard.connect`, the phone's clipboard from before it linked, is ignored, so connecting never replaces what
 is on the computer's clipboard.
 
+### Rev 2: a message when it arrives (user approved, 2026-12-31)
+Issue #18: nothing on the computer showed that text had arrived, and people looked for it in clipboard history. The computer now
+shows **Text from your phone copied** with the copy icon, the same on-screen message as **Code copied** (`showCopied`).
+- It never contains or logs the text.
+- It shows only when the text really went on the clipboard: not while sync is off or the session is locked, or for a phone that isn't
+  connected.
+- It doesn't show on a monitor in fullscreen.
+- A new arrival replaces the message on screen, so they don't stack.
+
 ## Phone service (connectd)
 - `ClipboardSync` (`b`, read and write) on `org.gnome.Andromeda.Connect1`. It's stored as `clipboardSync` in `state.json`
   only while on: `State` refuses unknown fields, so an older service could not read the file otherwise.
@@ -42,5 +51,6 @@ is on the computer's clipboard.
 - `gjs -m tools/phone-clipboard-test.js`, `tools/phone-devices-test.js`, `cargo test` in `connect/`.
 - `PROBE_STEPS=phoneClipboard,clipboardPasswords`: real clipboard in a nested shell with a stand-in phone, including a
   marked password from a GTK app and a locked session.
+- `PROBE_STEPS=phoneCopiedMessage`: the message, light and dark, both text directions. `PROBE_MODE=shots` saves pictures.
 - `tools/connect-test.sh`: the real service with the fake phone, both directions, on and off.
 - OWED: a real phone, both directions.

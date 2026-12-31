@@ -5,6 +5,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gly from 'gi://Gly?version=2';
 import GObject from 'gi://GObject';
+import Shell from 'gi://Shell';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -16,8 +17,9 @@ import {holdStable} from '../../lib/a11y.js';
 import {styleNotificationCardAction} from '../../lib/notificationCardContent.js';
 import {addOverflowButton, removeEmptyNotificationButtonRow, wrapNotificationAddAction} from '../../lib/notificationOverflow.js';
 import {findPhoneNotificationLink, HIDDEN_PHONE_CODE_BODY, isHiddenPhoneNotification, phoneNotificationApp} from '../../lib/phoneNotificationSections.js';
-import {activateApp, findPhoneApp, openUri} from '../../lib/openPhoneApp.js';
-import {phonePackage} from '../../lib/phoneApps.js';
+import {activateApp, findPhoneApp, openUri, phoneAppIcon} from '../../lib/openPhoneApp.js';
+import {phoneAppSendsPhotos, phonePackage} from '../../lib/phoneApps.js';
+import {phoneAppLetter, phoneCardImages, phoneImageLook} from '../../lib/phoneNotificationImage.js';
 import {canOpenQuickShareLink} from '../../lib/quickShare.js';
 
 const APP_ID = 'org.gnome.Andromeda.Phone';
@@ -26,6 +28,8 @@ const PHONE_ICON = new Gio.FileIcon({file: Gio.File.new_for_uri(import.meta.url)
     .get_child('icons').get_child('phone-symbolic.svg')});
 const DEVICE_REGEX = /^([^|]+)\|([\s\S]+)$/;
 const REPLY_REGEX = /^([^|]+)\|([\s\S]+)\|([0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i;
+// Set by the daemon (features/notifications.rs) on a chat or a notification that can be replied to.
+const CHAT_KEY = 'x-andromeda-chat';
 const ICON_CACHE_SIZE = 64;
 const BUZZ_INTERVAL_US = 1500 * 1000;
 const WITHDRAWAL_WINDOW_US = 1000 * 1000;
@@ -36,29 +40,33 @@ const OPEN_WAIT_S = 20;
 // The daemon's own cards. Everything else came from an app on the phone.
 const DAEMON_CARDS = new Set(['pair-request', 'call', 'battery-low']);
 
+// done: 'glyph' or 'picture', or null for an image that can't be shown.
 function decodeIcon(bytes, cancellable, done) {
     const loader = Gly.Loader.new_for_bytes(bytes);
+    loader.set_accepted_memory_formats(Gly.MemoryFormatSelection.R8G8B8A8);
     loader.load_async(cancellable, (source, result) => {
         let image;
         try {
             image = source.load_finish(result);
         } catch {
-            done(false);
+            done(null);
             return;
         }
         if (cancellable.is_cancelled()) {
-            done(false);
+            done(null);
             return;
         }
         // Loading can read just the header. Decode the first frame in glycin's sandbox.
         image.next_frame_async(cancellable, (source, result) => {
-            let ok = false;
+            let look = null;
             try {
-                ok = Boolean(source.next_frame_finish(result));
+                const frame = source.next_frame_finish(result);
+                look = phoneImageLook({pixels: frame.get_buf_bytes().toArray(), width: frame.get_width(),
+                    height: frame.get_height(), stride: frame.get_stride()});
             } catch {
                 // An undecodable icon gets the phone glyph.
             }
-            done(ok);
+            done(look);
         });
     });
 }
@@ -76,11 +84,13 @@ export class PhoneNotifications {
         this._replies = new Map();
         this._iconChecks = new Map();
         this._iconResults = new Map();
+        this._appIcons = new Map();
         this._unhookAction = null;
         // Set by PhoneFeature: true while its panel shows pairing requests itself.
         this.panelShowsPairing = null;
         this.buzzPhonePills = null;
         this.expandPhoneStack = null;
+        this.syncCards = null;
     }
 
     enable() {
@@ -92,6 +102,10 @@ export class PhoneNotifications {
         this._settings.connectObject('changed::phone-silent', syncSilent, this);
         syncSilent();
         const feature = this;
+        Shell.AppSystem.get_default().connectObject('installed-changed', () => {
+            this._appIcons.clear();
+            this.syncCards?.();
+        }, this);
         // Andromeda wraps addNotification on source instances. Observe the public
         // signal instead; adding an action updates cards already in its tray too.
         this._unhookAction = wrapNotificationAddAction(original => function (action) {
@@ -129,7 +143,7 @@ export class PhoneNotifications {
             notification.gicon = PHONE_ICON;
         const match = own && (REPLY_REGEX.exec(notification.id) ?? DEVICE_REGEX.exec(notification.id));
         const record = {reply: null, link: null, linkIdle: 0, addingLink: false,
-            destroy: 0, hide: 0, phoneApp: notification.phoneApp, iconCheck: null, mirrored: false, opening: null};
+            destroy: 0, hide: 0, phoneApp: notification.phoneApp, iconCheck: null, look: null, mirrored: false, opening: null};
         let key, buzz;
         if (match) {
             if (isHiddenPhoneNotification(notification.body))
@@ -468,14 +482,41 @@ export class PhoneNotifications {
         }
     }
 
+    // What the card shows: {circle, gicon, glyph, size, letter, thumbnail}. See lib/phoneNotificationImage.js.
+    cardImages(notification) {
+        const record = this._notifications.get(notification);
+        const packageName = phonePackage(notification.remoteId);
+        const appCard = !DAEMON_CARDS.has(notification.remoteId);
+        if (packageName && !this._appIcons.has(packageName))
+            this._appIcons.set(packageName, phoneAppIcon(packageName));
+        const app = this._appIcons.get(packageName);
+        const name = appCard ? notification.phoneApp : '';
+        const images = phoneCardImages({look: record?.look, app: Boolean(app), name,
+            photo: Boolean(notification.requestReplyId || phoneAppSendsPhotos(packageName) ||
+                notification._serialized?.lookup_value(CHAT_KEY, null)?.unpack())});
+        // A one-color mask takes the circle's foreground color and keeps some room around it; a picture fills the circle.
+        const glyph = images.circle === 'app' ? app.glyph : images.circle === 'image' && record.look === 'glyph';
+        const size = glyph ? 24 : images.circle === 'image' ? 40 : 20;
+        return {...images, glyph, size, letter: phoneAppLetter(name),
+            gicon: images.circle === 'app' ? app.gicon : images.circle === 'image' ? notification.gicon : PHONE_ICON};
+    }
+
+    _setLook(notification, record, look) {
+        record.look = look;
+        // Shell sets a notification's time to now when one of its properties changes, so don't notify one here.
+        if (look)
+            this.syncCards?.();
+        else
+            notification.gicon = PHONE_ICON;
+    }
+
     _checkIcon(notification, record) {
         const icon = notification.gicon;
         const bytes = icon.get_bytes();
         const hash = GLib.compute_checksum_for_bytes(GLib.ChecksumType.SHA256, bytes);
         const cached = this._iconResults.get(hash);
         if (cached !== undefined) {
-            if (!cached)
-                notification.gicon = PHONE_ICON;
+            this._setLook(notification, record, cached);
             return;
         }
         const pending = this._iconChecks.get(hash);
@@ -486,20 +527,20 @@ export class PhoneNotifications {
         }
         const check = record.iconCheck = {cancellable: new Gio.Cancellable(), notifications: new Map([[notification, icon]])};
         this._iconChecks.set(hash, check);
-        decodeIcon(bytes, check.cancellable, ok => {
+        decodeIcon(bytes, check.cancellable, look => {
             if (!this._active || this._iconChecks.get(hash) !== check)
                 return;
             this._iconChecks.delete(hash);
             if (this._iconResults.size === ICON_CACHE_SIZE)
                 this._iconResults.delete(this._iconResults.keys().next().value);
-            this._iconResults.set(hash, ok);
+            this._iconResults.set(hash, look);
             for (const [notification, icon] of check.notifications) {
                 const record = this._notifications.get(notification);
                 if (!record)
                     continue;
                 record.iconCheck = null;
-                if (!ok && notification.gicon === icon)
-                    notification.gicon = PHONE_ICON;
+                if (notification.gicon === icon)
+                    this._setLook(notification, record, look);
             }
         });
     }
@@ -655,6 +696,7 @@ export class PhoneNotifications {
         this.panelShowsPairing = null;
         this.buzzPhonePills = null;
         this.expandPhoneStack = null;
+        this.syncCards = null;
         this._bannerSettings = null;
         this._lastBuzz = -Infinity;
         for (const check of this._iconChecks.values()) {
@@ -663,6 +705,8 @@ export class PhoneNotifications {
         }
         this._iconChecks.clear();
         this._iconResults.clear();
+        this._appIcons.clear();
+        Shell.AppSystem.get_default().disconnectObject(this);
         for (const box of this._editing.keys())
             this._stopEditing(box);
         Main.messageTray.disconnectObject(this);

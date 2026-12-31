@@ -1356,3 +1356,8 @@ The user said yes to releasing the tray and widget service change to Dev and pub
 Public: `tools/release-stable.sh --quiet --version-name "Public Beta"`, without `--add-items`; GitHub release update 16 has one line about it.
 **In:** 35 and 52 (the tray watcher and the widget service each have a bus connection of their own, `lib/ownedName.js`), and a lint rule for bus names.
 Checked with unit tests, lint, the private bus test and the tray and widget probes. OWED: a real Flatpak app and a real widget provider app.
+
+## *Rev 114* nightly-12312026-3, still version 74 (2026-12-31)
+Dev: `"version": 74` stays, `"version-name": "nightly-12312026-3"`. Public: a quiet update 17 that keeps "Public Beta", with `--add-items`. The user said yes to releasing it once its parts are ready, and later that the lock signals (162 Rev 10) must not hold it up, so they wait for a later update.
+**In:** 39 section I (phone cards: the app's icon on the left, a photo on the right, issue #19), 12 Rev 81 (a new user starts with one desk), 32 Rev 55 (gray text on a hovered widget button) spec 60 (phone reply IDs that are notification keys; needs the rebuilt Connect service) and spec 169 (a message when text from the phone is copied; the report in #18 did not reproduce).
+Dev's What's New drops its oldest entry (cap 10). Checked with unit tests, lint, the Connect tests and targeted probes on the combined commit. OWED: a real phone.

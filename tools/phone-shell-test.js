@@ -7,7 +7,8 @@ import {findCode, RecentCodes} from '../lib/copyCode.js';
 import {findPhoneNotificationLink, HIDDEN_PHONE_CODE_BODY, isHiddenPhoneNotification, phoneNotificationApp} from '../lib/phoneNotificationSections.js';
 import {PhonePairing} from '../lib/phoneState.js';
 import {notificationSound} from '../lib/alertSounds.js';
-import {phoneAppTarget, phonePackage} from '../lib/phoneApps.js';
+import {phoneAppSendsPhotos, phoneAppTarget, phonePackage} from '../lib/phoneApps.js';
+import {phoneAppLetter, phoneCardImages, phoneImageLook} from '../lib/phoneNotificationImage.js';
 import {canOpenQuickShareLink} from '../lib/quickShare.js';
 import {isUserSession} from '../lib/sessionMode.js';
 
@@ -294,10 +295,13 @@ export async function phoneShellTests(root, assert, Signals) {
         next_frame_finish(ok) {
             if (!ok)
                 throw new Error('Frame decode failed');
-            return {};
+            // One white pixel among clear ones: a status icon.
+            return {get_buf_bytes: () => ({toArray: () => new Uint8Array([255, 255, 255, 255, 0, 0, 0, 0])}),
+                get_width: () => 2, get_height: () => 1, get_stride: () => 8};
         },
     };
     const loader = {
+        set_accepted_memory_formats(formats) { assert(formats === 'rgba', 'asks for one pixel layout'); },
         load_async(cancellable, callback) { loads.push({cancellable, finish: ok => callback(loader, ok)}); },
         load_finish(ok) {
             if (!ok)
@@ -330,6 +334,7 @@ export async function phoneShellTests(root, assert, Signals) {
         [Message, {Orientation: {VERTICAL: 1}, ActorAlign: {END: 1}}, st, shellGlobal, holdStable, actor => actor],
         '({wrapNotificationAddAction, addOverflowButton, removeEmptyNotificationButtonRow})');
     const activatedApps = [];
+    const appSystem = new ObjectSignals(), iconLookups = [];
     const signalApp = Object.assign(new ObjectSignals(), {windows: 0, get_n_windows() { return this.windows; },
         activate() { activatedApps.push('signal.desktop'); }});
     const {activateApp, findPhoneApp, openUri} = load(root, 'lib/openPhoneApp.js', ['Gio', 'Shell', 'phoneAppTarget', 'global', 'console'],
@@ -341,13 +346,16 @@ export async function phoneShellTests(root, assert, Signals) {
         ['Gio', 'GLib', 'Gly', 'GObject', 'St', 'Main', 'MessageTray', 'NotificationDaemon', 'global',
             'wrapNotificationAddAction', 'HIDDEN_PHONE_CODE_BODY', 'isHiddenPhoneNotification', 'phoneNotificationApp',
             'findPhoneNotificationLink', 'canOpenQuickShareLink', 'styleNotificationCardAction',
-            'addOverflowButton', 'removeEmptyNotificationButtonRow', 'holdStable', 'activateApp', 'findPhoneApp', 'openUri', 'phonePackage', 'console'],
-        [fakeGio, glib, {Loader: {new_for_bytes: () => loader}}, GObject, st, main,
+            'addOverflowButton', 'removeEmptyNotificationButtonRow', 'holdStable', 'activateApp', 'findPhoneApp', 'openUri', 'phonePackage', 'console',
+            'Shell', 'phoneAppIcon', 'phoneAppSendsPhotos', 'phoneAppLetter', 'phoneCardImages', 'phoneImageLook'],
+        [fakeGio, glib, {Loader: {new_for_bytes: () => loader}, MemoryFormatSelection: {R8G8B8A8: 'rgba'}}, GObject, st, main,
             {Notification: BaseNotification, NotificationDestroyedReason, Urgency}, {GtkNotificationDaemonAppSource: Source}, shellGlobal,
             wrapNotificationAddAction, HIDDEN_PHONE_CODE_BODY, isHiddenPhoneNotification, phoneNotificationApp,
             findPhoneNotificationLink, canOpenQuickShareLink,
             styleNotificationCardAction, addOverflowButton, removeEmptyNotificationButtonRow, holdStable,
-            activateApp, findPhoneApp, openUri, phonePackage, {warn: message => warnings.push(message)}], 'PhoneNotifications');
+            activateApp, findPhoneApp, openUri, phonePackage, {warn: message => warnings.push(message)},
+            {AppSystem: {get_default: () => appSystem}}, name => { iconLookups.push(name); return null; },
+            phoneAppSendsPhotos, phoneAppLetter, phoneCardImages, phoneImageLook], 'PhoneNotifications');
     // This is Andromeda's existing per-instance tray wrapper, capturing stock.
     const stockAdd = own.addNotification;
     let resized = 0;
@@ -537,7 +545,8 @@ export async function phoneShellTests(root, assert, Signals) {
     assert(!feature._notifications.size, 'retained callbacks after disable cannot watch notifications');
     assert(Message.prototype._addAction === original && own.addNotification === trayWrapper &&
         !replacement.actions.length && replacement.phoneApp === 'Previous' &&
-        !own.signals.size && !other.signals.size && !tray.signals.size && !settings.signals.size,
+        !own.signals.size && !other.signals.size && !tray.signals.size && !settings.signals.size &&
+        !appSystem.signals.size,
     'disable restores patches, reply actions and all signal owners');
     retained.call(new Message(new Notification('ordinary', other)), {label: 'Open'});
     replacement.destroy(2);
@@ -577,6 +586,13 @@ export async function phoneShellTests(root, assert, Signals) {
     frames.at(-1).finish(true);
     assert(valid.gicon instanceof Gio.BytesIcon && addBytes('cached-success', 1).gicon instanceof Gio.BytesIcon &&
         loads.length === 2, 'a successful check preserves the app icon and is reused');
+    const card = Object.assign(valid, {remoteId: '0|org.example.chat|1|null|1', phoneApp: 'chat'});
+    assert(feature.cardImages(card).circle === 'image' && feature.cardImages(card).gicon === valid.gicon &&
+        !feature.cardImages(card).thumbnail, 'a status icon stays in the circle');
+    assert(iconLookups.join() === 'org.example.chat', 'the app icon is looked up once');
+    const unpictured = feature.cardImages(Object.assign(addIcon('plain', new Gio.ThemedIcon({name: 'phone-symbolic'})),
+        {remoteId: '0|org.example.chat|2|null|1', phoneApp: 'chat'}));
+    assert(unpictured.circle === 'letter' && unpictured.letter === 'C', 'a card without an image shows the first letter');
     for (let byte = 2; byte <= 64; byte++) {
         const item = addBytes(`cache-${byte}`, byte);
         loads.at(-1).finish(false);

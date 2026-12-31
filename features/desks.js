@@ -6,7 +6,7 @@ import Shell from 'gi://Shell';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {deskName, isDefaultDeskName, limitDeskName, restoreDesksSettings} from '../lib/desksSettings.js';
+import {deskName, isDefaultDeskName, limitDeskName, restoreDesksSettings, startingDeskCount} from '../lib/desksSettings.js';
 import {MAX_DESKS} from '../lib/tidyDesks.js';
 
 import {DesksAnimation} from './desksAnimation.js';
@@ -53,17 +53,19 @@ export class DesksFeature {
         this._countCallbacks = new Set();
         this._mutterSettings = new Gio.Settings({schema_id: 'org.gnome.mutter'});
         this._wmSettings = new Gio.Settings({schema_id: 'org.gnome.desktop.wm.preferences'});
+        let firstRun = false;
         if (this._settings.get_string('desks-saved-dynamic') === '') {
+            firstRun = this._mutterSettings.get_boolean('dynamic-workspaces');
             this._settings.set_int('desks-saved-count', this._wmSettings.get_int('num-workspaces'));
-            this._settings.set_string('desks-saved-dynamic',
-                String(this._mutterSettings.get_boolean('dynamic-workspaces')));
+            this._settings.set_string('desks-saved-dynamic', String(firstRun));
         }
 
-        let count = Math.max(this.count, 1);
+        let lastUsed = global.workspace_manager.get_active_workspace_index();
         for (const window of global.display.list_all_windows()) {
             if (!window.is_on_all_workspaces() && window.get_workspace())
-                count = Math.max(count, window.get_workspace().index() + 1);
+                lastUsed = Math.max(lastUsed, window.get_workspace().index());
         }
+        const count = startingDeskCount(this.count, lastUsed, firstRun);
         // Set the target first: turning dynamic workspaces off can otherwise apply
         // the user's old static count and merge occupied desks before we protect them.
         const countKey = this._wmSettings.settings_schema.get_key('num-workspaces');

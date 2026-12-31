@@ -1067,6 +1067,10 @@
     height: 40px;
     -st-icon-style: requested;
 }
+.andromeda-notification-phone-glyph {
+    -st-icon-style: requested;
+}
+.andromeda-notification-app-letter { font-size: 13.5pt; font-weight: 600; }
 .message.andromeda-notification .message-icon.andromeda-notification-thumbnail {
     icon-size: 48px;
     width: 48px;
@@ -1078,6 +1082,9 @@
 }
 .andromeda-notification-image { margin: 12px 50px 0 0; }
 .andromeda-notification-image:rtl { margin: 12px 0 0 50px; }
+/* An open group's row is only as tall as its text: keep the photo off the divider. */
+.andromeda-phone-notification-section .andromeda-notification-row .andromeda-notification-image { margin: 12px 50px 12px 0; }
+.andromeda-phone-notification-section .andromeda-notification-row .andromeda-notification-image:rtl { margin: 12px 0 12px 50px; }
 .message.andromeda-notification-with-image .andromeda-notification-text { padding-right: 106px; }
 
 .andromeda-notification-expand,

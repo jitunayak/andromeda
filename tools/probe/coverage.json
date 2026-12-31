@@ -555,6 +555,15 @@
       "scaled": false,
       "secs": {"deskSwitchFinish": 20}
     },
+    "first-desk-count": {
+      "globs": ["features/desks.js", "lib/desksSettings.js", "tools/desks-settings-test.js", "tools/probe/probe-ext/steps/first-desk-count.js"],
+      "css": [],
+      "steps": ["firstDeskCount"],
+      "modes": [],
+      "needs": [],
+      "scaled": false,
+      "secs": {"firstDeskCount": 10}
+    },
     "taskbar-desk-pill": {
       "globs": ["features/taskbar.js", "features/deskLabel.js", "features/desks.js", "features/dynamicColor.js",
         "features/deskSwitcher.js", "features/panelMenuReveal.js",
@@ -1217,11 +1226,12 @@
     "phone-clipboard": {
       "globs": ["addons/phone-link/clipboardSync.js", "addons/clipboard/clipboard.js", "addons/clipboard/copyCode.js", "lib/phoneClipboard.js", "tools/phone-clipboard-test.js"],
       "css": [],
-      "steps": ["phoneClipboard"],
+      "steps": ["phoneClipboard", "phoneCopiedMessage"],
       "modes": [],
       "needs": [],
-      "scaled": false,
-      "secs": {"phoneClipboard": 8}
+      "scaled": true,
+      "lanes": ["s1667", "lt"],
+      "secs": {"phoneClipboard": 8, "phoneCopiedMessage": 10}
     },
     "phone-motion": {
       "globs": ["addons/phone-link/panel.js", "lib/popupMotion.js", "tools/probe/phonePanelMotion.js"],
@@ -1234,13 +1244,14 @@
       "secs": {"phonePanelMotion": 45}
     },
     "phone-notifications": {
-      "globs": ["addons/phone-link/notifications.js", "addons/phone-link/notificationSections.js", "lib/phoneNotificationSections.js", "lib/notificationOverflow.js"],
-      "css": ["andromeda-phone-notification"],
-      "steps": ["phone-notif-section"],
+      "globs": ["addons/phone-link/notifications.js", "addons/phone-link/notificationSections.js", "lib/phoneNotificationSections.js", "lib/notificationOverflow.js",
+        "lib/phoneNotificationImage.js", "lib/openPhoneApp.js", "lib/phoneApps.js", "tools/phone-notification-image-test.js", "tools/probe/phoneCardImages.js"],
+      "css": ["andromeda-phone-notification", "andromeda-notification-phone-", "andromeda-notification-app-letter"],
+      "steps": ["phone-notif-section", "phoneCardImages"],
       "modes": ["phone-notif-section"],
       "needs": [],
       "scaled": true,
-      "secs": {"phone-notif-section": 34}
+      "secs": {"phone-notif-section": 34, "phoneCardImages": 14}
     },
     "phone-silent": {
       "globs": ["addons/phone-link/notifications.js", "addons/phone-link/panel.js", "features/taskbar.js",

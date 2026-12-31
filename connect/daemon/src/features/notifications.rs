@@ -18,6 +18,13 @@ pub fn uuid(s: &str) -> bool {
         && matches!(b[14], b'1'..=b'5')
         && matches!(b[19].to_ascii_lowercase(), b'8' | b'9' | b'a' | b'b')
 }
+fn new_uuid() -> Option<String> {
+    let mut id = crate::state::random_id().ok()?;
+    for i in [8, 13, 18, 23] {
+        id.insert(i, '-');
+    }
+    Some(id)
+}
 pub fn valid_id(s: &str) -> bool {
     !s.is_empty()
         && s.chars().count() <= 256
@@ -93,9 +100,11 @@ pub fn image_size(bytes: &[u8]) -> Option<(u32, u32)> {
 pub struct Record {
     pub remote: String,
     pub notification: Notification,
-    pub reply: Option<String>,
+    /// The UUID the desktop replies with, and the ID the phone expects back.
+    pub reply: Option<(String, String)>,
     pub actions: Vec<String>,
     pub clearable: bool,
+    pub image_hash: Option<String>,
     pub revision: u64,
 }
 #[derive(Default)]
@@ -130,8 +139,17 @@ impl Notifications {
             .body
             .get("requestReplyId")
             .and_then(|v| v.as_str())
-            .filter(|s| uuid(s))
-            .map(String::from);
+            .and_then(|s| {
+                if uuid(s) {
+                    Some((s.to_owned(), s.to_owned()))
+                } else if s == remote {
+                    // Newer Android apps send the notification's own key. The Shell tells a reply
+                    // ID from the remote ID by its UUID shape, so give it one of ours.
+                    Some((new_uuid()?, s.to_owned()))
+                } else {
+                    None
+                }
+            });
         let mut n = Notification::new(
             device,
             remote,
@@ -140,11 +158,31 @@ impl Notifications {
             &app,
             if silent { "low" } else { "normal" },
         );
-        if let Some(reply) = &reply {
+        if let Some((reply, _)) = &reply {
             // No default action: an empty replyNotification is invalid, and the tray's own
             // Reply entry sends the text.
             n.id = format!("{device}|{remote}|{reply}");
         }
+        // Chats carry the sender's picture, other apps often their own logo. The Shell needs to know which.
+        let chat = packet
+            .body
+            .get("conversation")
+            .and_then(|v| v.as_array())
+            .is_some_and(|messages| !messages.is_empty())
+            || packet
+                .body
+                .get("requestReplyId")
+                .and_then(|v| v.as_str())
+                .is_some_and(|s| !s.is_empty());
+        if chat {
+            n.fields.insert("x-andromeda-chat".into(), value(true));
+        }
+        let image_hash = packet
+            .body
+            .get("payloadHash")
+            .and_then(|v| v.as_str())
+            .filter(|s| (1..=128).contains(&s.len()))
+            .map(String::from);
         let actions: Vec<String> = packet
             .body
             .get("actions")
@@ -172,7 +210,7 @@ impl Notifications {
                 .collect(),
         );
         self.revision = self.revision.wrapping_add(1);
-        let record = Record {
+        let mut record = Record {
             remote: remote.into(),
             notification: n,
             reply,
@@ -182,10 +220,17 @@ impl Notifications {
                 .get("isClearable")
                 .and_then(|v| v.as_bool())
                 .unwrap_or(true),
+            image_hash,
             revision: self.revision,
         };
         let mut removed = Vec::new();
         if let Some(old) = self.remove(remote) {
+            if packet.payload_size.is_none()
+                && record.image_hash.is_some()
+                && record.image_hash == old.image_hash
+            {
+                record.notification.keep_icon(&old.notification);
+            }
             removed.push(old);
         }
         if self.live.len() == MAX_LIVE {
@@ -222,6 +267,16 @@ mod tests {
         assert_eq!(n.fields["icon"].value_signature().to_string(), "(sv)");
         assert_eq!(n.fields["buttons"].value_signature().to_string(), "aa{sv}");
         assert!(!n.fields.contains_key("default-action"));
+        let key = "0|com.example.chat|1|conv|10";
+        let p = super::super::packet(
+            "notification",
+            json!({"id":key,"appName":"Chat","text":"Hi","requestReplyId":key}),
+        );
+        let record = notifications.receive(&p, "device", now).unwrap().record;
+        let (local, phone) = record.reply.unwrap();
+        assert!(uuid(&local));
+        assert_eq!(phone, key);
+        assert_eq!(record.notification.id, format!("device|{key}|{local}"));
         let p = super::super::packet(
             "notification",
             json!({"id":"cap","appName":"🪐".repeat(80),"text":"é".repeat(5000),"actions":vec!["x".repeat(64);12],"requestReplyId":"bad"}),
@@ -296,6 +351,50 @@ mod tests {
         assert!(notifications
             .receive(&p, "d", now + std::time::Duration::from_secs(1))
             .is_none());
+    }
+    #[test]
+    fn chats_are_marked_and_an_unchanged_image_is_kept() {
+        let now = Instant::now();
+        let mut notifications = Notifications::default();
+        let mut receive = |body| {
+            let p = super::super::packet("notification", body);
+            let update = notifications.receive(&p, "d", now).unwrap();
+            let kept = update.record.notification.has_icon();
+            let chat = update
+                .record
+                .notification
+                .fields
+                .contains_key("x-andromeda-chat");
+            notifications
+                .live
+                .back_mut()
+                .unwrap()
+                .notification
+                .icon(vec![1]);
+            (chat, kept)
+        };
+        let talk = json!([{"sender":"A","content":"Hi"}]);
+        assert_eq!(
+            receive(json!({"id":"a","conversation":talk,"payloadHash":"one"})),
+            (true, false)
+        );
+        assert_eq!(
+            receive(json!({"id":"a","requestReplyId":"0|app|1","payloadHash":"one"})),
+            (true, true)
+        );
+        assert_eq!(
+            receive(json!({"id":"a","payloadHash":"two"})),
+            (false, false)
+        );
+        assert_eq!(
+            receive(json!({"id":"a","conversation":[]})),
+            (false, false)
+        );
+        assert_eq!(receive(json!({"id":"a"})), (false, false));
+        assert_eq!(
+            receive(json!({"id":"b","payloadHash":"two"})),
+            (false, false)
+        );
     }
     #[test]
     fn payload_bounds_and_magic() {
