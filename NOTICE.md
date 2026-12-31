@@ -191,6 +191,13 @@ Copyright the Lawnchair team and Lawnicons contributors. The app glyphs in `icon
 [Lawnicons](https://github.com/LawnchairLauncher/lawnicons) (Apache-2.0, [license text](icons/themed/lawnicons/LICENSE));
 `icons/themed/lawnicons/SOURCE` names the commit. The logos they depict are trademarks of their owners.
 
+### Downloaded themed icon pack
+
+Turning Themed icons on downloads more app glyphs, which are not part of this package. They come from
+[Lawnicons](https://github.com/LawnchairLauncher/lawnicons) (Apache-2.0) and [MoreWaita](https://github.com/somepaulo/MoreWaita)
+(GPL-3.0), with colors and metadata removed. The pack carries its credits, source commits and both license texts, saved as `NOTICE`
+beside the icons.
+
 ### Themed app glyphs from other projects
 
 Unmodified files in `icons/themed/solid/`; its `SOURCE` file names each commit. The logos they depict are trademarks of their owners.

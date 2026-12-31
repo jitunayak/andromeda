@@ -179,7 +179,7 @@ Three steps, one commit each:
 - **Our identity packet.** `deviceType` `laptop` (Chassis from hostname1 `chassis`: `desktop`
   stays desktop, else laptop), `protocolVersion` 8, capabilities exactly the Phase 1 set:
   incoming `kdeconnect.battery`, `kdeconnect.notification`, `kdeconnect.telephony`,
-  `kdeconnect.sftp`; outgoing `kdeconnect.battery.request`, `kdeconnect.notification.request`,
+  `kdeconnect.sftp`, `kdeconnect.share.request`; outgoing `kdeconnect.battery.request`, `kdeconnect.notification.request`,
   `kdeconnect.notification.reply`, `kdeconnect.notification.action`,
   `kdeconnect.findmyphone.request`, `kdeconnect.telephony.request_mute`,
   `kdeconnect.sftp.request`.
@@ -284,6 +284,10 @@ works unchanged once 1C switches the adapter:
   button, priority normal); `isCancel` or a link drop withdraws it. Signal
   `CallState(s state, s contact)` with state `ringing`, `talking` or `idle`. Other events
   (`missedCall`, `sms`) are ignored. Contact name and number ≤ 256 chars.
+- **Shared links** (`kdeconnect.share.request {url}`; *Rev 2026-12-30*, issue #12: the move to Connect dropped them): a link
+  shared from the phone opens in the default browser, as spec 39 promises. Paired phones only, `http` and `https` only, ≤ 8 KiB.
+  Signal `LinkShared(s url)`, sent to the Shell alone, which opens it. The address is never logged. Known limit: text and
+  files shared from the KDE Connect app are still ignored; files go through Swoop Share.
 - **Pair requests** get a notification too (`<deviceId>|pair-request`, title "Pair with
   <name>?", body "Verification key: <key>", buttons **Accept** (`acceptPair` with the key) and
   **Reject**), withdrawn when the request resolves or expires. The 1C panel hides it while it

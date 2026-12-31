@@ -1556,6 +1556,8 @@ Headless nested shell, 2560×1600 at 1.667, real Files (Nautilus 51.1), virtual 
 
 ## Rev 31 — A plain drag into Files moves (user, 2026-11-16)
 
+> Replaced by Rev 48: drags offer MOVE | COPY.
+
 User, asked whether a plain desktop→Files drag should move: "Yes", then "I will let you make
 the decision" on the trade-off below.
 
@@ -2191,3 +2193,18 @@ during the feature freeze.
 
 **Tests.** `tools/desktop-thumbnails-test.js`, and the probe step `desktopPreviews` (photo, video, edited photo, and Space on a
 photo, a PDF and a text file).
+
+## Rev 48 — Desktop drags offer Copy and Move (user, 2026-12-30)
+
+User: "Terminal crashed when I dragged an image over to the terminal". Dropping a desktop file on Ptyxis 50.1 closed the
+terminal with every tab in it. Rev 31's plain drag offered MOVE only. On drop Ptyxis asks for COPY only, so no action is left, and
+it still sends `wl_data_offer.finish`. Mutter rejects that and disconnects the client. The same happens with any
+MOVE-only GTK source, so the bug is in Ptyxis (or its toolkit); COPY and MOVE | COPY sources are fine.
+
+The user chose, over keeping MOVE only: every desktop drag offers **MOVE | COPY**. This replaces Rev 31's decision.
+- The compositor applies Ctrl (copy) and Shift (move), so Rev 31's Ctrl relay and per-press handshake are gone.
+- Cost, accepted: a plain drag into Files usually copies again (Rev 31 explains why). Shift-drag moves.
+- Apps that take only a copy accept a plain drag now. Drops on the desktop and its folders still move.
+
+**Tests.** `tools/desktop-test.js` (offered actions) and the `desktopDragOut` probe step, which drops a file on a real Ptyxis when
+it is installed.

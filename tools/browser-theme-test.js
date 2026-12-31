@@ -28,8 +28,8 @@ const lightExpected = {
         sidebar: '#0d0e0f',
         toolbar: '#070809',
         tab_selected: '#040506',
-        toolbar_field: '#0d0e0f',
-        toolbar_field_focus: '#0d0e0f',
+        toolbar_field: '#040506',
+        toolbar_field_focus: '#040506',
         popup: '#070809',
         ntp_background: '#010203',
         ntp_card_background: '#040506',
@@ -67,8 +67,6 @@ const darkExpected = {
         sidebar: '#0a0b0c',
         toolbar: '#0d0e0f',
         tab_selected: '#101112',
-        toolbar_field: '#070809',
-        toolbar_field_focus: '#070809',
         popup: '#0d0e0f',
         ntp_card_background: '#0d0e0f',
     },
@@ -80,6 +78,13 @@ equal(JSON.parse(lightJson), lightExpected, 'light theme maps all 32 Firefox key
 equal(JSON.parse(darkJson), darkExpected, 'dark theme maps all 32 Firefox keys');
 equal(Object.keys(JSON.parse(lightJson).colors).length, 32, 'light theme key count');
 equal(Object.keys(JSON.parse(darkJson).colors).length, 32, 'dark theme key count');
+
+// Vertical tabs paint the toolbar with the frame color, horizontal tabs with the toolbar color.
+for (const json of [lightJson, darkJson]) {
+    const {colors} = JSON.parse(json);
+    for (const key of ['frame', 'toolbar'])
+        equal(colors.toolbar_field === colors[key], false, `address bar stands out from ${key}`);
+}
 
 equal(currentBrowserTheme(), '', 'initial theme is empty');
 const first = [];

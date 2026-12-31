@@ -6,13 +6,28 @@ import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
+async function createPhonePanel(ext) {
+    const [{PhonePanel}, {PhonePairing}, {PhoneFeature}] = await Promise.all([
+        import(`file://${ext.path}/addons/phone-link/panel.js`),
+        import(`file://${ext.path}/lib/phoneState.js`),
+        import(`file://${ext.path}/addons/phone-link/phone.js`),
+    ]);
+    const fixture = new PhoneFeature(ext.stateObj);
+    fixture._enabled = true;
+    fixture._settings = ext.stateObj._settings;
+    fixture._pairing = new PhonePairing();
+    fixture._service = {status: {state: 'running', checks: {available: true, missing: [], soft: []}, conflict: null, error: null}};
+    fixture.devices = {list: [], refresh() {}, hasOutgoingPair: () => false};
+    return new PhonePanel(fixture);
+}
+
 // Liquid glass draws at every strength, stays on each frame while its backdrop moves and leaves nothing behind.
 // PROBE_LIQUID_WALLPAPER=<file> shows a wallpaper of your own in the screenshots.
 export async function liquidGlassProbe(ext, check, {poll, probeDesktop, probeScale, shot, wait}) {
     const {glassFor} = await import(`file://${ext.path}/lib/glassRegistration.js`);
     const {glassStats} = await import(`file://${ext.path}/lib/glass.js`);
     const {_settings: settings, _features: features} = ext.stateObj;
-    const keys = ['frosted-glass-enabled', 'liquid-glass-enabled', 'liquid-glass-strength'];
+    const keys = ['frosted-glass-enabled', 'liquid-glass-enabled', 'liquid-glass-strength', 'rambler-enabled', 'rambler-ready-notified'];
     const saved = keys.map(key => [key, settings.get_user_value(key)]);
     const iface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
     const background = new Gio.Settings({schema_id: 'org.gnome.desktop.background'});
@@ -26,7 +41,7 @@ export async function liquidGlassProbe(ext, check, {poll, probeDesktop, probeSca
             throw new Error(`Liquid glass did not reach ${name}`);
     };
     const wallpaper = GLib.getenv('PROBE_LIQUID_WALLPAPER');
-    let restoreScale, stripes, patch, frameId = 0;
+    let restoreScale, stripes, patch, phonePanel, frameId = 0;
     const extra = [];
     const removeExtra = ({actor, entry, renderer}) => {
         renderer.remove(actor, entry);
@@ -43,6 +58,9 @@ export async function liquidGlassProbe(ext, check, {poll, probeDesktop, probeSca
         }
         settings.set_boolean('frosted-glass-enabled', true);
         settings.set_boolean('liquid-glass-enabled', true);
+        settings.set_boolean('rambler-ready-notified', true);
+        settings.set_boolean('rambler-enabled', true);
+        await until('dictation on', () => features.get('rambler')?._pill);
         await until('switch on', () => features.get('frosted-glass')?._renderer?.liquid === 0.5);
         for (const scheme of ['prefer-dark', 'default']) {
             iface.set_string('color-scheme', scheme);
@@ -54,6 +72,19 @@ export async function liquidGlassProbe(ext, check, {poll, probeDesktop, probeSca
                 await wait(300);
                 await until(`${scheme} at ${strength}`, glassy);
                 await shot(`liquid-${scheme}-${strength}`, menu.box, 40);
+                if (strength === 50) {
+                    const buttons = [];
+                    const walk = actor => actor.get_children().forEach(child => {
+                        if (child.mapped && child.has_style_class_name?.('andromeda-qs-toolbar-button') && !child.has_style_class_name('andromeda-qs-battery'))
+                            buttons.push(child);
+                        walk(child);
+                    });
+                    walk(menu.box);
+                    buttons.forEach(button => button.add_style_pseudo_class('hover'));
+                    await wait(400);
+                    await shot(`liquid-highlight-qs-${scheme}`, menu.box, 40);
+                    buttons.forEach(button => button.remove_style_pseudo_class('hover'));
+                }
             }
             menu.close({animate: false});
             Main.osdWindowManager.showAll(new Gio.ThemedIcon({name: 'audio-volume-high-symbolic'}), null, 0.5, 1);
@@ -62,6 +93,73 @@ export async function liquidGlassProbe(ext, check, {poll, probeDesktop, probeSca
             await wait(400);
             await shot(`liquid-osd-${scheme}`, osd(), 40);
             Main.osdWindowManager.hideAll();
+            // Surfaces with bare text are calmer than Quick Settings, and keep their glass.
+            settings.set_int('liquid-glass-strength', 50);
+            const drawer = features.get('app-drawer');
+            const {dateMenu} = Main.panel.statusArea;
+            const clipboard = features.get('clipboard')._panel.menu;
+            const bar = features.get('taskbar')._bars[0];
+            const appButton = () => [...bar.buttons.values()].find(item => item.mapped);
+            const insert = features.get('quick-insert');
+            const quickSwitch = features.get('quick-switch');
+            const dictation = features.get('rambler');
+            phonePanel ??= await createPhonePanel(ext);
+            for (const [name, open, close, host, shown] of [
+                ['calendar', () => dateMenu.menu.open({animate: false}), () => dateMenu.menu.close({animate: false}),
+                    () => dateMenu.menu._boxPointer, () => dateMenu.menu.box],
+                ['clipboard', () => clipboard.open({animate: false}), () => clipboard.close({animate: false}),
+                    () => clipboard._boxPointer, () => clipboard.box],
+                ['drawer', () => drawer.open(), () => drawer.close(), () => drawer._sheetMotion, () => drawer._panel],
+                ['taskbar-menu', () => bar.popupMenu(400), () => bar._menu.close({animate: false}),
+                    () => bar._menu?._boxPointer, () => bar._menu.actor],
+                ['app-menu', () => appButton().popupMenu(), () => appButton()._menu.close({animate: false}),
+                    () => appButton()._menu?._boxPointer, () => appButton()._menu.actor],
+                ['desk-menu', () => bar.deskPill._openMenu(), () => bar.deskPill.closeMenu(), null, () => bar],
+                ['drop-in', () => insert.open(), () => insert.close(false), () => insert._surfaces, () => insert._sheet],
+                ['quick-switch', () => {
+                    quickSwitch._modifierReleased = () => false;
+                    quickSwitch._handler(global.display, null, null, {get_name: () => 'switch-applications',
+                        is_reversed: () => false, get_mask: () => Clutter.ModifierType.MOD1_MASK});
+                }, () => {
+                    quickSwitch.close(false);
+                    delete quickSwitch._modifierReleased;
+                }, () => quickSwitch._panel, () => quickSwitch._panel],
+                ['phone', () => phonePanel.open(appButton()),
+                    () => phonePanel.close(false), () => phonePanel.actor, () => phonePanel.actor],
+                ['dictation', () => dictation._show('Listening', {subtitle: 'Let go to type'}), () => dictation._hide(),
+                    () => dictation._pill, () => dictation._pill]]) {
+                await open();
+                if (!host) {
+                    await wait(900);
+                    await shot(`liquid-${name}-${scheme}`, shown(), 40);
+                    close();
+                    await wait(700);
+                    continue;
+                }
+                await until(`${scheme} ${name}`, () => glassFor(host())?._last?.valid && !glassFor(host())._failed);
+                await wait(700);
+                const {tint, sigma} = glassFor(host())._liquid(scheme !== 'default');
+                check(`liquid glass: ${scheme} ${name} is calm behind its text`, tint >= 0.55 && sigma >= 15, {tint, sigma});
+                await shot(`liquid-${name}-${scheme}`, shown(), 40);
+                if (name.endsWith('-menu') && name !== 'desk-menu') {
+                    const rows = [];
+                    const walk = actor => actor.get_children().forEach(child => {
+                        if (child.has_style_class_name?.('andromeda-desktop-menu-card'))
+                            rows.push(child);
+                        walk(child);
+                    });
+                    walk(shown());
+                    rows[1].add_style_pseudo_class('hover');
+                    rows.at(-2).add_style_pseudo_class('active');
+                    await wait(400);
+                    await shot(`liquid-highlight-${name}-${scheme}`, shown(), 40);
+                    rows[1].remove_style_pseudo_class('hover');
+                    rows.at(-2).remove_style_pseudo_class('active');
+                }
+                close();
+                await wait(700);
+            }
+            await shot(`liquid-taskbar-${scheme}`, bar, 20);
         }
         settings.set_int('liquid-glass-strength', 50);
 
@@ -229,6 +327,7 @@ export async function liquidGlassProbe(ext, check, {poll, probeDesktop, probeSca
             return poll(() => renderer._settleId === 0, 2000, 20);
         });
     } finally {
+        phonePanel?.destroy();
         if (Main.sessionMode.isLocked)
             Main.screenShield.deactivate(false);
         if (frameId)

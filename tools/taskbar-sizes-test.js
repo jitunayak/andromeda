@@ -81,6 +81,10 @@ equal((COMPACT.thickness - COMPACT.sideLauncherPill.width) / 2, 5, 'Side launche
 equal(overflowLayout(5, 256, false, NORMAL.overflow).width, 224, 'Normal overflow width');
 equal(overflowLayout(5, 256, true, COMPACT.overflow).height, 180, 'Compact overflow height');
 equal(Math.round(overflowFrame(0, NORMAL.overflow.iconBox).ringRadius * 100), 1393, 'Normal overflow icon ring');
+for (const {overflow: {iconBox}} of [NORMAL, COMPACT]) {
+    const {size, offset} = overflowFrame(0, iconBox, true);
+    equal(2 * offset > size && offset + size / 2 < iconBox / 2, true, 'Overflow icons on clear glass sit apart inside their box');
+}
 equal(Math.round(overflowFrame(0, COMPACT.overflow.iconBox).ringRadius * 100), 949, 'Compact overflow icon ring');
 for (const [sizes, dot, badge] of [
     [NORMAL, {diameter: 12, ring: 1, x: 31, y: 5}, {x: 28, y: 29}],

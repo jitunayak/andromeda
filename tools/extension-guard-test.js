@@ -1821,7 +1821,7 @@ for (const uuid of ['rounded-window-corners@fxgn', 'rounded-window-corners@ztrah
     const authorize = (action, request, options) => checkPolkitAction(action, request, {...options, bus: authority});
     const Pages = new Function('Adw', 'Gtk', 'Gio', 'Config', 'GalaxyView', 'checkPolkitAction', 'DEVELOPER_MODE_ACTION',
         'ALLOWED_EXTENSIONS', 'DEVELOPER_MODE_KEY', 'UpdatesPreferences', 'FirmwarePreferences', 'PublishPreferences', 'createClockPicker',
-        'resetAndromedaSettings', 'bootAnimationStatus', `${source('prefsPages.js')}\nreturn PreferencesPages;`)(Adw, Gtk, Gio,
+        'resetAndromedaSettings', 'bootAnimationStatus', 'createBackupGroup', `${source('prefsPages.js')}\nreturn PreferencesPages;`)(Adw, Gtk, Gio,
         {PACKAGE_VERSION: '51'}, Widget, authorize, DEVELOPER_MODE_ACTION, ALLOWED_EXTENSIONS, DEVELOPER_MODE,
         class { group = new Widget({title: 'Updates'}); },
         class { group = new Widget({title: '', visible: false}); },
@@ -1831,7 +1831,7 @@ for (const uuid of ['rounded-window-corners@fxgn', 'rounded-window-corners@ztrah
             resets.push(target);
             if (failReset)
                 throw new Error('fixture reset failure');
-        }, () => ({available: false}));
+        }, () => ({available: false}), () => new Widget({title: 'Backup'}));
     const resets = [];
     let failReset = false;
     const pages = new Pages({metadata: {version: 1}});
@@ -1843,7 +1843,7 @@ for (const uuid of ['rounded-window-corners@fxgn', 'rounded-window-corners@ztrah
     const about = pages._createAboutPage();
     const lock = pages._createLockPage(settings);
     equal(about.children.map(({title}) => title),
-        ['', 'Updates', '', 'Details', 'Developer', 'Publish update', 'Reset and uninstall'],
+        ['', 'Updates', '', 'Details', 'Backup', 'Developer', 'Publish update', 'Reset and uninstall'],
         'About puts the firmware group between Updates and Details and retains the developer sections');
     equal(about.children.at(-1).children.map(({title}) => title),
         ['Run setup again', 'Reset all settings', 'Uninstall Andromeda'], 'Uninstall is the last About row');

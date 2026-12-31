@@ -28,6 +28,7 @@ const {WINDOW_FILE, WINDOW_GLYPH_FILES, gtk3WindowCss, gtk4WindowCss, windowGlyp
 const {browserTheme, currentBrowserTheme, publishBrowserTheme} = await import('../lib/browserTheme.js');
 const {parseShellManifest, SHELL_SNAPSHOT_VERSION} = await import('../lib/dynamicColorManifest.js');
 const {getAppMotionSettings, repairMotionJournal} = await import('../lib/motionJournal.js');
+const {liquidParams, readableParams} = await import('../lib/glassMath.js');
 const {hueDiff} = await import('../lib/widgets/imagePalette.js');
 const {imageByteLimit, sampleDimensions} = await import('../lib/widgets/imageSizing.js');
 const {pixbufFromImage} = await import('../lib/widgets/imagePixbuf.js');
@@ -90,11 +91,12 @@ for (const [, names, path] of source.matchAll(/import \{([^}]+)\} from '([^']*ma
 }
 const loadColor = new Function(...Object.keys(deps),
     source.replace(/^import[\s\S]*?;\n/gm, '').replace(/^export /gm, '') +
-    '\nreturn {customSeed, buildScheme, nearestAccent, gtk4Css, gtk3Css, ROLES, shellRoleRules, extensionRoleRules, screenKeyboardRules, bubbleColors, popupInk, rgba, layer, greeterStylesheet, greeterSourceStylesheet, recolorStylesheet, DynamicColorFeature, shellSet, shellSetId, shellSetMatches, stockIdentity};');
+    '\nreturn {customSeed, buildScheme, nearestAccent, gtk4Css, gtk3Css, ROLES, shellRoleRules, extensionRoleRules, screenKeyboardRules, bubbleColors, popupInk, rgba, layer, liquidRules, greeterStylesheet, greeterSourceStylesheet, recolorStylesheet, DynamicColorFeature, shellSet, shellSetId, shellSetMatches, stockIdentity};');
 const {customSeed, buildScheme, nearestAccent, gtk4Css, gtk3Css, ROLES, shellRoleRules, extensionRoleRules, screenKeyboardRules,
-    bubbleColors, popupInk, rgba, layer, greeterStylesheet, greeterSourceStylesheet, recolorStylesheet,
+    bubbleColors, popupInk, rgba, layer, liquidRules, greeterStylesheet, greeterSourceStylesheet, recolorStylesheet,
     DynamicColorFeature, shellSet, shellSetId, shellSetMatches} = loadColor(...Object.values(deps));
 let checks = 0;
+const worstLiquid = {};
 function assert(value, message) {
     if (!value)
         throw new Error(message);
@@ -2311,6 +2313,103 @@ for (const style of ['standard', 'vivid', 'neutral']) {
                 const notification = actor('message', glassPanel);
                 assert(computed(actor('message-header', notification), sheet).color === ink.textVariant,
                     'notification card headers retain their stock gray over a glass panel');
+                const liquidSheet = [...sheet, ...rules(liquidRules(shellRoleRules(roles, scheme, 'standard') +
+                    extensionRoleRules(roles, scheme, light.roles, dark.roles), roles, scheme))];
+                const liquid = actor('andromeda-liquid andromeda-runtime');
+                const liquidMenu = actor('popup-menu-content andromeda-glass andromeda-owned-menu', liquid);
+                const notificationGroup = actor('andromeda-notification-group', actor('chromeos-notifications-menu', liquidMenu));
+                const calendar = actor('chromeos-calendar-panel', actor('chromeos-calendar-menu', liquidMenu));
+                const glance = actor('chromeos-calendar-glance', calendar);
+                const launcher = actor('andromeda-taskbar-launcher', actor('andromeda-taskbar', liquid));
+                const powerMode = actor('axb35-power-mode', actor('andromeda-unified-menu axb35-power-menu andromeda-glass', liquid));
+                const phonePanel = actor('andromeda-phone-panel andromeda-glass', liquid);
+                const phoneButton = actor('andromeda-phone-button', phonePanel), phoneTile = actor('andromeda-phone-tile', phonePanel);
+                const drawerSearch = actor('andromeda-drawer-search', actor(`andromeda-app-drawer andromeda-glass ${scheme.isDark ? '' : 'andromeda-drawer-light'}`, liquid));
+                const luminance = value => value.reduce((sum, channel, i) => sum + [0.2126, 0.7152, 0.0722][i] *
+                    (channel / 255 <= 0.04045 ? channel / 255 / 12.92 : ((channel / 255 + 0.055) / 1.055) ** 2.4), 0);
+                const channels = value => value.startsWith('#') ? [1, 3, 5].map(i => parseInt(value.slice(i, i + 2), 16))
+                    : value.match(/[\d.]+/g).map(Number);
+                const ratio = (a, b) => {
+                    const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+                    return (high + 0.05) / (low + 0.05);
+                };
+                // The glass at the default strength over its worst backdrop, after its brightness curve (spec 136, "Look").
+                const {tint} = liquidParams(0.5, scheme.isDark);
+                const glassColor = channels(panel).map(channel => channel * tint + (scheme.isDark ? 150 : 90) * (1 - tint));
+                for (const [name, surface, text] of [
+                    ['tile', actor('quick-toggle', liquidMenu), actor('quick-toggle-subtitle', actor('quick-toggle', liquidMenu))],
+                    ['notification card', notificationGroup, actor('message-header', notificationGroup)],
+                    ['next event', glance, glance],
+                    ['second event', glance, actor('chromeos-calendar-row chromeos-calendar-glance-second-open', glance)],
+                    ['launcher', actor('andromeda-taskbar-launcher-pill', launcher), actor('andromeda-taskbar-launcher-glyph', launcher)],
+                    ['desk number', actor('andromeda-taskbar-launcher-pill', actor('andromeda-taskbar-desk-pill', launcher.parent)),
+                        actor('andromeda-taskbar-launcher-glyph andromeda-taskbar-desk-number', actor('andromeda-taskbar-desk-pill', launcher.parent))],
+                    ['phone button', phoneButton, phoneButton],
+                    ['phone tile', phoneTile, phoneTile],
+                    ['power mode', powerMode, actor('axb35-power-muted', powerMode)],
+                    ['search bar', drawerSearch, actor('hint-text', drawerSearch)]]) {
+                    const style = computed(surface, liquidSheet);
+                    const [r, g, b, alpha] = channels(style['background-color']);
+                    assert(alpha < 0.5 && style['box-shadow'].startsWith('inset 0 0.3px'), `liquid glass: the ${name} is translucent with a lit edge`);
+                    const behind = glassColor.map((channel, i) => channel * (1 - alpha) + [r, g, b][i] * alpha);
+                    const contrast = ratio(channels(computed(text, liquidSheet).color), behind);
+                    worstLiquid[name] = Math.min(worstLiquid[name] ?? 99, contrast);
+                    assert(contrast >= (name === 'launcher' ? 3 : 4.5), `liquid glass: ${name} text stays readable (${contrast.toFixed(2)})`);
+                    assert(!computed(surface, sheet)['box-shadow']?.startsWith('inset 0 0.3px'), `without liquid glass the ${name} has no edge`);
+                }
+                const checkedSheet = liquidSheet.map(entry => ({...entry, selector: entry.selector.replaceAll(':checked', '.test-checked')}));
+                const splitTile = computed(actor('quick-toggle button test-checked', actor('chromeos-qs-dual quick-toggle-has-menu', liquidMenu)), checkedSheet);
+                const activeDesk = actor('andromeda-taskbar-launcher andromeda-taskbar-desk-active test-checked',
+                    actor('andromeda-taskbar-desk-pill', launcher.parent));
+                assert(computed(actor('andromeda-taskbar-launcher-glyph andromeda-taskbar-desk-number', activeDesk), checkedSheet).color ===
+                    deps.hexFromArgb(roles.onPrimary), 'liquid glass: the open desk button keeps dark ink on its accent');
+                const alertWindow = actor('andromeda-taskbar-window andromeda-taskbar-needs-attention', launcher.parent);
+                assert(computed(actor('andromeda-taskbar-window-label', alertWindow), liquidSheet).color === deps.hexFromArgb(roles.onErrorContainer),
+                    'liquid glass: a window that needs attention keeps its own ink');
+                const phoneGroup = actor('andromeda-phone-group', phonePanel);
+                const phoneRow = computed(actor('andromeda-phone-group-row', phoneGroup), liquidSheet);
+                assert(computed(phoneGroup, liquidSheet)['box-shadow'].startsWith('inset 0 0.3px') &&
+                    phoneRow['box-shadow'] === 'none' && phoneRow['background-color'] === 'transparent',
+                'liquid glass: joined phone rows share one edge');
+                const hoverSheet = liquidSheet.map(entry => ({...entry, selector: entry.selector.replaceAll(/:(hover|focus|active)/g, '.test-$1')}));
+                const glassInkMenu = parent => actor('popup-menu-content andromeda-glass-ink', parent);
+                const appMenuRoot = actor('andromeda-desktop-menu andromeda-taskbar-app-menu', liquid);
+                const deskMenuRoot = actor('andromeda-desktop-rev2', liquid);
+                for (const [name, highlighted] of [
+                    ['menu row', state => actor(`popup-menu-item ${state}`, actor('andromeda-unified-menu andromeda-glass', liquid))],
+                    ['power settings row', state => actor(`popup-menu-item axb35-power-settings ${state}`, powerMode.parent)],
+                    ['taskbar menu row', state => actor(`andromeda-desktop-menu-card ${state}`, glassInkMenu(appMenuRoot))],
+                    ['desktop menu row', state => actor(`andromeda-desktop-rev2-row ${state}`, glassInkMenu(deskMenuRoot))],
+                    ['calendar row', state => actor(`chromeos-calendar-row ${state}`, calendar)],
+                    ['settings button', state => actor(`andromeda-qs-toolbar-button ${state}`, actor('quick-settings-system-item', liquidMenu))]]) {
+                    const rest = computed(highlighted(''), hoverSheet);
+                    assert(!rest['background-color']?.startsWith('rgba') && !rest['box-shadow']?.startsWith('inset'), `liquid glass: the ${name} is bare at rest`);
+                    const [hovered, pressed] = ['test-hover', 'test-active'].map(state => computed(highlighted(state), hoverSheet));
+                    assert(hovered['background-color'] !== pressed['background-color'], `liquid glass: a pressed ${name} differs from a highlighted one`);
+                    const glow = style => Number(style['box-shadow'].match(/([\d.]+)\)$/)[1]);
+                    assert(!scheme.isDark || glow(pressed) > glow(hovered) && glow(hovered) > 0.32, `liquid glass: the ${name} lights up`);
+                    // Menus have the calm glass (readableParams()), Quick Settings the clear one.
+                    const under = name === 'settings button' ? tint : readableParams(liquidParams(0.5, scheme.isDark), 0.5, scheme.isDark).tint;
+                    const behind = channels(panel).map(channel => channel * under + (scheme.isDark ? 150 : 90) * (1 - under));
+                    for (const style of [hovered, pressed]) {
+                        const [r, g, b, alpha] = channels(style['background-color']);
+                        assert(alpha < 0.7 && style['box-shadow'].startsWith('inset 0 0.3px'), `liquid glass: a highlighted ${name} has the tiles' fill and edge`);
+                        const contrast = ratio(channels(style.color ?? ink.text), behind.map((channel, i) => channel * (1 - alpha) + [r, g, b][i] * alpha));
+                        worstLiquid.highlight = Math.min(worstLiquid.highlight ?? 99, contrast);
+                        assert(contrast >= 4.5, `liquid glass: a highlighted ${name} stays readable (${contrast.toFixed(2)})`);
+                    }
+                }
+                appMenuRoot.classes.add('andromeda-desktop-keyfocus');
+                assert(computed(actor('andromeda-desktop-menu-card test-focus', glassInkMenu(appMenuRoot)), hoverSheet)['box-shadow'] ===
+                    `inset 0 0 0 3px ${deps.hexFromArgb(roles.secondary)}`, 'liquid glass: keyboard focus in a menu keeps its ring');
+                const accentTile = computed(actor('quick-toggle button test-checked', liquidMenu), checkedSheet);
+                assert(splitTile['box-shadow'].startsWith('inset 0 0.3px') && splitTile['background-color'].startsWith('rgba') &&
+                    accentTile['box-shadow'] === 'none' && accentTile['background-color'] === deps.hexFromArgb(roles.primary),
+                'liquid glass: a split tile that is on keeps its edge, and an accent tile has none');
+                assert(computed(actor('popup-menu-content quick-settings', liquid), liquidSheet)['background-color'] ===
+                    computed(actor('popup-menu-content quick-settings', liquid), sheet)['background-color'] &&
+                    computed(actor('chromeos-calendar-glance chromeos-glance-urgent', calendar), liquidSheet)['background-color'] ===
+                    deps.hexFromArgb(roles.tertiaryContainer), 'liquid glass keeps the panel and urgent card fills');
                 const snippetEditor = actor('quick-insert-snippet-editor', actor('quick-insert-sheet', runtime));
                 const snippetName = computed(actor('quick-insert-snippet-entry quick-insert-snippet-field test-focus', snippetEditor), sheet);
                 const snippetBody = computed(actor('quick-insert-snippet-field test-focus', snippetEditor), sheet);

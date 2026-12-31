@@ -106,14 +106,14 @@ Draw order inside one masked draw: blurred backdrop, luminance curve, tint, edge
   - light: if `L < 140`, `n = 140 - 50 * (1 - exp(-(140 - L) / 50))`, `rgb += (255 - rgb) * (n - L) / (255 - L)`
 - Light or dark follows the luminance of the surface's own color, not the global theme.
 - The taskbar has no edge (only Liquid glass lights its rim, Rev 13). Every other surface has one.
-- Tiles, cards, buttons and list rows inside a surface stay exactly as opaque as today. The textless plates under a collapsed phone
+- Tiles, cards, buttons and list rows inside a surface stay exactly as opaque as today (not with Liquid glass, Rev 16). The textless plates under a collapsed phone
   section are translucent (spec 39 J), so they fade into the glass.
 - Selected rows (user, 2026-12-16: "do you think the selection looks a little weird?"; it read as a dark slab on the glass). In the desktop
   menu, app menus, the taskbar's own menu and the window menu, while glass is drawn, a row's fill is a wash over the glass instead of
   `surfaceVariant`, and the arrow buttons (New, Home settings, Shortcuts) stay on the hover wash (they have no pressed color, as before).
   Hover, keyboard focus and arrow buttons: white 10% in dark, black 8% in light. Pressed: white 16%, black 12%. Row shapes, the focus ring,
   the window menu's selected buttons and Empty Trash keep today's look, and with glass off nothing changes. A desktop icon's menu has no
-  glass, so its rows stay solid.
+  glass, so its rows stay solid. On Liquid glass a highlight is a lit fill instead (Rev 16).
 - *Rev 10 (2026-12-29, user: "the liquid glass effect only applies to the quick settings, fix this", "It should apply to all glass
   surfaces"):* Liquid glass (experimental, `liquid-glass-enabled`) applies to every glass surface, not only Quick Settings and the volume
   pop-up. `liquidParams()` in `lib/glassMath.js` holds the values, the same for every surface: text
@@ -141,10 +141,33 @@ Draw order inside one masked draw: blurred backdrop, luminance curve, tint, edge
     password page is one full-screen blur without a panel.
 - *Rev 14 (2026-12-30, user: "go through the liquid glass and frosted glass code and determine how we can optimize performance"):* the same
   picture for less work.
-  - A shape keeps its mask pipeline while its blur textures last, and only changed uniforms are set again. It was rebuilt on every moving frame.
+  - A shape keeps its mask pipeline while its blur textures last. It was rebuilt on every moving frame. (Rev 15 changed how.)
   - The host's place on the stage is worked out once per paint, and its sources are placed within it, instead of each walking up to the stage.
   - The overview's desks (`wallpaper: true`) blur again only when a repaint covers the whole monitor, which every change to the wallpaper
     behind them does. Hover, scrolling and the taskbar don't. Nothing is captured before the desks start to fade in.
+- *Rev 15 (2026-12-30, user: "the notification card is broken with liquid glass, it's fully transparent"; "if I enter screenshot mode the bug
+  is fixed"):* banners and the Ctrl+Alt+arrow desk switcher had no glass on the screen since Rev 14, frosted or liquid. Both fade in, and the
+  new opacity set on an already painted pipeline didn't reach the screen. A shape now keeps an unpainted template and paints copies of it, and
+  a copy is reused only while all its values stay the same. Screenshots paint with new pipelines, so they can't show this kind of bug.
+- *Rev 16 (2026-12-30, user: "do you think the grays should follow liquid glass?", then "Alright this is good" to mockup D; "the blur that
+  we did for 'andromeda nightly' to improve legibility is nice, we should do that for all text on glass surfaces"):* with Liquid glass on:
+  - Neutral fills are translucent: dark, the palette's secondary tone 4 at 34%; light, white at 42%. Circles and buttons inside them are
+    white at 12% / 45%. `liquidFills()` in `features/dynamicColor.js` lists the surfaces: Quick Settings, notification cards and footer,
+    the next event, launcher pills (the desk button too), the APU power panel, clipboard, stash, Phone Link, the app drawer's search bar and
+    results, Drop-in's fields, menu panels, Glint's setup, Dictation and Alt+Tab's desk switch. Accents, urgent cards and selected rows stay solid.
+  - Those fills and themed icons in the taskbar have a lit edge, white 32% dark / 90% light (100% on icons), brightest on top. On black it is
+    what shows a search bar's shape. Focus rings replace it. Phone Link's joined rows are one card with one edge, with a thin
+    line between them (user, 2026-12-30).
+  - Highlighted rows and bare buttons (menus, the calendar, the gear and pencil in Quick Settings) get a tile's fill and edge. They and the tiles light up
+    instead of graying (user, 2026-12-30: "make sure highlighting items, ie settings, is also legible and has the same effect", "Make sure it
+    follows liquid glass principles"). Dark: the edge goes to 50%, pressed 70%. Light: the wash goes to 50%, pressed 64%, with a 100% edge.
+    They are fills, never glass on glass. Keyboard focus rings stay.
+    In the taskbar, app, desktop and window menus the highlight floats 4px inside its card with corners that follow the card's; rows
+    keep their size.
+  - Glass with text right on it is blurred to sigma 15 or more and tinted 56% (`readableParams()`), on every surface but Quick Settings
+    (which has its own calm area), the taskbar, the overview's desks and the screenshot frame. This replaces Rev 10's "no extra blur or tint".
+  - Text on the taskbar uses the full text color. The overflow button's icons sit apart, without rings.
+  - Dictation's pill is a glass surface, with Frosted glass too.
 - The soft shadow keeps its values and becomes a ring (`hasBlur()` in `lib/softShadow.js`), so it doesn't show through.
 - Gray text: while glass is drawn, `ink.textVariant` in `features/dynamicColor.js` is mixed 70% of the way from its usual color toward
   `ink.text`. Over the worst of six test wallpapers the usual gray reached only 3.3:1. With Dynamic Color off, `frosted-glass.css` carries the
@@ -217,7 +240,7 @@ They stay solid, with today's exact colors, when any of these is true:
   and HDR monitors, not with the native wide-gamut color mode). A failure must look like today's solid surface, never see-through.
 
 Not covered: the Quick Share and update panels, cards in the notification list, menus added by other extensions, the keyboard accent popup,
-tooltips, Drop-in's skin tone row, Glint's answer window (an app window), Dictation's pill, and the media pill, whose whole card is album art. Those keep today's look.
+tooltips, Drop-in's skin tone row, Glint's answer window (an app window), and the media pill, whose whole card is album art. Those keep today's look.
 
 ## How it is drawn
 New `lib/glass.js` (effect, capture, pool) and `features/frostedGlass.js` (registry, sheet, conditions; in `FEATURES` with modes `['user', 'unlock-dialog']`).
@@ -332,11 +355,14 @@ Probe steps `frostedGlass*`, in `tools/probe/coverage.json` with the feature fil
 
 12. `glintGlass`: Glint's surfaces turn to glass and back while open, the hint stays glass on every frame while it moves, new chips and a
    growing card keep the glass, and closing leaves nothing registered.
-13. `bannerGlass`: a banner keeps the glass on every frame while it expands and collapses, and reuses its textures.
+13. `bannerGlass`: a banner keeps the glass on every frame while it expands and collapses, and reuses its textures. After fading in, a banner
+   and the desk switcher have the same pixels in the view's framebuffer as with new pipelines, frosted and liquid.
 14. `panelGlass`: Quick Settings keeps the glass on every frame into and out of its edit page. `frostedGlass` compares the corner piece
    with the taskbar, glass and solid. It also opens Alt+Tab (Rev 8) like the Rev 2 surfaces.
 15. `glassSlide`: with a lone tiled window on either side, the sliding corner piece matches the glass taskbar below it at three points of the
    slide, every frame of a real desk switch has it, and it leaves nothing behind. The log shows the glass paint time with and without it.
+16. `glassScheme`: after each light/dark switch the taskbar has the same pixels in the view's framebuffer as with new pipelines, frosted and
+   liquid.
 
 ## Known limits
 - Widget picker (Rev 9): until its first capture, or on a view the glass can't blend in (native wide-gamut), the card paints its solid
@@ -361,3 +387,5 @@ Probe steps `frostedGlass*`, in `tools/probe/coverage.json` with the feature fil
 - On a small screen (1366x768) with Large Text, setup's "Choose a look" page scrolls a little.
 - Alt+Tab's panel can be solid without its 1 px border until its first capture is ready, and over a fullscreen app with Reduced
   Motion until the deferred style update brings the border back (Rev 8): the class hides the border before the glass draws its edge.
+- With Dynamic Color off, tiles and cards stay solid on Liquid glass (Rev 16).
+- A clipboard row turns solid while its buttons show, because they cover its text (Rev 16).

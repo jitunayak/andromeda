@@ -6157,6 +6157,7 @@ try {
     const ink = {text: '#e3e3e3', textVariant: '#c4c4c4'};
     const dynamicRules = new Function('rule', 'hex', 'layer', 'rgba', 'popupInk',
         dynamicSource.match(/^function glassInkRule\([\s\S]*?^}/m)[0] +
+        dynamicSource.match(/^function glassWash\([\s\S]*?^}/m)[0] +
         dynamicSource.slice(dynamicSource.indexOf('function desktopIconRules('), dynamicSource.indexOf('function widgetRules(')) +
         '\nreturn desktopIconRules;')(rule, value => value, () => '#55515b', () => '#080808', () => ink);
     for (const dark of [false, true]) {
@@ -6445,8 +6446,9 @@ try {
         const footer = 243 * scale, mainBottom = footer + 52 * scale;
         const homeStart = mainBottom + 8 * scale, height = homeStart + 52 * scale;
         const box = new MenuActor();
-        const wallpaperRow = new Actor({allocation: new Box({y1: 180 * scale, y2: footer})});
-        const foreign = new Actor({allocation: new Box({y1: footer, y2: mainBottom})});
+        const wallpaperRow = new Actor({margin_bottom: 0, allocation: new Box({y1: 180 * scale, y2: footer})});
+        // Liquid glass rows have a margin, which belongs to their card.
+        const foreign = new Actor({margin_bottom: 4, allocation: new Box({y1: footer, y2: mainBottom - 4})});
         const hidden = new Actor({visible: false, allocation: new Box({y2: height + 100})});
         const home = new Actor({allocation: new Box({y1: homeStart, y2: height})});
         for (const child of [wallpaperRow, foreign, hidden, home])
@@ -9451,6 +9453,13 @@ try {
             themed.activatable_widget === themedSwitch, 'Themed icons carries an Alpha tag before its switch');
         settings.set_boolean('themed-icons', !themedSwitch.active);
         assert(themedSwitch.active === settings.get_boolean('themed-icons'), 'the Themed icons switch binds to themed-icons');
+        const themedDrawer = rows.find(row => row.title === 'Themed icons in the app drawer');
+        assert(rows.indexOf(themedDrawer) === rows.indexOf(themed) + 1, 'the app drawer switch follows Themed icons');
+        for (const [circles, active] of [[true, true], [true, false], [false, true], [true, true]]) {
+            settings.set_boolean('app-icon-circles', circles);
+            themedSwitch.active = active;
+            assert(themedDrawer.sensitive === (circles && active), 'the app drawer switch needs icon backgrounds and Themed icons');
+        }
         const desktopRows = page.children[0].children.map(row => row.title);
         assert(desktopRows.indexOf('Mounted drives') === desktopRows.indexOf('Widgets') + 1,
             'Mounted drives immediately follows Widgets in the Desktop preferences group');
@@ -10459,21 +10468,6 @@ for (const kind of ['system-monitor', 'disk-space']) {
     arm();
     assert(surface._item?.button === actor && commands.at(-1).uris.join() === feature.directory.get_child(item.name).get_uri() &&
         commands.at(-1).threshold === stSettings.drag_threshold && actor.pseudos?.has('hover'), 'file hover arms its URI, threshold and existing hover style');
-    assert(commands.at(-1).copy === false, 'a plain hover arms a move-only drag (31 Rev 31)');
-    pointer[2] = surfaceClutter.ModifierType.CONTROL_MASK | surfaceClutter.ModifierType.BUTTON1_MASK;
-    surface._syncPointer();
-    assert(commands.at(-1).copy === true && Object.keys(commands.at(-1)).length === 1 && surface._item?.button === actor,
-        'Ctrl during a client-owned press is relayed without re-arming');
-    const relayed = commands.length;
-    surface._syncPointer();
-    assert(commands.length === relayed, 'an unchanged Ctrl state sends nothing');
-    pointer[2] = 0; surface._syncPointer();
-    assert(commands.at(-1).copy === false, 'releasing Ctrl is relayed too');
-    pointer[2] = surfaceClutter.ModifierType.CONTROL_MASK;
-    surface._event({event: 'press', uri: surface._item.uri, seq: surface._helper.armSeq, press: 4});
-    assert(commands.at(-1).copy === true && commands.at(-1).press === 4,
-        'a primary press is answered at once with a fresh Ctrl snapshot for that press');
-    pointer[2] = 0; surface._syncPointer();
     const timersBeforeHover = folderTimers.size;
     const pointerLater = surface._pointerLater;
     cursor.emit('position-invalidated'); cursor.emit('position-invalidated');
@@ -10931,32 +10925,17 @@ for (const kind of ['system-monitor', 'disk-space']) {
         helper.click.emit('released', 1, 10, 12);
         assert(helper.reports.length === reportCount, 'secondary release does not duplicate the item menu');
         helper.click.button = 1; helper.click.emit('pressed', 2, 10, 12);
-        assert(helper.reports.length === reportCount + 1 && helper.reports.at(-1).event === 'press',
-            'GTK no longer recognizes a double click on press (Shell counts it); a primary press only asks for Ctrl');
+        assert(helper.reports.length === reportCount,
+            'GTK no longer recognizes a double click on press (Shell counts it)');
         helper.click.emit('released', 2, 10, 12);
         assert(helper.reports.at(-1).event === 'click' && helper.reports.at(-1).button === 1,
             'the second primary release is relayed as an ordinary click');
         helper.click.emit('pressed', 1, 10, 12);
-        const asked = helper.reports.at(-1);
-        assert(asked.event === 'press' && helper.source.emit('prepare') === null,
-            'a drag waits for Shell to answer the press with a fresh Ctrl snapshot');
-        helper.send({copy: false, press: asked.press - 1});
-        assert(helper.source.emit('prepare') === null, 'an answer to an earlier press does not release the drag');
-        helper.send({copy: false, press: asked.press});
         const content = helper.source.emit('prepare');
-        assert(helper.source.actions === 2 && content.files.map(file => file.get_uri()).join() === uris.join(),
-            'a plain drag offers MOVE only (Files would copy) and a FileList containing every selected URI in order');
-        helper.send({copy: true});
-        assert(helper.source.emit('prepare') && helper.source.actions === 3, 'with Ctrl held the drag also offers COPY');
-        helper.send({copy: false});
-        helper.source.emit('prepare');
-        assert(helper.source.actions === 2, 'releasing Ctrl before the drag offers MOVE only again');
-        helper.click.emit('pressed', 1, 10, 12);
-        helper.send({copy: true, press: helper.reports.at(-1).press});
-        assert(helper.source.emit('prepare') && helper.source.actions === 3, 'Ctrl held at the press offers COPY');
+        assert(helper.source.actions === 3 && content.files.map(file => file.get_uri()).join() === uris.join(),
+            'a drag offers MOVE and COPY (31 Rev 48) and a FileList containing every selected URI in order');
         arm(helper);
         helper.click.button = 1; helper.click.emit('pressed', 1, 10, 12);
-        helper.send({copy: false, press: helper.reports.at(-1).press});
         assert(helper.settings.gtk_dnd_drag_threshold === 9 && helper.scroll.emit('scroll', 1, 1) === false,
             'desktop mode uses Shell drag threshold and does not consume scroll');
         helper.source.emit('drag-begin', {});

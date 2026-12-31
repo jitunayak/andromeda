@@ -761,3 +761,33 @@ traces. Prototype on branch `19-lawnicons`; the user reviews the contact sheet.
   `icons/themed/solid/`, mapped by `solid` in `data/themed-icons.json`, drawn as designed right after the developer's icon.
   Digger, Passwords and Keys and Vesktop use their projects' own glyph; Signal and Boxy SVG use Simple Icons; Darktable, Kdenlive,
   Neovim, RawTherapee, VS Code, Waydroid and Wireshark use MoreWaita; Pinball is our drawing. Sources: its `SOURCE` file and `NOTICE.md`.
+
+## *Rev 19* Downloaded icon pack (user, 2026-12-30, for update 12)
+
+The user: "When the user enables icon theme, it should pull from github", then agreed to lift the feature freeze for this.
+- Turning Themed icons on downloads a larger pack from Andromeda's own GitHub release `themed-icons-1`. The bundled glyphs stay and
+  keep working offline, before the download finishes and if it fails. Order: developer's icon, pack, bundled glyphs, as in Rev 18.
+- Two files: `index.json` (revision, size, SHA-256) and `pack-<revision>.json` (icons, `apps` and `web` maps, credits and license
+  texts). Upload the pack first, then the index. New revisions reach users without an Andromeda release.
+- `lib/themedIconPack.js` checks once a week (daily while there is no pack), only while the setting is on. Turning it on counts as
+  asking, so that download may use a metered connection; later checks wait.
+- The hash catches a damaged file. It does not prove who made it, because the index comes from the same place, so `safeGlyph()` accepts
+  only plain shapes and a fixed attribute list: no links, scripts, styles, entities or text. One bad icon refuses the whole pack.
+- Files go to `~/.local/share/andromeda/themed-icons/<revision>/`; `map.json` is written last, so a partial download is never used.
+  A revision lower than the current one, or than `revision` in `data/themed-icons.json`, is ignored. Uninstall removes the folder.
+- `tools/icons/build-icon-pack.py` builds it. Native apps come from MoreWaita by app id; web apps from Lawnicons when Simple Icons also
+  knows the name as a brand. Reviewed choices from Rev 18 win, and `tools/icons/icon-pack-review.json` blocks wrong matches.
+  `tools/icon-pack-sheet.js` draws it for review.
+- Published 2026-12-30 with the user's approval. Short web app names such as "Calendar" and "Docs" mean Google's apps on purpose.
+- Known limit: a new pack is read into memory and parsed once per revision (about 1.5 MB), which can cost a short hitch.
+
+## *Rev 20* A switch for the app drawer (user, 2026-12-30)
+
+The user: "add a secondary toggle for tinted to also tint the app drawer icons", lifting the feature freeze for it. Rev 12 took the
+drawer out; this brings it back as a choice.
+- Key `themed-icons-drawer`, off by default. Row "Themed icons in the app drawer" right under Themed icons, usable while App icon
+  backgrounds and Themed icons are both on.
+- Covers app buttons, search results that are apps, dragged icons and the small icons in drawer folders. The folder icons used to follow
+  Themed icons alone, beside color apps; now they match the rest of the drawer.
+- `IconPlate` takes `drawer: true`; `wantsGlyph()` is the only place that decides. Switching restyles live icons, no rebuild.
+- Known limit: with it on, the first sign-in after an icon theme change makes a mask for every app in the drawer, in idle time.

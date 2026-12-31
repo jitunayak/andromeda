@@ -32,7 +32,8 @@ import {ATTENTION_FILL_DURATION, ATTENTION_GLOW_HOLD, ATTENTION_REPEAT_PAUSE, HO
 import {currentApp, watchAppIdentity} from '../lib/appIdentity.js';
 import {wantsLightClass, connectShellStyle, disconnectShellStyle} from '../lib/shellStyle.js';
 import {cubicBezier, setTimelineBezier} from '../lib/easing.js';
-import {IconPlate, setIconCircles, setIconShape, setThemedIcons} from '../lib/iconPlate.js';
+import {IconPlate, reloadThemedGlyphs, setIconCircles, setIconShape, setThemedIcons} from '../lib/iconPlate.js';
+import {ThemedIconPack} from '../lib/themedIconPack.js';
 import {DeskIcon} from '../lib/deskIcon.js';
 import {addonSlot} from '../lib/slots.js';
 import {iconShapeRadii} from '../lib/iconShapeGeometry.js';
@@ -1912,7 +1913,7 @@ class TaskbarOverflowButton extends St.Button {
         const cr = area.get_context();
         const [width, height] = area.get_surface_size();
         const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
-        const frame = overflowFrame(this._progress, this._sizes.overflow.iconBox);
+        const frame = overflowFrame(this._progress, this._sizes.overflow.iconBox, this._ringColor?.alpha === 0);
         const color = mini ? this._ringColor : this._dotColor;
         if (color) {
             cr.setSourceRGBA(color.red / 255, color.green / 255, color.blue / 255,
@@ -1926,7 +1927,7 @@ class TaskbarOverflowButton extends St.Button {
     }
 
     _applyFrame() {
-        const frame = overflowFrame(this._progress, this._sizes.overflow.iconBox);
+        const frame = overflowFrame(this._progress, this._sizes.overflow.iconBox, this._ringColor?.alpha === 0);
         const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
         const positions = overflowPositions(this._minis.length, frame.offset,
             this.get_text_direction() === Clutter.TextDirection.RTL);
@@ -3995,7 +3996,7 @@ class Taskbar extends St.Widget {
         });
         this._glass = registerGlassProvider(update => update(this._background, () => ({
             // Liquid glass lights the rim that faces the screen, and the corner pieces that continue it.
-            anchor: this, sources: [{actor: this._surface, edge: 'liquid', notches: () => this._glassFillets(),
+            anchor: this, clear: true, sources: [{actor: this._surface, edge: 'liquid', notches: () => this._glassFillets(),
                 side: {left: [1, 0], right: [-1, 0], bottom: [0, -1]}[this._edgeName]}],
             solid: this._screenFilled(global.display.list_all_windows()),
             onAttach: effect => this._trackGlassWindows(effect),
@@ -6837,6 +6838,8 @@ export class TaskbarFeature {
         'workspaces-reordered', () => this._queueDeskPills(),
         'notify::n-workspaces', () => this._queueDeskPills(), this);
         this._syncIconCircles();
+        this._iconPack = new ThemedIconPack({settings: this._settings, changed: reloadThemedGlyphs});
+        this._iconPack.sync();
         this._pending = 0;
         this._pendingDrop = null;
         this._rebuildLater = 0;
@@ -7090,7 +7093,11 @@ export class TaskbarFeature {
             },
             'changed::app-icon-circles', () => this._syncIconCircles(),
             'changed::app-icon-shape', () => this._syncIconCircles(),
-            'changed::themed-icons', () => this._syncIconCircles(),
+            'changed::themed-icons', () => {
+                this._syncIconCircles();
+                this._iconPack.sync({userAsked: true});
+            },
+            'changed::themed-icons-drawer', () => this._syncIconCircles(),
             'changed::taskbar-desk-pill-always-show', () => this._queueDeskPills(),
             'changed::taskbar-desk-pill-show-name', () => this._queueDeskPills(),
             'changed::desks-enabled', () => this._queueDeskPills(), this);
@@ -7553,7 +7560,7 @@ export class TaskbarFeature {
         const shape = this._settings.get_string('app-icon-shape');
         setIconCircles(enabled);
         setIconShape(shape);
-        setThemedIcons(this._settings.get_boolean('themed-icons'));
+        setThemedIcons(this._settings.get_boolean('themed-icons'), this._settings.get_boolean('themed-icons-drawer'));
         for (const bar of this._bars) {
             for (const button of [...bar._allButtons(), ...bar._removingButtons.values()])
                 button._syncIconShape(enabled, shape);
@@ -9887,7 +9894,9 @@ export class TaskbarFeature {
         const desktop = desktopHost();
         setIconCircles(desktop ? this._settings.get_boolean('app-icon-circles') : true);
         setIconShape(desktop ? this._settings.get_string('app-icon-shape') : 'circle');
-        setThemedIcons(!!desktop && this._settings.get_boolean('themed-icons'));
+        setThemedIcons(!!desktop && this._settings.get_boolean('themed-icons'), this._settings.get_boolean('themed-icons-drawer'));
+        this._iconPack.destroy();
+        this._iconPack = null;
         this._tooltipLabel.disconnectObject(this);
         this._tooltipArrow.disconnectObject(this);
         this._previews.destroy();

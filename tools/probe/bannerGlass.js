@@ -1,8 +1,86 @@
 import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
+import * as WorkspaceSwitcherPopup from 'resource:///org/gnome/shell/ui/workspaceSwitcherPopup.js';
+
+import {HEIGHT, WIDTH, readback} from './windowCornersFixture.js';
+
+// A screenshot paints with new pipelines, so only the view's own framebuffer shows what a surface that faded in
+// looks like on the screen. It has to match the same glass with its kept pipelines thrown away.
+export async function glassScreenReader(ext, {glassFor, poll}) {
+    const dir = GLib.dir_make_tmp('andromeda-probe-glass-XXXXXX');
+    const read = await readback(ext, dir);
+    const live = async (host, actor, x, y) => {
+        let pixels = null;
+        const id = global.stage.connect('after-paint', (_stage, view) => {
+            const {layout} = view;
+            const [left, top] = actor.get_transformed_position();
+            if (left < layout.x || left >= layout.x + layout.width || top < layout.y || top >= layout.y + layout.height)
+                return;
+            const scale = view.get_scale();
+            pixels = read(view.get_framebuffer(), Math.round((left + x - layout.x) * scale), Math.round((top + y - layout.y) * scale));
+        });
+        try {
+            glassFor(host).redraw();
+            await poll(() => pixels, 1000, 5);
+        } finally {
+            global.stage.disconnect(id);
+        }
+        return pixels;
+    };
+    return {
+        async compare(host, actor, x, y) {
+            const effect = glassFor(host);
+            const kept = await live(host, actor, x, y);
+            for (const view of effect._views.values())
+                view.masks.clear();
+            const fresh = await live(host, actor, x, y);
+            let most = 0;
+            for (let i = 0; i < WIDTH * HEIGHT * 4; i++)
+                most = Math.max(most, Math.abs(kept[i] - fresh[i]));
+            return {most, kept: [...kept.slice(0, 8)], fresh: [...fresh.slice(0, 8)], opacity: host.opacity};
+        },
+        destroy() {
+            Gio.Subprocess.new(['rm', '-r', dir], Gio.SubprocessFlags.NONE);
+        },
+    };
+}
+
+async function fadedGlassProbe(ext, check, {featureReady, glassFor, poll, wait}) {
+    const screen = await glassScreenReader(ext, {glassFor, poll});
+    const compare = async (name, host, actor, x, y) => {
+        const result = await screen.compare(host, actor, x, y);
+        check(`banner glass: ${name} shows its glass on the screen after fading in`, result.most <= 3, result);
+    };
+    let source = new MessageTray.Source({title: 'Phone', iconName: 'phone-symbolic'});
+    let popup = null;
+    try {
+        Main.messageTray.add(source);
+        source.addNotification(new MessageTray.Notification({source, title: 'Hi', body: 'Hi', urgency: MessageTray.Urgency.CRITICAL}));
+        await poll(() => Main.messageTray._notificationState === MessageTray.State.SHOWN && Main.messageTray._banner, 5000, 10);
+        await wait(400);
+        await compare('a banner', Main.messageTray._bannerBin, Main.messageTray._banner, 200, 40);
+        source.destroy();
+        source = null;
+        await poll(() => !Main.messageTray._banner, 3000, 10);
+
+        await featureReady(ext, 'desk-switcher');
+        popup = new WorkspaceSwitcherPopup.WorkspaceSwitcherPopup();
+        popup.display(global.workspace_manager.get_active_workspace_index());
+        GLib.source_remove(popup._timeoutId);
+        popup._timeoutId = 0;
+        await wait(500);
+        const host = popup.get_children().find(item => item._andromedaDeskSwitcher);
+        await compare('the desk switcher', host, host._list, 40, 4);
+    } finally {
+        popup?.destroy();
+        source?.destroy();
+        screen.destroy();
+    }
+}
 
 // A banner that grows and shrinks keeps its frosted glass on every frame (spec 136 Rev 5).
 export async function bannerGlassProbe(ext, check, {featureReady, poll, probeDesktop, probeScale, shot, shots, wait}) {
@@ -41,6 +119,11 @@ export async function bannerGlassProbe(ext, check, {featureReady, poll, probeDes
         Main.layoutManager.uiGroup.insert_child_above(backdrop, global.window_group);
         settings.set_boolean(key, true);
         await until('switch on', () => !!features.get('frosted-glass')?._renderer);
+        for (const liquid of [false, true]) {
+            settings.set_boolean('liquid-glass-enabled', liquid);
+            await fadedGlassProbe(ext, (name, ...rest) => check(`${name} (${liquid ? 'liquid' : 'frosted'})`, ...rest), {featureReady, glassFor, poll, wait});
+        }
+        settings.reset('liquid-glass-enabled');
 
         source = new MessageTray.Source({title: 'Phone', iconName: 'phone-symbolic'});
         Main.messageTray.add(source);

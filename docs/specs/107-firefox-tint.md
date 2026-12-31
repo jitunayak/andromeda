@@ -22,7 +22,7 @@ JSON string, or `""` for "no tint": `{"dark": bool, "colors": {<Firefox key>: "#
 | `frame`, `frame_inactive`, `sidebar` | surfaceContainerHigh | surfaceContainer |
 | `toolbar` | surfaceContainerLow | surfaceContainerHigh |
 | `tab_selected` | surfaceContainerLowest | surfaceContainerHighest |
-| `toolbar_field`, `toolbar_field_focus` | surfaceContainerHigh | surfaceContainerLow |
+| `toolbar_field`, `toolbar_field_focus` | surfaceContainerLowest | surfaceContainerLowest |
 | `popup` | surfaceContainerLow | surfaceContainerHigh |
 | `ntp_background` | surface | surface |
 | `ntp_card_background` | surfaceContainerLowest | surfaceContainerHigh |
@@ -32,6 +32,9 @@ JSON string, or `""` for "no tint": `{"dark": bool, "colors": {<Firefox key>: "#
 | `toolbar_field_highlight`, `popup_highlight`, `sidebar_highlight` | primaryContainer | primaryContainer |
 | `toolbar_field_highlight_text`, `popup_highlight_text`, `sidebar_highlight_text` | onPrimaryContainer | onPrimaryContainer |
 | `toolbar_top_separator`, `toolbar_bottom_separator`, `popup_border`, `sidebar_border` | outlineVariant | outlineVariant |
+
+Address bar (user, 2026-12-30: "hard to see the separations"): with vertical tabs Firefox paints the toolbar in `frame`, not `toolbar`.
+The field had the frame's role in light and was one step from it in dark, so it couldn't be seen. It must differ from both.
 
 ## Shell
 - `lib/browserTheme.js` also holds the current string: `publishBrowserTheme(text)` (does nothing when unchanged), `currentBrowserTheme()`, and

@@ -325,6 +325,8 @@ impl Device {
         state: &str,
         contact: &str,
     ) -> zbus::Result<()>;
+    #[zbus(signal)]
+    pub async fn link_shared(emitter: &SignalEmitter<'_>, url: &str) -> zbus::Result<()>;
     #[zbus(out_args("verification_key"))]
     async fn request_pair(
         &self,

@@ -659,7 +659,7 @@ class DrawerAppButton extends St.Button {
 
     getDragActor() {
         const sprite = this.folderId ? this._drawer._createFolderIcon(this._folderEntry) :
-            new IconPlate(this.app, DRAWER_ICON_SIZE);
+            new IconPlate(this.app, DRAWER_ICON_SIZE, {themable: true, drawer: true});
         if (this.folderId) {
             const syncStyle = () => sprite[wantsLightClass()
                 ? 'add_style_class_name' : 'remove_style_class_name']('andromeda-drawer-light');
@@ -1597,7 +1597,7 @@ export class AppDrawerFeature {
     }
 
     _createAppButton(app, scale, recent = false) {
-        const button = this._createCell(app, app.get_name(), new IconPlate(app, DRAWER_ICON_SIZE), scale);
+        const button = this._createCell(app, app.get_name(), new IconPlate(app, DRAWER_ICON_SIZE, {themable: true, drawer: true}), scale);
         button.recent = recent;
         button._icon = button._iconPlate._icon;
         this._wireButton(button, () => {
@@ -1657,7 +1657,7 @@ export class AppDrawerFeature {
         const rtl = plate.get_text_direction() === Clutter.TextDirection.RTL;
         plate.destroy_all_children();
         folderPreview(apps.length, rtl).forEach(({size, x, y}, i) => {
-            const mini = new IconPlate(this._appsById.get(apps[i]), size, {themable: true});
+            const mini = new IconPlate(this._appsById.get(apps[i]), size, {themable: true, drawer: true});
             mini.set_position(Math.round(x * scale), Math.round(y * scale));
             plate.add_child(mini);
         });
@@ -4988,7 +4988,7 @@ export class AppDrawerFeature {
 
     _resultIcon(icon, app = null, fallback = 'application-x-executable-symbolic', forceSymbolic = false) {
         if (app)
-            return new IconPlate(app, 40);
+            return new IconPlate(app, 40, {themable: true, drawer: true});
         if (forceSymbolic && icon && !(icon instanceof St.Icon)) {
             icon.destroy();
             icon = null;

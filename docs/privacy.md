@@ -17,6 +17,10 @@ anything about you. It goes online or talks to other devices only for the things
   and again if an update brings new ones. The screen saver is on by default, with one that needs no download.
   The download doesn't include anything about you, though GitHub sees your IP address.
   Uninstall removes the downloaded pictures.
+- **Themed icons** download a larger set of app icons from GitHub when you turn them on, then look for a newer set
+  about once a week. They're off by default. The download doesn't include anything about you or which apps you have,
+  though GitHub sees your IP address. After you turn them on, later checks wait while you're on a metered connection.
+  Uninstall removes the downloaded icons.
 - **Weather** comes from GNOME's own weather service, the same one GNOME's clock uses. GNOME asks
   MET Norway (the Norwegian Meteorological Institute), OpenWeatherMap and aviation weather reports
   (METAR) for the weather at your weather location, or in a city you search for in the app drawer.

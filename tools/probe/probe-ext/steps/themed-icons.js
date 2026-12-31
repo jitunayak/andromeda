@@ -17,7 +17,7 @@ async function themedIcons(ext, check) {
         return;
     }
     const {IconPlate} = await import(`file://${ext.path}/lib/iconPlate.js`);
-    const saved = new Map(['themed-icons', 'app-icon-circles', 'desktop-icons-enabled',
+    const saved = new Map(['themed-icons', 'themed-icons-drawer', 'app-icon-circles', 'desktop-icons-enabled',
         'desktop-add-new-apps', 'dynamic-color-enabled', 'dynamic-color-apps']
         .map(key => [key, settings.get_value(key)]));
     const iface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
@@ -33,6 +33,8 @@ async function themedIcons(ext, check) {
     const files = [png];
     const webId = `andromeda-themed-web-${stamp}.desktop`;
     const colorId = `andromeda-themed-color-${stamp}.desktop`;
+    const packId = `andromeda-themed-pack-${stamp}.desktop`;
+    const packRevision = Gio.File.new_for_path(`${GLib.get_user_data_dir()}/andromeda/themed-icons/999999`);
     const symbolicId = `andromeda-themed-symbolic-${stamp}.desktop`;
     const logOffset = shellLogOffset();
     const extras = [];
@@ -51,6 +53,7 @@ async function themedIcons(ext, check) {
     try {
         settings.set_boolean('desktop-add-new-apps', false);
         settings.set_boolean('themed-icons', false);
+        settings.set_boolean('themed-icons-drawer', false);
         settings.set_boolean('app-icon-circles', true);
         settings.set_boolean('desktop-icons-enabled', true);
         Main.overview.hide();
@@ -64,17 +67,17 @@ async function themedIcons(ext, check) {
         }
         GdkPixbuf.Pixbuf.new_from_bytes(new GLib.Bytes(pixels), GdkPixbuf.Colorspace.RGB,
             true, 8, 256, 256, 256 * 4).savev(png.get_path(), 'png', [], []);
-        for (const [id, icon] of [[webId, png.get_path()], [colorId, png.get_path()], [symbolicId, 'folder']]) {
+        for (const [id, icon] of [[webId, png.get_path()], [colorId, png.get_path()], [packId, png.get_path()], [symbolicId, 'folder']]) {
             const file = Gio.File.new_for_path(`${directory}/${id}`);
             files.push(file);
             GLib.file_set_contents(file.get_path(), `[Desktop Entry]\nType=Application\n` +
                 // NuPhyIO is on the reviewed list of web apps whose generated glyph reads well.
                 `Name=${id === webId ? 'NuPhyIO' : `Themed icons probe ${id}`}\nExec=true\nIcon=${icon}\n` +
-                (id === symbolicId ? '' : `StartupWMClass=crx_andromeda_probe_${id === webId ? 'web' : 'color'}\n`));
+                ([symbolicId, packId].includes(id) ? '' : `StartupWMClass=crx_andromeda_probe_${id === webId ? 'web' : 'color'}\n`));
         }
         // GAppInfoMonitor reports new .desktop files about 5 s after they are written.
         check('themed-icons: fixture apps installed', await poll(() =>
-            [webId, colorId, symbolicId].every(id => system.lookup_app(id)), 15000));
+            [webId, colorId, packId, symbolicId].every(id => system.lookup_app(id)), 15000));
         const symId = system.lookup_app('org.gnome.Nautilus.desktop') ? 'org.gnome.Nautilus.desktop' : symbolicId;
         const ids = [symId, webId];
         global.settings.set_strv('favorite-apps', ids);
@@ -84,6 +87,12 @@ async function themedIcons(ext, check) {
             ids.every(id => barView(id) && desktopView(id)), 5000));
         const original = ids.flatMap(id => [barView(id), desktopView(id)]);
         const colorIcons = original.map(view => view._icon);
+        // As if downloaded earlier: turning the setting on loads it from disk, with or without a network.
+        packRevision.make_directory_with_parents(null);
+        GLib.file_set_contents(packRevision.get_child('pack-probe.svg').get_path(),
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M2 2h12v12h-12z" /></svg>');
+        GLib.file_set_contents(packRevision.get_child('map.json').get_path(), JSON.stringify({format: 1, revision: 999999,
+            apps: {[packId.replace(/\.desktop$/, '')]: 'pack-probe'}, web: {}, solid: ['pack-probe']}));
         settings.set_boolean('themed-icons', true);
         check('themed-icons: existing desktop and taskbar apps themed', await poll(() =>
             original.every(isThemed), 5000));
@@ -103,12 +112,17 @@ async function themedIcons(ext, check) {
             !colorView._glyph && !colorView._glyphResult && colorView._plate.visible &&
             colorView._plate.has_style_class_name('andromeda-themed-icon') &&
             colorView._icon.opacity === (colorView._raster ? 0 : 255), 5000));
+        const packView = new IconPlate(system.lookup_app(packId), 48, {themable: true});
+        Main.uiGroup.add_child(packView);
+        extras.push(packView);
+        check('themed-icons: a glyph from the downloaded pack is drawn solid', await poll(() => isThemed(packView) &&
+            packView._glyphResult.name === 'pack/pack-probe' && !packView._glyphResult.outlined, 5000));
         drawer._queueRefresh();
         check('themed-icons: drawer has the same apps', await poll(() =>
             ids.every(id => drawer._appButtons.get(id)?._iconPlate), 5000));
         const drawerViews = ids.map(id => drawer._appButtons.get(id)._iconPlate);
         await poll(() => false, 1000);
-        check('themed-icons: drawer apps keep normal plates', drawerViews.every(view => !view._themable && normal(view)));
+        check('themed-icons: drawer apps keep normal plates', drawerViews.every(normal));
         check('themed-icons: glyph actors use 0.60 of the disc diameter', original.every(view =>
             Math.abs(view._glyph.width - view._diameter * 0.60 * view._themeContext.scale_factor) < 0.01 &&
             Math.abs(view._glyph.height - view._glyph.width) < 0.01));
@@ -124,7 +138,22 @@ async function themedIcons(ext, check) {
         Main.uiGroup.add_child(drawerDrag);
         extras.push(drawerDrag);
         await poll(() => false, 500);
-        check('themed-icons: drawer drag keeps a normal plate', !drawerDrag._themable && normal(drawerDrag));
+        check('themed-icons: drawer drag keeps a normal plate', normal(drawerDrag));
+        settings.set_boolean('themed-icons-drawer', true);
+        // The closed drawer is off the stage: its icons get their glyph color when they map.
+        check('themed-icons: the app drawer switch themes a dragged drawer app', await poll(() => isThemed(drawerDrag), 5000));
+        await poll(() => drawerViews.every(view => view._glyphResult?.mask), 5000);
+        drawer.open(null, Main.layoutManager.primaryIndex);
+        const shown = [...drawer._appButtons.values()].map(button => button._iconPlate).filter(view => view.mapped && view._glyphResult?.mask);
+        check('themed-icons: drawer apps are themed as soon as the drawer opens', shown.length > 0 && shown.every(isThemed), shown.length);
+        await poll(() => drawer.isOpen && !drawer.isAnimating, 4000);
+        await wait(500);
+        await shot('themed-icons-drawer-switch', drawer._panel, 0);
+        check('themed-icons: the open drawer is themed', drawerViews.filter(view => view.mapped).every(isThemed));
+        settings.set_boolean('themed-icons-drawer', false);
+        check('themed-icons: the app drawer switch off restores only the drawer',
+            [...drawerViews, drawerDrag].every(normal) && original.every(isThemed));
+        drawer.close(false);
         settings.set_boolean('dynamic-color-enabled', false);
         await featureReady(ext);
         // 46: with dynamic color off the shell follows Main.getStyleVariant(), which is dark for
@@ -208,6 +237,10 @@ async function themedIcons(ext, check) {
         desktop._store.items = items;
         desktop._store.changed();
         desktop._queueRender();
+        for (const file of ['map.json', 'pack-probe.svg'].map(name => packRevision.get_child(name)).concat(packRevision)) {
+            if (file.query_exists(null))
+                file.delete(null);
+        }
         for (const file of files) {
             if (file.query_exists(null))
                 file.delete(null);

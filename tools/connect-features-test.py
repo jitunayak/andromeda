@@ -390,6 +390,10 @@ def main():
              added('call', lambda n: n['priority'] == 'normal' and n['body'] == 'Ongoing call' and n['buttons'] == []))
         send('call', event='cancel')
         wait('call withdrawn and idle', lambda: removed('call') and ('CallState', ('idle', '')) in signals)
+        send('link', url='file:///etc/passwd')
+        send('link', url='https://example.com/?q=1')
+        wait('shared link', lambda: ('LinkShared', ('https://example.com/?q=1',)) in signals)
+        assert not any(name == 'LinkShared' and 'file:' in args[0] for name, args in signals)
         for remote, icon in [('oversized', oversized), ('bad-image', bad)]:
             send('notification', id=remote, appName='Chat', title='Fallback', icon=str(icon))
             wait(remote + ' fallback', lambda: added(remote, lambda n: n['icon'] == ['themed', ['phone-symbolic']]))

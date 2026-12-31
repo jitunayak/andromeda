@@ -765,7 +765,7 @@ export async function phoneShellTests(root, assert, Signals) {
     await settle();
     assert(!byButton.destroyed && sent.length === beforeCard + 1 && !waits.size &&
         osds.splice(0).join() === "Couldn't open it. The notification is still here.", 'and keeps the card when that fails');
-    assert(warnings.join() === 'andromeda: could not open a notification link', 'launch failures log only the fixed message');
+    assert(warnings.join() === 'andromeda: could not open a link from the phone', 'launch failures log only the fixed message');
     buttonView._actions.get(openAction(byButton)).emit('clicked');
     launches[2].callback(null, true);
     await settle();

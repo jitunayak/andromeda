@@ -6,6 +6,7 @@ import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 
 import {setGlancePhones} from '../../lib/glanceShell.js';
 import {isUserSession} from '../../lib/sessionMode.js';
+import {openUri} from '../../lib/openPhoneApp.js';
 import {PhoneDevices} from '../../lib/phoneDevices.js';
 import {PhoneDrives} from '../../lib/phoneDrives.js';
 import {PhonePairing, phoneView, pairingNotification} from '../../lib/phoneState.js';
@@ -66,6 +67,7 @@ export const PhoneFeature = GObject.registerClass({
             }
             this._changed();
         });
+        this._linkSignal = this.devices.connect('link-shared', (_devices, url) => openUri(url));
         this._serviceSignal = this._service.connect('changed', () => this._changed());
         this._settings.connectObject('changed::phone-files-enabled', () => this._changed(), this);
         const devices = this.devices;
@@ -322,6 +324,7 @@ export const PhoneFeature = GObject.registerClass({
             !this._extension._settings.get_boolean('phone-enabled'));
         this._service = null;
         this.devices?.disconnect(this._deviceSignal);
+        this.devices?.disconnect(this._linkSignal);
         this.devices?.disable();
         this.devices = null;
         this._notifications?.disable();

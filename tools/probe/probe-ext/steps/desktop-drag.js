@@ -606,6 +606,45 @@ async function desktopDragOut(ext) {
             button(Clutter.ButtonState.RELEASED);
             await until('click after drag selects Home', () => feature._selected.has(extras[0]), details);
         });
+        // Ptyxis takes only Copy. A drag without it made Mutter disconnect the terminal (Rev 48).
+        if (GLib.find_program_in_path('ptyxis')) {
+            await scenario('drop into Ptyxis keeps it running', async () => {
+                await stopTarget();
+                feature.select(null);
+                const launcher = new Gio.SubprocessLauncher({flags: Gio.SubprocessFlags.NONE});
+                launcher.setenv('GDK_BACKEND', 'wayland', true);
+                const terminal = launcher.spawnv(['ptyxis', '-s', '--', 'sleep', '600']);
+                const pid = Number(terminal.get_identifier());
+                let exited = false;
+                terminal.wait_async(null, (process, result) => {
+                    process.wait_finish(result);
+                    exited = true;
+                });
+                const terminalWindow = () => global.display.list_all_windows().find(window => window.get_pid() === pid);
+                try {
+                    await until('Ptyxis mapped', () => !!terminalWindow()?.get_compositor_private()?.mapped,
+                        () => ({exited}), 15000);
+                    await wait(1000);
+                    const {area} = feature._geometry();
+                    terminalWindow().move_resize_frame(true, Math.round(area.x + area.width / 2),
+                        Math.round(area.y + area.height / 2), Math.round(area.width / 2), Math.round(area.height / 2));
+                    Main.activateWindow(terminalWindow());
+                    await wait(500);
+                    const box = terminalWindow().get_frame_rect();
+                    await dragTo(files[4], [box.x + box.width / 2, box.y + box.height / 2]);
+                    await wait(300);
+                    button(Clutter.ButtonState.RELEASED);
+                    await dragEnded();
+                    await wait(1000);
+                    verify('Ptyxis survives the drop and the file stays', !exited && !!terminalWindow() &&
+                        directory.get_child(files[4].name).query_exists(null), {exited});
+                } finally {
+                    if (!exited)
+                        terminal.force_exit();
+                    await until('Ptyxis closed', () => exited && !terminalWindow(), () => ({exited}));
+                }
+            });
+        }
         await scenario('after all', async () => {
             // An empty cell disarms by real motion. Do not call disarm() to make
             // the postcondition pass, and inspect before disabling the feature.

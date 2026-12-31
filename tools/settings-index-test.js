@@ -14,6 +14,7 @@ import {buttonSide, moveButtons} from '../lib/buttonLayout.js';
 import * as ShortcutCatalog from '../lib/shortcutCatalog.js';
 import {installedGreeterDirectory} from '../lib/greeterTheme.js';
 import {createTravelGroup} from '../lib/prefsTravelGroup.js';
+import {createBackupGroup} from '../lib/prefsBackup.js';
 import {ICON_SHAPES, iconShapeOutline} from '../lib/iconShapeGeometry.js';
 import {matchIndex, matchItems} from '../lib/textMatch.js';
 import {ASSISTANTS, assistantIcon, carryAssistantIntoGlint, glintAssistant} from '../lib/assistants.js';
@@ -575,7 +576,7 @@ try {
         'CONNECT_INTERFACE', 'quickShareWifiOnlyNotice', 'WIFI_DIRECT_TITLE', 'watchWifiDirectAccess',
         'wifiDirectAccessAvailable', 'wifiDirectAllowed', 'wifiDirectGrantPresent', 'wifiDirectCleanupPending', 'readDisplayEdids',
         'wifiDirectStatus', 'UpdatesPreferences', 'FirmwarePreferences', 'PublishPreferences', 'DEVELOPER_MODE_KEY', 'ICON_SHAPES', 'iconShapeOutline',
-        'ShortcutPreferences', 'createClockPicker', 'createSurfacePicker', 'createTravelGroup', 'Hct', 'hexFromArgb', 'installedGreeterDirectory',
+        'ShortcutPreferences', 'createClockPicker', 'createSurfacePicker', 'createTravelGroup', 'createBackupGroup', 'Hct', 'hexFromArgb', 'installedGreeterDirectory',
         'assistantIconFactory', 'localModelRows', 'loopbackModelReady', 'remoteModelHost', 'canRunLocalModel', 'readInstalledFlatpaks',
         'buttonSide', 'moveButtons', 'createUninstallProgress', 'uninstall', 'bootAnimationStatus', 'setupAdminStatus',
         'firewallStatus', 'FIREWALL_FEATURES', 'DICTATION_LANGUAGE_CHOICES', 'dictationLanguageSubtitle',
@@ -592,7 +593,7 @@ try {
         cancellable => new Promise(resolve => { finishEdidRead = {resolve, cancellable}; }), async () => null,
         UpdatesPreferences, FirmwarePreferences, PublishPreferences, 'extension-guard-developer-mode', ICON_SHAPES, iconShapeOutline,
         ShortcutPreferences,
-        () => ({faces: new Node(), chips: new Node(), tone: new Node(), destroy() {}}), createSurfacePicker, createTravelGroup,
+        () => ({faces: new Node(), chips: new Node(), tone: new Node(), destroy() {}}), createSurfacePicker, createTravelGroup, createBackupGroup,
         Hct, hexFromArgb, installedGreeterDirectory,
         assistantIconFactory, localModelRows, loopbackModelReady, remoteModelHost, modelFixture.canRunLocalModel,
         async () => [], buttonSide, moveButtons,
@@ -715,7 +716,7 @@ try {
     assert(aboutTitle.label === 'Andromeda' && betaTag.label === 'Beta' && betaTag.css_classes.includes('andromeda-tag'),
         'the About header shows a Nightly tag next to Andromeda');
     assert(aboutPage.children.map(group => group.title).join('|') ===
-        '|Updates||Details|Developer|Publish update|Reset and uninstall' && !aboutPage.children.at(-2).visible &&
+        '|Updates||Details|Backup|Developer|Publish update|Reset and uninstall' && !aboutPage.children.at(-2).visible &&
         !aboutPage.children[2].visible && aboutPage.children[2].children[0].title === 'Firmware updates',
     'the hidden firmware group sits between Updates and Details');
     const osUpdates = SETTINGS_INDEX[SETTINGS_INDEX.findIndex(entry => entry.id === 'update-auto-check') + 1];
@@ -743,6 +744,8 @@ try {
         'the System info action is indexed after Extension ID');
     assert(aboutPage.children.at(-1).children.map(row => row.title).join('|') ===
         'Run setup again|Reset all settings|Uninstall Andromeda', 'Uninstall is the last About row, after Reset');
+    assert(aboutPage.children.find(group => group.title === 'Backup').children.map(row => row.title).join('|') ===
+        'Back up settings|Restore settings', 'About has the Backup group');
     const updates = aboutPage.children[1];
     assert(updates.children.map(row => row.title).join('|') ===
         `Andromeda is up to date|Update channel|Check for updates automatically|${osUpdates.title}|${reminder.title}`,
@@ -1535,6 +1538,8 @@ try {
             required.push('dynamic-color-source=custom');
             settings.set_value('dynamic-color-source', saved);
         }
+        if (entry.id === 'themed-icons-drawer')
+            required.push('app-icon-circles', 'themed-icons'); // desktop-test.js checks that the row follows both.
         if (['wiggle-to-start', 'wiggle-sensitivity'].includes(entry.id)) {
             const savedShake = settings.get_user_value('cursor-shake-enabled');
             const savedGlint = settings.get_user_value('magic-pointer-enabled');

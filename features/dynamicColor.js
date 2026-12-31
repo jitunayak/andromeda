@@ -1050,8 +1050,7 @@ function desktopIconRules(c, scheme) {
     const selectedButton = `${windowMenu} .andromeda-window-button.selected`;
     const selectedButtonFocus = `${windowMenu}.andromeda-window-keyfocus .andromeda-window-button.selected:focus`;
     // A solid row reads as a hole in the glass, so rows and arrow buttons get a wash there instead.
-    const wash = scheme.isDark ? {hover: 'rgba(255, 255, 255, 0.10)', pressed: 'rgba(255, 255, 255, 0.16)'}
-        : {hover: 'rgba(0, 0, 0, 0.08)', pressed: 'rgba(0, 0, 0, 0.12)'};
+    const wash = glassWash(scheme.isDark);
     const onGlass = (selector, glass = 'andromeda-glass-ink') => selector.replace(' ', ` .${glass} `);
     let css = rule('.andromeda-desktop-item.andromeda-desktop-item:focus .andromeda-desktop-focus-ring',
         {'border-color': hex(c.primary)});
@@ -1710,27 +1709,166 @@ function qsUnavailableRules(c, scheme) {
     return css;
 }
 
-// Liquid glass is lighter than the panel's own color, so in dark style the tiles, which are darker than the panel,
-// would sink into it. Repeats the Quick Settings fills under its class with a lighter tile, keeping their order.
-const LIQUID_SCOPE = /quick-settings|quick-toggle|chromeos-(qs|osd|details)|andromeda-qs/;
-function liquidRules(css, c, scheme) {
+// A highlighted menu row on glass.
+function glassWash(dark) {
+    return dark ? {hover: 'rgba(255, 255, 255, 0.10)', pressed: 'rgba(255, 255, 255, 0.16)'}
+        : {hover: 'rgba(0, 0, 0, 0.08)', pressed: 'rgba(0, 0, 0, 0.12)'};
+}
+
+// [color, opacity] under an overlay at another opacity, as one translucent fill.
+function veil([base, alpha], overlay, opacity) {
+    const total = alpha + opacity - alpha * opacity;
+    return [layer(base, overlay, opacity / total), Number(total.toFixed(4))];
+}
+
+// Liquid glass (spec 136 Rev 16): on its surfaces the neutral fills let the glass through, darker than it in dark style
+// and lighter in light style, so they move away from the text. Each surface has the solid fills that change and what
+// they become: `lit` ones also get an edge, so they don't sink into the glass. Everything else, such as accents, stays.
+function liquidFills(c, scheme) {
     const {panel, tile, iconContainer} = bubbleColors(c, scheme);
-    const lit = scheme.isDark ? layer(panel, '#ffffff', 0.13) : tile;
+    const dark = scheme.isDark;
+    const ink = popupInk(scheme);
+    const base = dark ? [hex(scheme.secondaryPalette.tone(4)), 0.34] : ['#ffffff', 0.42];
+    const inner = ['#ffffff', dark ? 0.12 : 0.45];
+    const faded = alpha => [base[0], Number((alpha * base[1]).toFixed(4))];
+    // Highlighting adds light instead of a gray layer: the edge brightens in dark style, the wash gets whiter in light
+    // style, and both do more when pressed.
+    const [lit, pressed] = dark ? [base, veil(base, '#ffffff', 0.06)] : [['#ffffff', 0.5], ['#ffffff', 0.64]];
+    // A solid color with its hover and pressed layers, for a fill with an edge or one inside it.
+    const states = (solid, overlay) => [[hex(argbOf(solid)), base], [layer(solid, overlay, 0.08), lit], [layer(solid, overlay, 0.12), pressed]];
+    const innerStates = (solid, overlay) => [[hex(argbOf(solid)), inner],
+        ...[0.08, 0.12].map(alpha => [layer(solid, overlay, alpha), veil(inner, overlay, alpha)])];
+    const tileStates = [[0.07, lit], [0.08, lit], [0.11, lit], [0.12, pressed]].map(([alpha, fill]) =>
+        [tileLayer(tile, c.onSurface, scheme, alpha), fill]);
+    const tiles = [[hex(argbOf(tile)), base], ...tileStates];
+    // Rows and buttons that are bare until they are highlighted.
+    const wash = glassWash(dark);
+    const highlights = [...tileStates, [rgba(c.onSurface, 0.08), lit], [wash.hover, lit], [rgba(c.onSurface, 0.12), pressed], [wash.pressed, pressed]];
+    // Stacked under a collapsed phone section (notificationCardRules()).
+    const plates = [0.72, 0.44].flatMap(alpha => {
+        const hovered = Number((0.08 + 0.92 * alpha).toFixed(4));
+        return [[rgba(argbOf(tile), alpha), faded(alpha)],
+            [rgba(argbOf(layer(tile, c.onSurface, 0.08 / hovered)), hovered), veil(faded(alpha), c.onSurface, 0.08)]];
+    });
+    return [
+        {scope: /andromeda-qs-(toolbar-button(?![\w.-])|edit-button|power-menu \.popup-menu-item)|chromeos-details-icon(?![\w-])/,
+            lit: highlights, plain: []},
+        {scope: /quick-settings|quick-toggle|chromeos-(qs|osd|details)|andromeda-qs/, lit: tiles,
+            plain: [[hex(argbOf(iconContainer)), inner], [rgba(argbOf(tile), 0.38), faded(0.38)]]},
+        {scope: /axb35-power-menu /, lit: tiles, plain: [[hex(argbOf(iconContainer)), inner], [panel, inner]]},
+        // A clipboard row's buttons cover its text, so the row is solid while they show.
+        {scope: /andromeda-clipboard-(row|empty|lead|number|newest|empty-icon)(?![\w-])/, lit: tiles.slice(0, 1),
+            plain: [[hex(argbOf(iconContainer)), inner]]},
+        {scope: /chromeos-tote-(row|capture|download-tile|file-icon)(?![\w-])/, lit: tiles,
+            plain: innerStates(iconContainer, argbOf(ink.text))},
+        {scope: /andromeda-dictation-circle|andromeda-quick-switch-track(?![\w-])/, lit: tiles, plain: []},
+        {scope: /andromeda-panel-row|andromeda-keyboard-property/, lit: tiles, plain: []},
+        {scope: /andromeda-phone-(card|avatar|tile|group-row|key|button|icon-button)(?![\w-])/, plain: [],
+            lit: [...tiles, ...states(c.surfaceContainerHigh, argbOf(ink.text))]},
+        {scope: /andromeda-drawer-(search|result)(?![\w-])/, plain: [],
+            lit: [[rgba(scheme.neutralPalette.tone(dark ? 6 : 98), TILE_ALPHA), base], ...tiles.slice(1)]},
+        {scope: /quick-insert-(snippet-|rewrite-)?(field|entry)(?![\w-])/, lit: [[rgba(argbOf(tile), 0.72), base]], plain: []},
+        {scope: /andromeda-magic-setup-(keycap|detected|provider)(?![\w-])/, plain: [],
+            lit: [[hex(c.surfaceContainerHighest), base], [hex(c.surface), base]]},
+        {scope: /^\.(chromeos-notifications-menu|andromeda-phone-notification-[\w-]+)(?![\w-])/, cards: true, lit: tiles,
+            plain: [...plates, ...innerStates(panel, c.onSurface)]},
+        {scope: /^\.chromeos-notifications-controls /, lit: states(c.surfaceContainerHigh, c.onSurface), plain: []},
+        // Its own text color only suits the solid card in some palettes.
+        {scope: /chromeos-calendar-glance(-second-open)?(?![\w-])/, text: hex(c.onSecondaryContainer),
+            lit: [[hex(c.secondaryContainer), base]], plain: []},
+        {scope: /andromeda-taskbar-launcher-pill/, plain: [],
+            lit: states(layer(c.surfaceContainerHighest, c.primary, 0.08), c.onSurfaceVariant)},
+        {scope: new RegExp(['\\.popup-menu-item', 'desktop-menu-card', 'desktop-rev2-row', 'desktop-expand', 'andromeda-window-(row|button)',
+            'chromeos-calendar-row(?![\\w.-])', 'andromeda-(tray|overflow)-item', 'andromeda-phone-(settings|chooser)'].join('|')),
+        lit: highlights, plain: []},
+    ].map(({scope, cards = false, text = null, lit, plain}) => {
+        const fills = entries => new Map(entries.map(([solid, [color, alpha]]) => [solid, rgba(argbOf(color), alpha)]));
+        return {scope, cards, text, lit: fills(lit), plain: fills(plain)};
+    });
+}
+
+// One shadow draws the edge: a full line on top and a fainter one on the other sides, most of all below.
+const litEdge = alpha => `inset 0 0.3px 0 0.7px rgba(255, 255, 255, ${alpha})`;
+
+// Repeats the rules of those fills under Liquid glass's class, keeping their order.
+function liquidRules(css, c, scheme) {
+    const surfaces = liquidFills(c, scheme);
+    const ink = popupInk(scheme);
+    const edge = litEdge(scheme.isDark ? 0.32 : 0.9);
+    const highlightEdge = pressed => litEdge(scheme.isDark ? pressed ? 0.7 : 0.5 : 1);
     let out = '';
-    if (scheme.isDark) {
-        const fills = new Map([[tile, lit], [iconContainer, layer(lit, '#ffffff', 0.1)],
-            [rgba(argbOf(tile), 0.38), rgba(argbOf(lit), 0.38)],
-            ...[0.08, 0.12].map(alpha => [tileLayer(tile, c.onSurface, scheme, alpha), tileLayer(lit, c.onSurface, scheme, alpha)])]);
-        for (const {selector, declarations} of parseRules(css)) {
-            const fill = declarations.find(([property]) => property === 'background-color')?.[1];
-            const selectors = selector.split(',').map(part => part.trim()).filter(part => LIQUID_SCOPE.test(part));
-            if (!fill || !selectors.length)
+    for (const {selector, declarations} of parseRules(css)) {
+        const {'background-color': fill, color, 'box-shadow': ring} = Object.fromEntries(declarations);
+        const parts = selector.split(',').map(part => part.trim());
+        for (const surface of surfaces) {
+            const target = parts.filter(part => surfaces.find(({scope}) => scope.test(part)) === surface).map(part =>
+                `.andromeda-liquid${/^\.andromeda-(runtime|menus-light|shell)\b/.test(part) ? '' : ' '}${part}`).join(', ');
+            if (!target)
                 continue;
-            out += rule(selectors.map(part => `.andromeda-liquid${/^\.andromeda-(runtime|menus-light|shell)\b/.test(part) ? '' : ' '}${part}`)
-                .join(', '), {'background-color': fills.get(fill) ?? fill});
+            if (fill) {
+                const lit = surface.lit.get(fill);
+                // A highlighted part has a brighter edge. A tile that turns solid when it's on loses it.
+                const rest = target.split(', ').some(part => !/:(hover|focus|active|selected|highlighted)|\.selected/.test(part));
+                const shadow = lit ? {'box-shadow': rest ? edge : highlightEdge(target.includes(':active'))}
+                    : [hex(c.primary), hex(c.secondaryContainer), 'transparent'].includes(fill) ? {'box-shadow': 'none'} : {};
+                out += rule(target, {'background-color': lit ?? surface.plain.get(fill) ?? fill, ...shadow});
+            }
+            // The edge would otherwise hide a focus ring.
+            if (ring && ring !== 'none' && !ring.includes('!important'))
+                out += rule(target, {'box-shadow': ring});
+            // The list's cards are see-through now, so their gray text gets as strong as the banner's.
+            if (surface.cards && color === ink.textVariant)
+                out += glassInkRule(target, ink);
+            if (surface.text && color === surface.text)
+                out += rule(target, {color: ink.text});
         }
     }
-    return out + rule('.andromeda-liquid .quick-settings .andromeda-qs-build', {'color': popupInk(scheme).text});
+    // A row in the next event's card is highlighted inside that card, so it needs no edge of its own.
+    for (const [states, alpha] of [[[':hover', ':focus', ':focus:hover'], 0.08], [[':active', ':active:hover', ':active:focus'], 0.12]]) {
+        out += rule(states.map(state => '.andromeda-liquid .chromeos-calendar-menu .chromeos-calendar-panel ' +
+            `.chromeos-calendar-glance .chromeos-calendar-row${state}`).join(', '),
+        {'background-color': rgba(argbOf(ink.text), alpha), 'box-shadow': 'none'});
+    }
+    // Menus show keyboard focus as a ring.
+    const keyFocus = [['.andromeda-desktop-rev2.andromeda-desktop-rev2', '.andromeda-desktop-rev2-row'],
+        ['.andromeda-desktop-menu.andromeda-taskbar-app-menu.andromeda-taskbar-app-menu', '.andromeda-desktop-menu-card']]
+        .map(([root, row]) => `${root}.andromeda-desktop-keyfocus .andromeda-glass-ink ${row}${row}:focus`);
+    keyFocus.push(...['.andromeda-window-row', '.andromeda-window-button'].map(row =>
+        `.andromeda-window-menu.andromeda-window-menu.andromeda-window-menu.andromeda-window-keyfocus .andromeda-glass ${row}${row}:focus`));
+    out += rule(keyFocus.map(selector => `.andromeda-liquid ${selector}`).join(', '), {'box-shadow': `inset 0 0 0 3px ${hex(c.secondary)}`});
+    // Phone Link's joined rows are one card with one edge, and a line between them.
+    const phone = '.andromeda-liquid .andromeda-phone-panel.andromeda-phone-panel.andromeda-phone-panel';
+    out += rule(`${phone} .andromeda-phone-group`, {'background-color': surfaces.find(({scope}) =>
+        scope.test('.andromeda-phone-card')).lit.values().next().value, 'border-radius': '20px', 'box-shadow': edge});
+    out += rule(`${phone} .andromeda-phone-group .andromeda-phone-group-row`, {'background-color': 'transparent',
+        'box-shadow': 'none', 'border-top': `1px solid ${rgba(c.onSurface, 0.14)}`});
+    out += rule(`${phone} .andromeda-phone-group .andromeda-phone-group-row.andromeda-phone-group-first`, {'border-top': '0'});
+    // Focus rings that only the stylesheet has.
+    const compact = '.andromeda-liquid .andromeda-taskbar.andromeda-taskbar-compact .andromeda-taskbar-launcher';
+    out += rule(`${compact}:focus .andromeda-taskbar-launcher-pill, ${compact}:drop .andromeda-taskbar-launcher-pill`,
+        {'box-shadow': `inset 0 0 0 1.5px ${hex(c.primary)}`});
+    out += rule('.andromeda-liquid .quick-insert-snippet-editor .quick-insert-snippet-entry.quick-insert-snippet-field:focus, ' +
+        '.andromeda-liquid .quick-insert-snippet-editor .quick-insert-snippet-field:focus',
+    {'box-shadow': `inset 0 0 0 2px ${hex(c.primary)}`});
+    // The taskbar stays clear, so its small text is as strong as it gets.
+    for (const bar of ['.andromeda-liquid .andromeda-taskbar', '.andromeda-liquid .andromeda-taskbar.andromeda-taskbar-light']) {
+        out += rule(`${bar} .andromeda-taskbar-launcher-pill .andromeda-taskbar-desk-number, ` +
+            `${bar} .andromeda-taskbar-desk-pill .andromeda-taskbar-desk-number, ` +
+            `${bar} .andromeda-taskbar-window .andromeda-taskbar-window-label`, {'color': hex(c.onSurface)});
+        out += rule(`${bar} .andromeda-taskbar-desk-active:checked .andromeda-taskbar-desk-number`, {'color': hex(c.onPrimary)});
+        out += rule(`${bar} .andromeda-taskbar-window.window-focused .andromeda-taskbar-window-label`,
+            {'color': hex(c.onSecondaryContainer)});
+        out += rule(`${bar} .andromeda-taskbar-window.andromeda-taskbar-needs-attention .andromeda-taskbar-window-label`,
+            {'color': hex(c.onErrorContainer)});
+    }
+    const overflow = '.andromeda-taskbar .andromeda-taskbar-overflow';
+    out += rule(`.andromeda-liquid ${overflow}, .andromeda-liquid .andromeda-taskbar-light${overflow}`,
+        {'-overflow-ring-color': 'transparent'});
+    // Themed icons keep their solid disc; the overflow button's small ones have no room for an edge.
+    const disc = '.andromeda-icon-plate.andromeda-themed-icon';
+    out += rule(`.andromeda-liquid .andromeda-taskbar ${disc}`, {'box-shadow': litEdge(scheme.isDark ? 0.32 : 1)});
+    out += rule(`.andromeda-liquid .andromeda-taskbar .andromeda-taskbar-overflow ${disc}`, {'box-shadow': 'none'});
+    return out + rule('.andromeda-liquid .quick-settings .andromeda-qs-build', {'color': ink.text});
 }
 
 function qsEditRules(c, scheme) {
@@ -2520,6 +2658,7 @@ function extensionRoleRules(c, scheme, light, dark, dotFiles = new Map()) {
     css += rule('.andromeda-dictation:live .andromeda-dictation-circle, .andromeda-dictation:live .andromeda-dictation-bar',
         {'background-color': hex(c.primary), 'color': hex(c.onPrimary)});
     css += rule('.andromeda-dictation-subtitle', {'color': ink.textVariant});
+    css += glassInkRule('.andromeda-glass .andromeda-dictation-subtitle', ink);
     // The wave runs behind these words.
     css += rule('.andromeda-desk-switcher-ring', {'border-color': hex(c.primary)});
     css += rule('.andromeda-desk-switcher-pill', {'background-color': hex(tile)});

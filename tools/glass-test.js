@@ -196,8 +196,12 @@ unregisterGlassProvider(provider);
 
 // The static gray text rules: scoped to the static classes, the same in both variants, at glassInkRule()'s 70% mix.
 const sheetText = read('frosted-glass.css').replace(/\/\*[\s\S]*?\*\//g, '');
-const sheetRules = [...sheetText.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selectors, body]) =>
+const allRules = [...sheetText.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selectors, body]) =>
     ({selectors: selectors.split(',').map(selector => selector.trim()), body: body.trim()}));
+// Liquid glass only shapes menu rows here; its colors come from liquidRules().
+const isLiquid = ({selectors}) => selectors.every(selector => selector.startsWith('.andromeda-liquid '));
+const sheetRules = allRules.filter(entry => !isLiquid(entry));
+equal(allRules.filter(isLiquid).some(({body}) => /color|shadow/.test(body)), false, 'Liquid glass row shapes set no colors');
 equal(sheetRules[0], {selectors: ['.andromeda-glass'], body: 'background-color: transparent !important;'},
     'the fill rule stays unscoped');
 // The lock screen's cards are dark in both variants without Dynamic Color, and Dynamic Color's own rule outranks this one.

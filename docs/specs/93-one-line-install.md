@@ -687,3 +687,6 @@ Outline's composition. File names, size, slideshow and defaults are unchanged. S
 User: "why does the betta fish wallpaper look blurry? [...] look at the quality of the triangle along with the fish eye". The softness was drawn in: line and eye blurs had a
 fixed size, so more pixels alone would not help. The four `*-beta-outline-*.jxl` and the picker tile are drawn again with the thinner lines, bubbles, dark bead eye and round
 cheek fin root of 162 Rev 8. Composition, colors, 5120x3200 size, file names and slideshow are unchanged. Source: AndromedaOS `generated-source/outline-betta3d/`.
+
+## Rev 20 (2026-12-30): Outline's betta has no cut at the tail
+The four `*-beta-outline-*.jxl` and the picker tile are drawn again with 162 Rev 9's body and tail. Composition, colors, size, file names and slideshow are unchanged.

@@ -19,6 +19,7 @@ fake-android.py send '{"command":"cancel","id":"1"}'
 fake-android.py send '{"command":"battery","level":15,"charging":false,"threshold":1}'
 fake-android.py send '{"command":"call","event":"ringing","contactName":"Test",
                       "phoneNumber":"123"}'  # talking, or isCancel:true to end
+fake-android.py send '{"command":"link","url":"https://example.com/"}'
 Configure files replies: {"command":"sftp","password":"fixture","path":"/storage/emulated/0"}.
 Optional delay (seconds), wrongIp:true, noAnswer:true; omitted fields use defaults.
 {"command":"sftp"} resets defaults. No SFTP server is started.
@@ -134,7 +135,8 @@ class Phone:
                              'kdeconnect.telephony.request_mute', 'kdeconnect.sftp.request',
                              'kdeconnect.share.request'],
                          'outgoingCapabilities': ['kdeconnect.notification',
-                             'kdeconnect.battery', 'kdeconnect.telephony', 'kdeconnect.sftp']}
+                             'kdeconnect.battery', 'kdeconnect.telephony', 'kdeconnect.sftp',
+                             'kdeconnect.share.request']}
         self.udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.udp.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self.udp.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
@@ -398,6 +400,8 @@ class Phone:
             if command['event'] == 'cancel':
                 command.update(event='talking', isCancel=True)
             self.send(self.packet('telephony', command))
+        elif kind == 'link':
+            self.send(self.packet('share.request', {'url': command['url']}))
         else:
             raise ValueError('unknown command')
         return {'ok': True}

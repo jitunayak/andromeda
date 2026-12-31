@@ -29,6 +29,16 @@
       "scaled": true,
       "secs": {"glassSlide": 20}
     },
+    "glass-scheme": {
+      "globs": ["features/dynamicColor.js", "features/frostedGlass.js", "features/taskbar.js", "lib/glass.js", "lib/shellStyle.js",
+        "tools/probe/bannerGlass.js", "tools/probe/glassScheme.js"],
+      "css": ["andromeda-glass", "andromeda-taskbar-surface"],
+      "steps": ["glassScheme"],
+      "modes": [],
+      "needs": [],
+      "scaled": true,
+      "secs": {"glassScheme": 40}
+    },
     "window-picker": {
       "globs": ["addons/screenshots/windowPicker.js", "addons/screenshots/screenCapture.js", "lib/screenCapture.js", "lib/glass.js",
         "tools/probe/windowPicker.js", "tools/probe/picker-window.js"],
@@ -41,13 +51,13 @@
     },
     "liquid-glass": {
       "globs": ["features/frostedGlass.js", "features/osd.js", "lib/glass.js", "lib/glassMath.js", "lib/unifiedMenus.js",
-        "tools/probe/liquidGlass.js"],
+        "addons/dictation/speechFeature.js", "tools/probe/liquidGlass.js"],
       "css": ["andromeda-liquid"],
       "steps": ["liquidGlass"],
       "modes": [],
       "needs": [],
       "scaled": true,
-      "secs": {"liquidGlass": 30}
+      "secs": {"liquidGlass": 60}
     },
     "liquid-overview": {
       "globs": ["features/desksOverview.js", "features/frostedGlass.js", "features/taskbar.js", "lib/glass.js", "tools/probe/liquidOverview.js"],
@@ -651,7 +661,7 @@
     "settings-app": {
       "globs": ["settings/*.js", "settings/addons/*.js", "prefs.js", "prefsPages.js", "lib/addons.js",
         "icons/andromeda-logo-symbolic.svg",
-        "lib/prefsWindow.js", "lib/prefsSurfacePicker.js", "data/previews/settings-*.jpg", "features/settingsApp.js", "lib/textMatch.js", "lib/settingsIndex.js", "lib/settingsDesktopEntry.js", "tools/settings-app-test.js",
+        "lib/prefsWindow.js", "lib/prefsSurfacePicker.js", "data/previews/settings-*.jpg", "features/settingsApp.js", "lib/textMatch.js", "lib/settingsIndex.js", "lib/settingsDesktopEntry.js", "lib/settingsBackup.js", "lib/prefsBackup.js", "lib/desktopBackup.js", "tools/settings-backup-test.js", "tools/settings-app-test.js",
         "lib/settingsStartup.js", "tools/settings-startup-test.js", "tools/probe/probe-ext/steps/settings-app.js",
         "tools/text-match-test.js", "tools/settings-desktop-entry-test.js"],
       "css": [],
@@ -689,7 +699,7 @@
       "secs": {"appThemingReach": 5}
     },
     "themed-icons": {
-      "globs": ["lib/iconPlate.js", "lib/themedIconLookup.js", "data/themed-icons.json"],
+      "globs": ["lib/iconPlate.js", "lib/themedIconLookup.js", "lib/themedIconPack.js", "data/themed-icons.json"],
       "css": [],
       "steps": ["themedIcons"],
       "modes": ["themed-icons"],
@@ -729,13 +739,13 @@
       "secs": {"iconHoverGrow": 18}
     },
     "desktop-menu": {
-      "globs": ["addons/desktop/desktopMenu.js", "lib/deskIcon.js", "lib/menuTray.js", "lib/templateIcon.js", "icons/andromeda-settings-symbolic.svg", "icons/andromeda-template-*-symbolic.svg", "features/desktopSnackbar.js", "tools/probe/probe-ext/desktopMenuMotion.js"],
+      "globs": ["addons/desktop/desktopMenu.js", "lib/deskIcon.js", "lib/menuTray.js", "lib/templateIcon.js", "icons/andromeda-settings-symbolic.svg", "icons/andromeda-template-*-symbolic.svg", "features/desktopSnackbar.js", "lib/desktopBackup.js", "tools/probe/probe-ext/desktopMenuMotion.js"],
       "css": ["andromeda-desktop-menu", "andromeda-desktop-snackbar", "andromeda-desktop-wallpaper-check"],
-      "steps": ["desktopMenu", "desktopClearFade"],
+      "steps": ["desktopMenu", "desktopClearFade", "desktopBackup"],
       "modes": [],
       "needs": [],
       "scaled": false,
-      "secs": {"desktopMenu": 32, "desktopClearFade": 2}
+      "secs": {"desktopMenu": 32, "desktopClearFade": 2, "desktopBackup": 5}
     },
     "desktop-drag": {
       "globs": ["lib/desktopDragSurface.js", "lib/toteDragSurface.js", "tools/probe/desktop-drop-target.js",

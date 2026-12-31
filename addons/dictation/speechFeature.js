@@ -14,6 +14,8 @@ import {getMixerControl} from 'resource:///org/gnome/shell/ui/status/volume.js';
 
 import {bottomOsdPosition} from '../../features/osd.js';
 import {stable} from '../../lib/a11y.js';
+import {roamingBounds} from '../../lib/glassMath.js';
+import {registerGlassProvider, unregisterGlassProvider} from '../../lib/glassRegistration.js';
 import {easeActor, STANDARD_ACCELERATE, STANDARD_DECELERATE} from '../../lib/motion.js';
 import {openSpeechPort} from '../../lib/speechService.js';
 import {RamblerSession} from '../../lib/ramblerSession.js';
@@ -190,6 +192,10 @@ export class SpeechFeature {
         this._pill = new SpeechPill();
         this._pillWidth = -1;
         Main.uiGroup.add_child(this._pill);
+        // Its width follows the words, so the capture has spare room.
+        const bounds = roamingBounds(120 * St.ThemeContext.get_for_stage(global.stage).scale_factor);
+        this._glass = registerGlassProvider(update =>
+            update(this._pill, () => ({sources: [{actor: this._pill}], captureBounds: bounds})));
         let allocatedWidth, allocatedHeight;
         this._pill.connectObject(
             'button-press-event', (_pill, event) => this._pressEvent(event),
@@ -370,6 +376,9 @@ export class SpeechFeature {
     _destroyPill() {
         this._cancelPosition();
         this._keys?.disconnectObject(this);
+        if (this._glass)
+            unregisterGlassProvider(this._glass);
+        this._glass = null;
         if (this._pill) {
             this._pill.disconnectObject(this);
             this._pill.hide();

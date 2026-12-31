@@ -282,10 +282,6 @@ function surfaceMode(capture = false, desktop = false) {
     let seq = 0;
     let dragging = false;
     let press = null;
-    let copy = false;
-    // Each primary press asks Shell for a fresh Ctrl snapshot; the drag waits for it.
-    let pressId = 0, pressAck = 0, pressAt = 0;
-    const PRESS_ACK_TIMEOUT_US = 150000;
     let ready = false;
     let closing = false;
     let snapshotSize = '';
@@ -418,11 +414,6 @@ function surfaceMode(capture = false, desktop = false) {
             return;
         press = {x, y, button: gesture.get_current_button(), count,
             state: gesture.get_current_event_state(), moved: false};
-        if (desktop && press.button === 1 && item) {
-            pressId++;
-            pressAt = GLib.get_monotonic_time();
-            report('press', {press: pressId});
-        }
         // Desktop's secondary gesture recognizes on press. Double clicks are counted by
         // Shell, per item, since one can be split between Shell and this surface.
         if (desktop && press.button === 3) {
@@ -508,20 +499,15 @@ function surfaceMode(capture = false, desktop = false) {
         // so later GC cannot run gtk_drag_icon_unrealize() on a dead surface.
         Gtk.Widget.prototype.unrealize.call(icon);
     };
-    const source = new Gtk.DragSource({actions: Gdk.DragAction.COPY});
+    // Always offer Copy from the desktop: Ptyxis finishes a move-only drop it cannot take, and
+    // Mutter then disconnects it (31 Rev 48). The compositor applies Ctrl and Shift.
+    const source = new Gtk.DragSource({actions: desktop
+        ? Gdk.DragAction.MOVE | Gdk.DragAction.COPY : Gdk.DragAction.COPY});
     source.connect('prepare', () => {
         if (!item || (item.canDrag && !item.canDrag(press)))
             return null;
         if (capture && (press?.choice !== 'file' || !Gio.File.new_for_uri(item.uri).query_exists(null)))
             return null;
-        // 31 Rev 31: a plain drag moves. Files answers a foreign drag with Copy, so
-        // offer Copy only while Ctrl is held (the compositor then picks Copy). Until
-        // Shell has answered this press, decline: GTK asks again on the next motion.
-        if (desktop) {
-            if (pressAck !== pressId && GLib.get_monotonic_time() - pressAt < PRESS_ACK_TIMEOUT_US)
-                return null;
-            source.actions = copy ? Gdk.DragAction.MOVE | Gdk.DragAction.COPY : Gdk.DragAction.MOVE;
-        }
         // Wayland start_drag must reach Mutter before button release. Neither
         // prepare nor drag-begin can wait for image data.
         if (item.png)
@@ -590,17 +576,6 @@ function surfaceMode(capture = false, desktop = false) {
                 return;
             }
             const command = JSON.parse(line);
-            // Desktop: Ctrl state relayed by the shell (with `press` when it answers a
-            // press); not an arm.
-            if (desktop && 'copy' in command && !('uri' in command)) {
-                if (!dragging) {
-                    copy = !!command.copy;
-                    if (command.press === pressId)
-                        pressAck = pressId;
-                }
-                read();
-                return;
-            }
             // Exercise replacement of the native Wayland surface in the probe,
             // using the same process and arm sequence. Normal disarm never hides.
             if (command.remap && !dragging && !remapId) {
@@ -635,8 +610,6 @@ function surfaceMode(capture = false, desktop = false) {
                     const file = files[0];
                     const info = fileInfo(file);
                     const mime = Gio.content_type_get_mime_type(info.get_content_type() ?? '') ?? '';
-                    if (desktop)
-                        copy = !!command.copy;
                     if (capture || desktop)
                         Gtk.Settings.get_default().gtk_dnd_drag_threshold = Math.max(1, Math.round(command.threshold));
                     item = {uri: command.uri, file, info, mime, thumbnail: null,

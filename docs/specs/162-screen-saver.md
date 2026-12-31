@@ -411,3 +411,9 @@ down once, and no frame is black or empty.
 Known limits:
 - Unplugging during a run keeps the sharp size until the next start.
 - The step down can wait once for the two large frames already on the GPU: 157 and 193 ms seen at 90 ms a frame, 2560x1600.
+
+## *Rev 9* The betta's body flows into its tail (user, 2026-12-30)
+
+User: "this feels like an abrupt end to the fish". The body mesh stops at s=122 while still 40 units tall, with its own tint, so its end showed as a flat cut across the tail fin.
+Over the body's last part (s 58 to 119) its color, light and rim now blend into those of the fin's root, and its normals flatten to the fin's. Mesh, motion and size are unchanged.
+The Settings clip and still are drawn again.

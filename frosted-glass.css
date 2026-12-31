@@ -9,6 +9,7 @@
 .andromeda-static-dark .andromeda-glass .calendar-day.calendar-weekend,
 .andromeda-static-dark .andromeda-glass .calendar-day.calendar-other-month,
 .andromeda-static-dark .andromeda-glass .andromeda-clipboard-group-title,
+.andromeda-static-dark .andromeda-glass .andromeda-dictation-subtitle,
 .andromeda-static-dark .andromeda-glass .chromeos-tote-heading,
 .andromeda-static-dark .andromeda-glass .chromeos-tote-hint,
 .andromeda-static-dark .andromeda-glass .chromeos-tote-detail,
@@ -89,6 +90,7 @@
 .andromeda-static-light .andromeda-glass .calendar-day.calendar-weekend,
 .andromeda-static-light .andromeda-glass .calendar-day.calendar-other-month,
 .andromeda-static-light .andromeda-glass .andromeda-clipboard-group-title,
+.andromeda-static-light .andromeda-glass .andromeda-dictation-subtitle,
 .andromeda-static-light .andromeda-glass .chromeos-tote-heading,
 .andromeda-static-light .andromeda-glass .chromeos-tote-hint,
 .andromeda-static-light .andromeda-glass .chromeos-tote-detail,
@@ -223,3 +225,13 @@
 
 /* Without Dynamic Color, the lock screen's cards are dark in both variants: #C4C6D0 mixed toward #E2E2E9. */
 .unlock-dialog .unlock-dialog-notifications-container .andromeda-lock-notification.andromeda-glass .andromeda-notification-meta { color: #D9DAE2; }
+
+/* Liquid glass (136 Rev 16): a menu's highlight floats 4px inside its card, with corners that follow the card's.
+   The row takes the same space as before. */
+.andromeda-liquid .andromeda-taskbar-app-menu.andromeda-taskbar-app-menu .andromeda-desktop-menu-card.andromeda-desktop-menu-card,
+.andromeda-liquid .andromeda-desktop-rev2.andromeda-desktop-rev2 .andromeda-desktop-rev2-row.andromeda-desktop-rev2-row { height: 44px; min-height: 44px; margin: 4px; padding: 0 8px; border-radius: 20px; }
+.andromeda-liquid .andromeda-taskbar-app-menu.andromeda-taskbar-app-menu .andromeda-desktop-menu-card.andromeda-desktop-menu-no-icon.andromeda-desktop-menu-no-icon:ltr { padding-left: 48px; }
+.andromeda-liquid .andromeda-taskbar-app-menu.andromeda-taskbar-app-menu .andromeda-desktop-menu-card.andromeda-desktop-menu-no-icon.andromeda-desktop-menu-no-icon:rtl { padding-right: 48px; }
+.andromeda-liquid .andromeda-desktop-rev2.andromeda-desktop-rev2 .andromeda-desktop-rev2-row.andromeda-desktop-tray-row.andromeda-desktop-tray-row { height: auto; min-height: 46px; margin: 0; padding: 0 12px; border-radius: 18px; }
+.andromeda-liquid .andromeda-window-menu.andromeda-window-menu.andromeda-window-menu .popup-menu-item.andromeda-window-row { height: 44px; min-height: 44px; margin: 4px; padding: 0 12px; border-radius: 22px; }
+.andromeda-liquid .andromeda-window-menu.andromeda-window-menu.andromeda-window-menu .andromeda-window-desks .popup-menu-item.andromeda-window-row { height: auto; min-height: 46px; margin: 0; }

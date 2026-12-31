@@ -1378,6 +1378,7 @@ print('PASS: canceled purge, invalid system status and 15 s timeouts in states 1
 write(`${data}/andromeda/flatpak-override.json`, '{broken journal');
 write(`${data}/andromeda/web/gemini/cookies.sqlite`, 'private WebKit profile');
 write(`${data}/andromeda/web-chromium/brave-origin-stable/Default/Cookies`, 'private Chromium profile');
+write(`${data}/andromeda/themed-icons/1/map.json`, 'downloaded icon pack');
 for (const [directory, file] of dictationPaths)
     write(`${directory}/${file}`, 'dictation data');
 write(`${data}/andromeda/.rambler-venv.lock`, 'lock');
@@ -1393,6 +1394,7 @@ assert(partialProgress.at(-1) >= 0.85 && partialProgress.every(fraction => fract
     'A failed restore must report the remaining restore steps and stop before removing the extension');
 assert(exists(extension) && read(`${data}/andromeda/clipboard/keep`) === 'state before disable', 'Failure removed code or the restore journal directory');
 assert(settings.get_int('magic-pointer-sensitivity') === 3, 'Failure erased retry settings');
+assert(!exists(`${data}/andromeda/themed-icons`), 'Uninstall removes the downloaded icon pack');
 assert(!exists(`${data}/andromeda/web`) && !exists(`${data}/andromeda/web-chromium`),
     'Both private browser profiles must be removed even when the restore journal is retained');
 assert(!exists(`${data}/andromeda/.rambler-venv.lock`) && dictationPaths.every(([directory]) => !exists(directory)),

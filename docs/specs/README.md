@@ -161,6 +161,8 @@ GNOME, Material, public videos and help pages); never a local copy of a propriet
 
 [Spec 166](166-notch.md) (2026-12-29, user lifted the freeze for this one) keeps the top bar clear of a MacBook's notch when Asahi shows it. Check: `gjs -m tools/notch-test.js`.
 
+[Spec 167](167-settings-backup.md) (2026-12-30, user lifted the freeze for this one) backs up settings, the home screen, shortcuts, app order and Quick Settings tiles to a file and restores them, from About. Check: `gjs -m tools/settings-backup-test.js`, `PROBE_STEPS=desktopBackup`.
+
 [Spec 160](160-picture-in-picture.md) (2026-12-22, user lifted the freeze for this one) keeps a browser's Picture-in-Picture window on top and on every desk, and resizes it with two fingers, with Android's tilt while they twist. Replaces In Picture. Check: `gjs -m tools/picture-in-picture-test.js`.
 
 ## Workflow (per spec)

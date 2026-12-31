@@ -2,6 +2,7 @@ pub mod battery;
 pub mod findmyphone;
 pub mod notifications;
 pub mod sftp;
+pub mod share;
 pub mod telephony;
 
 use andromeda_connect_proto::Packet;

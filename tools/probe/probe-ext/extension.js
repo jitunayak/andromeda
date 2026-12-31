@@ -2473,6 +2473,12 @@ async function run() {
             await bannerGlassProbe(ext, check, {featureReady, poll, probeDesktop, probeScale, shot, shots: mode === 'shots', wait});
         });
     }
+    if (!mode || only.includes('glassScheme')) {
+        await step('glassScheme', async () => {
+            const {glassSchemeProbe} = await import(`file://${ext.path}/tools/probe/glassScheme.js`);
+            await glassSchemeProbe(ext, check, {featureReady, poll, probeDesktop, probeScale, wait});
+        });
+    }
     if (!mode || only.includes('glintGlass')) {
         await step('glintGlass', async () => {
             const {glintGlassProbe} = await import(`file://${ext.path}/tools/probe/glintGlass.js`);
@@ -3206,6 +3212,7 @@ async function run() {
     await step('widgetRemoval', () => recentFeaturesProbe('widgetRemoval', ext, check));
     await step('widgetLimit', () => recentFeaturesProbe('widgetLimit', ext, check));
     await step('desktopClearFade', () => recentFeaturesProbe('desktopClearFade', ext, check));
+    await step('desktopBackup', () => recentFeaturesProbe('desktopBackup', ext, check));
     await step('qsNightLightLayout', () => recentFeaturesProbe('qsNightLightLayout', ext, check));
     await step('qsEdit', async () => {
         const requestedScale = Number(GLib.getenv('PROBE_SCALE') || 1);

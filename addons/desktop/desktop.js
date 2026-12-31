@@ -40,6 +40,7 @@ import {ItemSwitch} from '../../lib/itemSwitch.js';
 import {setTimelineBezier} from '../../lib/easing.js';
 import {DESKTOP_PITCH, MAX_WIDGET_COPIES, canAddWidget, widgetCount, desktopChanged, desktopStore, ensureDirectory, enumerate, freeCell, fromDisplay, gridSize, legacyGridSize, groupDragCells,
     defaultLayout, io, keepBothName, nearestFreeCells, overlaps, placeDrives, setDesktopHost, spans, toDisplay} from '../../lib/desktopStore.js';
+import {createLayout, readLayout} from '../../lib/desktopBackup.js';
 import {setGlanceClocks} from '../../lib/glanceShell.js';
 import {appLauncherName, planAppFiles} from '../../lib/desktopAppFiles.js';
 import {desktopComputerIcon} from '../../lib/desktopComputerIcon.js';
@@ -85,6 +86,8 @@ const FOLDER_FIRST_DURATION = 350;
 const FOLDER_DROP_DURATION = 400;
 const INTERFACE = `<node><interface name="org.gnome.Shell.Extensions.Andromeda.Desktop">
     <method name="AddPlaces"><arg type="as" direction="in" name="uris"/></method>
+    <method name="ExportLayout"><arg type="s" direction="out" name="layout"/></method>
+    <method name="RestoreLayout"><arg type="s" direction="in" name="layout"/><arg type="b" direction="out" name="restored"/></method>
 </interface></node>`;
 let directoryOverride = null;
 
@@ -881,6 +884,14 @@ export class DesktopFeature {
         this.directory = Gio.File.new_for_path(path);
         this._dbus = Gio.DBusExportedObject.wrapJSObject(INTERFACE, {
             AddPlaces: uris => { this.run(() => this.addPlaces(uris)); },
+            ExportLayoutAsync: async (_parameters, invocation) => {
+                const layout = await this.run(() => this._exportLayout());
+                invocation.return_value(new GLib.Variant('(s)', [JSON.stringify(layout ?? null)]));
+            },
+            RestoreLayoutAsync: async ([text], invocation) => {
+                const restored = await this.run(() => this._restoreLayout(text));
+                invocation.return_value(new GLib.Variant('(b)', [restored === true]));
+            },
         });
         this._dbus.export(Gio.DBus.session, '/org/gnome/Shell/Extensions/Andromeda/Desktop');
         this._group = Main.layoutManager._backgroundGroup;
@@ -917,10 +928,12 @@ export class DesktopFeature {
             setIconShape(this._settings.get_string('app-icon-shape'));
         };
         syncIconShape();
-        setThemedIcons(this._settings.get_boolean('themed-icons'));
+        const syncThemedIcons = () => setThemedIcons(this._settings.get_boolean('themed-icons'),
+            this._settings.get_boolean('themed-icons-drawer'));
+        syncThemedIcons();
         this._settings.connectObject('changed::app-icon-circles', syncIconShape,
             'changed::app-icon-shape', syncIconShape,
-            'changed::themed-icons', () => setThemedIcons(this._settings.get_boolean('themed-icons')),
+            'changed::themed-icons', syncThemedIcons, 'changed::themed-icons-drawer', syncThemedIcons,
             'changed::desktop-widgets-enabled', this._syncGlanceClocks, this);
         this._watchClearRequest();
         this._syncFiles();
@@ -1114,16 +1127,29 @@ export class DesktopFeature {
         }, this);
     }
 
-    async _resetDesktop() {
+    // For Settings > Back up settings (spec 167). A layout that couldn't be read isn't worth saving.
+    async _exportLayout() {
+        await this.ready;
+        return this._ready && !this._store.loadFailed
+            ? createLayout({items: this._store.items, notes: this._store.notes.notes}) : null;
+    }
+
+    async _restoreLayout(text) {
+        const layout = readLayout(JSON.parse(text));
+        return !!layout && isUserSession(Main.sessionMode) && await this._resetDesktop(layout);
+    }
+
+    // Clears the home screen to the default layout, or to the one from a backup.
+    async _resetDesktop(layout = null) {
         const generation = this._generation;
         // A request during startup must operate on the loaded layout and file scan.
         await this.ready;
         if (!this._enabled || this._generation !== generation || !this._ready)
-            return;
-        const seed = defaultLayout();
+            return false;
+        const seed = layout?.items ?? defaultLayout();
         const places = await this._queryPlaces(seed.filter(item => item.type === 'place').map(item => item.uri));
         if (!this._enabled || this._generation !== generation)
-            return;
+            return false;
         for (const menu of this._menus)
             menu.close({animate: false});
         for (const menu of this._extension._features.get('desktop-menu')?._menus?.keys() ?? [])
@@ -1148,7 +1174,13 @@ export class DesktopFeature {
                 this._animateItemRemove(item);
         }
         this._places = places;
-        this._store.reset([...this._files.keys()].filter(name => !this._launchers?.get(name)?.appId), {seed, positionFile: item => {
+        // A record left from before an app comes back would read as "its launcher was deleted".
+        for (const id of Object.keys(this._store.appFiles ?? {})) {
+            if (!this.hasApp(id) && !this._backingNames(id).some(name => this._launchers?.has(name)))
+                delete this._store.appFiles[id];
+        }
+        const names = [...this._files.keys()].filter(name => !this._launchers?.get(name)?.appId);
+        this._store.reset(names, {seed, notes: layout?.notes, positionFile: item => {
             if (this._files.has(item.name))
                 this._positionNewFile(item);
         }});
@@ -1183,11 +1215,11 @@ export class DesktopFeature {
         try {
             for (const {name, appId} of staleFiles) {
                 if (!this._enabled || this._generation !== generation)
-                    return;
+                    return true;
                 const file = this.directory.get_child(name);
                 const confirmed = await this._confirmBackingFile(file, appId, generation);
                 if (!this._enabled || this._generation !== generation)
-                    return;
+                    return true;
                 if (!confirmed)
                     continue;
                 try {
@@ -1202,6 +1234,7 @@ export class DesktopFeature {
             if (this._enabled && this._generation === generation)
                 this._queueScan();
         }
+        return true;
     }
 
     async _start() {
@@ -6295,7 +6328,7 @@ export class DesktopFeature {
         const taskbar = this._extension._features.get('taskbar');
         setIconCircles(taskbar?._enabled ? this._settings.get_boolean('app-icon-circles') : true);
         setIconShape(taskbar?._enabled ? this._settings.get_string('app-icon-shape') : 'circle');
-        setThemedIcons(!!taskbar?._enabled && this._settings.get_boolean('themed-icons'));
+        setThemedIcons(!!taskbar?._enabled && this._settings.get_boolean('themed-icons'), this._settings.get_boolean('themed-icons-drawer'));
         this._groupOutlines = [];
         this._actors?.clear();
         this._layer = null;

@@ -412,7 +412,7 @@ class MenuSurface extends St.Widget {
         const rows = this._state.menu.box.get_children().filter(child => child.visible);
         const homeIndex = rows.indexOf(this._state.home?.actor);
         const mainRows = homeIndex < 0 ? rows : rows.slice(0, homeIndex);
-        const mainBottom = Math.max(0, ...mainRows.map(child => child.allocation.y2));
+        const mainBottom = Math.max(0, ...mainRows.map(child => child.allocation.y2 + child.margin_bottom));
         const home = rows[homeIndex]?.allocation;
         const scale = unit();
         for (const [i, actor] of [this.main, this.home].entries()) {

@@ -641,6 +641,15 @@ impl Controller {
                     }
                 }
             }
+            "kdeconnect.share.request" => {
+                if let Some(link) = features::share::link(&packet) {
+                    let path = entry.device.path().try_into()?;
+                    if let Some(emitter) = self.callers.shell_emitter(&self.connection, path).await
+                    {
+                        Device::link_shared(&emitter, link).await?;
+                    }
+                }
+            }
             _ => {}
         }
         Ok(())
@@ -1397,7 +1406,7 @@ async fn run_link(
                 tokio::select! {
                     packet = &mut reading => {
                         let packet = packet?;
-                        if matches!(packet.packet_type.as_str(), "kdeconnect.pair" | "kdeconnect.notification" | "kdeconnect.battery" | "kdeconnect.telephony" | "kdeconnect.sftp") {
+                        if matches!(packet.packet_type.as_str(), "kdeconnect.pair" | "kdeconnect.notification" | "kdeconnect.battery" | "kdeconnect.telephony" | "kdeconnect.sftp" | "kdeconnect.share.request") {
                             events.send(Event {id:id.clone(),generation,packet:Some(packet)}).await?;
                         }
                         break;

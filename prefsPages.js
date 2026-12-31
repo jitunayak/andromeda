@@ -44,6 +44,7 @@ import {DICTATION_LANGUAGE_CHOICES, RAMBLER_OBJECT_PATH,
     dictationLanguageSubtitle} from './lib/ramblerHelper.js';
 import {createSpeechStatusRow} from './lib/speechStatusRow.js';
 import {hasVoicePacks, removeVoices, voiceDirectory, voiceDiskSize, VOICE_ERRORS, VOICES_TITLE} from './lib/translationVoice.js';
+import {createBackupGroup} from './lib/prefsBackup.js';
 import {createClockPicker} from './lib/prefsClockPicker.js';
 import {createSurfacePicker} from './lib/prefsSurfacePicker.js';
 import {createTravelGroup} from './lib/prefsTravelGroup.js';
@@ -760,7 +761,7 @@ export class PreferencesPages {
         ]));
         // An ActionRow, not a SwitchRow: a SwitchRow's own switch comes before any added suffix.
         const themedIcons = new Adw.ActionRow({title: 'Themed icons',
-            subtitle: 'Desktop and taskbar icons take the wallpaper colors. Many are drawn by the Lawnicons contributors.'});
+            subtitle: 'Desktop and taskbar icons take the wallpaper colors. Downloads more icons, many by the Lawnicons and MoreWaita contributors.'});
         const themedSwitch = new Gtk.Switch({valign: Gtk.Align.CENTER});
         settings.bind('themed-icons', themedSwitch, 'active', Gio.SettingsBindFlags.DEFAULT);
         ensureTagStyle();
@@ -768,11 +769,20 @@ export class PreferencesPages {
         themedIcons.add_suffix(themedSwitch);
         themedIcons.activatable_widget = themedSwitch;
         settings.bind('app-icon-circles', themedIcons, 'sensitive', Gio.SettingsBindFlags.GET);
+        const themedDrawer = this._switch(settings, 'themed-icons-drawer', 'Themed icons in the app drawer',
+            'App drawer icons take the wallpaper colors too');
+        const syncThemedDrawer = () => {
+            themedDrawer.sensitive = themedIcons.sensitive && themedSwitch.active;
+        };
+        themedIcons.connect('notify::sensitive', syncThemedDrawer);
+        themedSwitch.connect('notify::active', syncThemedDrawer);
+        syncThemedDrawer();
         page.add(this._group('Icons', [
             this._switch(settings, 'app-icon-circles', 'App icon backgrounds',
                 'A white shape behind app icons on the desktop, taskbar and in the app drawer'),
             this._iconShapeRow(settings),
             themedIcons,
+            themedDrawer,
             this._switch(settings, 'desktop-icon-labels', 'Icon labels', 'Show names below desktop icons'),
         ]));
         page.add(this._group('Windows', [
@@ -1902,6 +1912,7 @@ export class PreferencesPages {
             rows.push(source);
         }
         page.add(this._group('Details', rows));
+        page.add(createBackupGroup(this._settings, this, version.subtitle, {Adw, Gtk}));
         page.add(this._createDeveloperGroup(this._settings));
         page.add(this._aboutPublish.group);
         page.add(this._createUninstallGroup(this._settings));

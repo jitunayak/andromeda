@@ -1042,6 +1042,60 @@ export async function desktopClearFade(ext, check, api) {
     });
 }
 
+// Spec 167: the home screen leaves and comes back over the same D-Bus calls Settings makes.
+export async function desktopBackup(ext, check, api) {
+    const {widgetDefinition} = await import(`file://${ext.path}/lib/desktopWidgets.js`);
+    const {exportDesktop, restoreDesktop} = await import(`file://${ext.path}/lib/desktopBackup.js`);
+    await desktopFixture(ext, check, api, 'desktop-backup', async feature => {
+        const store = feature._store;
+        const settled = () => !feature._scanning && !feature._scanIdle && !feature._syncingAppFiles && !feature._later;
+        const file = feature.directory.get_child('backup-probe.txt');
+        const apps = Shell.AppSystem.get_default().get_installed().filter(info => !info.get_nodisplay()).map(info => info.get_id());
+        const summary = () => JSON.stringify(store.items.map(({type, kind, name, app, uri, anchor, col, row, w, h}) =>
+            [type, kind, name, app, uri, anchor, col, row, w, h]).sort());
+        const launchers = id => [...feature._launchers.values()].filter(launcher => launcher?.appId === id).length;
+        try {
+            file.replace_contents('probe', null, false, Gio.FileCreateFlags.NONE, null);
+            await ready(check, 'desktop-backup: file scanned', () => feature._files.has('backup-probe.txt') && settled(), api);
+            await addWidget(feature, widgetDefinition('eyes'), check, 'desktop-backup', api);
+            await addWidget(feature, widgetDefinition('note'), check, 'desktop-backup', api);
+            const note = store.items.find(item => item.kind === 'note').config.noteId;
+            store.updateNote(note, {text: 'Backed up'});
+            feature.addApp(apps[0]);
+            await ready(check, 'desktop-backup: app launcher written', () => launchers(apps[0]) === 1 && settled(), api);
+            const text = store.items.find(item => item.name === 'backup-probe.txt');
+            Object.assign(text, {anchor: 'start', col: 1, row: 4});
+            feature._changed();
+            const before = summary();
+            const layout = await exportDesktop(Gio.DBus.session);
+            check('desktop-backup: every item and the shown note exported', layout.items.length === store.items.length &&
+                layout.notes.length === 1 && layout.notes[0].text === 'Backed up');
+
+            await feature._resetDesktop();
+            store.deleteNote(note);
+            await ready(check, 'desktop-backup: cleared home screen settles', () => settled() && launchers(apps[0]) === 0 &&
+                !feature._widgetRemovals.size, api);
+            check('desktop-backup: the home screen changed', summary() !== before);
+
+            await restoreDesktop(Gio.DBus.session, layout);
+            await ready(check, 'desktop-backup: app launcher written again', () => launchers(apps[0]) === 1 && settled(), api);
+            await ready(check, 'desktop-backup: every restored item is on screen', () => store.items.every(item =>
+                feature._actors.get(item)?.mapped) && !feature._widgetRemovals.size, api);
+            feature._queueScan();
+            await api.wait(1200); // Past the store's delayed save and another scan.
+            check('desktop-backup: the same items in the same places', summary() === before);
+            check('desktop-backup: the note is back', store.noteText(store.items.find(item => item.kind === 'note')) === 'Backed up');
+            const saved = JSON.parse(new TextDecoder().decode(store.file.load_contents(null)[1]));
+            check('desktop-backup: the restored layout is on disk', saved.items.length === store.items.length &&
+                saved.items.some(item => item.kind === 'eyes'));
+            const refused = await restoreDesktop(Gio.DBus.session, {items: 'no'}).then(() => false, () => true);
+            check('desktop-backup: a wrong layout is refused and changes nothing', refused && summary() === before);
+        } finally {
+            file.delete(null);
+        }
+    });
+}
+
 export async function qsNightLightLayout(ext, check, api) {
     const settings = ext.stateObj._settings;
     const saved = [['qs-tiles', settings.get_value('qs-tiles')]];

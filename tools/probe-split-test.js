@@ -11,7 +11,7 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const stepNames = `
 startupModules liveGreeterProbe swipeStuck sliderIconMotion osdMotion hotCorners largeText
 previewHoverStable qsPowerMenuWidth powerExtras lowBatterySaver qsLabelMarquee largeTextSurfaces widgetLargeText mediaScroll
-widgetHandles widgetRemoval widgetLimit desktopClearFade qsNightLightLayout qsEdit updateChip updateNotice updateNoticeCommit
+widgetHandles widgetRemoval widgetLimit desktopClearFade desktopBackup qsNightLightLayout qsEdit updateChip updateNotice updateNoticeCommit
 updatePreferences uninstallProgress wifiDialog endSession sessionExit sessionExitLocked sessionRestore
 soundToggles soundTheme readyNotifications driveHealth peripheralBattery notifications notificationUrgentOrder emptyNotifications
 notificationHistory notificationCopyCode notificationCards notificationBanners notificationRetention bannerReplay

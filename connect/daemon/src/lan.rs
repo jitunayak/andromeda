@@ -126,6 +126,7 @@ pub fn our_identity(id: String, name: String, kind: String) -> IdentityBody {
             "kdeconnect.notification",
             "kdeconnect.telephony",
             "kdeconnect.sftp",
+            "kdeconnect.share.request",
         ]
         .map(String::from)
         .into(),

@@ -1323,3 +1323,11 @@ Dev: `"version": 74` stays, `"version-name": "nightly-12302026-1"`. Public: a qu
 **In:** 136 Rev 13 and 14 (glass desks in the overview, lit taskbar rim, less work per frame), 19 Rev 18 (each app's own monochrome icon first, then solid glyphs from other projects, our own glyphs and Lawnicons), 18 (Drop-in next to the pointer, public
 issue 8), 82 Rev 13 (Firefox's bottom corners and window buttons), 107 (Firefox live tint, signed Stash 1.0.4), 14 (keyring dialog boxes) and 143 (OpenSSL 3 for the local model, public pull request 10 by jitunayak, with openssl-3 on Arch).
 The user asked for all of it in one release, themed icons included. Checked with unit tests, lint and targeted probes on the combined commit; no full sweep.
+
+## *Rev 109* nightly-12302026-2, still version 74 (2026-12-30)
+Dev: `"version": 74` stays, `"version-name": "nightly-12302026-2"`.
+**In:** 167 Rev 2 (back up and restore settings and the home screen, public issue 13), 60 (links shared from the phone, public issue 12; the Connect daemon must be rebuilt), 19 Rev 19 and 20 (icon pack, Themed
+icons in the app drawer), 31 Rev 48 (desktop drags offer Copy and Move), 136 Rev 15 (glass on banners, the desk switcher and after a light or dark switch),
+136 Rev 16 (see-through Liquid glass fills, glass on Dictation), 107 (Firefox address bar) and
+162 Rev 9 with 93 Rev 20 (betta tail). The user asked for all of it in one release. Dev's What's New drops its oldest entry (cap 10).
+Checked with unit tests, lint and targeted probes on the combined commit; no full sweep. Known: the LocalSend test stage fails with and without the phone links change.

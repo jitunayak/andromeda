@@ -141,6 +141,12 @@ unpaired.proxy.emit('g-signal', ':1.fake', 'PairRequested', new GLib.Variant('(s
 paired.proxy.emit('g-signal', ':1.other', 'CallState', new GLib.Variant('(ss)', ['ringing', 'Other']));
 paired.proxy.emit('g-signal', manager.owner, 'CallState', new GLib.Variant('(ss)', ['ringing', 'Fixture']));
 assert(adapter.changeCounts['device:CallState'] === 1, 'only the Connect owner supplies CallState');
+const links = [];
+const linkSignal = adapter.connect('link-shared', (_adapter, url) => links.push(url));
+paired.proxy.emit('g-signal', ':1.other', 'LinkShared', new GLib.Variant('(s)', ['https://other.example/']));
+paired.proxy.emit('g-signal', manager.owner, 'LinkShared', new GLib.Variant('(s)', ['https://example.com/']));
+assert(links.join() === 'https://example.com/', 'only the Connect owner supplies shared links');
+adapter.disconnect(linkSignal);
 assert(changes === before, 'bus burst waits for idle');
 await tick();
 assert(changes === before + 1 && adapter.changeCounts['device:g-properties-changed'] >= 73, 'one changed per whole bus burst');
