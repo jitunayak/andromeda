@@ -26,6 +26,50 @@ const MAX_INCOMING_PER_IP: usize = 2;
 const MAX_OUTGOING_PER_POOL: usize = 8;
 const RETRY_DELAY: Duration = Duration::from_secs(30);
 const MAX_FAILED_ADDRESSES: usize = 256;
+// Bounded discovery retries after a paired link drops, so a transient loss
+// heals without waiting for the phone to announce or the user to tap Try again.
+const RECONNECT_DELAYS: [Duration; 5] = [
+    Duration::from_secs(1),
+    Duration::from_secs(3),
+    Duration::from_secs(10),
+    Duration::from_secs(30),
+    Duration::from_secs(60),
+];
+
+struct Reconnect {
+    attempt: usize,
+    deadline: Option<Instant>,
+}
+
+impl Reconnect {
+    fn new() -> Self {
+        Self {
+            attempt: 0,
+            deadline: None,
+        }
+    }
+
+    fn reset(&mut self) {
+        self.attempt = 0;
+        self.deadline = None;
+    }
+
+    fn start(&mut self, now: Instant) {
+        self.attempt = 0;
+        self.deadline = Some(now + RECONNECT_DELAYS[0]);
+    }
+
+    fn deadline(&self) -> Option<Instant> {
+        self.deadline
+    }
+
+    fn fired(&mut self, now: Instant) {
+        self.attempt += 1;
+        self.deadline = RECONNECT_DELAYS
+            .get(self.attempt)
+            .map(|delay| now + *delay);
+    }
+}
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
 struct OutgoingKey {
@@ -265,11 +309,11 @@ fn udp_socket(v6: bool) -> io::Result<UdpSocket> {
     UdpSocket::from_std(socket.into())
 }
 fn keepalive(stream: &TcpStream) -> io::Result<()> {
-    // Match KDE Connect/GSConnect so a phone that leaves shows as disconnected in about 25 s.
+    // Gentle on phone battery; Connected may lag a lost phone by about 4 minutes.
     SockRef::from(stream).set_tcp_keepalive(
         &TcpKeepalive::new()
-            .with_time(Duration::from_secs(10))
-            .with_interval(Duration::from_secs(5))
+            .with_time(Duration::from_secs(180))
+            .with_interval(Duration::from_secs(15))
             .with_retries(3),
     )
 }
@@ -369,7 +413,7 @@ fn forward_link(links: &mpsc::Sender<Link>, link: Link) -> bool {
 pub async fn run(
     mut config: Config,
     links: mpsc::Sender<Link>,
-    connected: watch::Receiver<BTreeSet<String>>,
+    mut connected: watch::Receiver<BTreeSet<String>>,
     paired: watch::Receiver<BTreeSet<String>>,
     mut refresh: watch::Receiver<u64>,
     refresh_tx: watch::Sender<u64>,
@@ -387,8 +431,11 @@ pub async fn run(
     let mut budget = HandshakeBudget::new();
     let mut bytes4 = vec![0u8; 65536];
     let mut bytes6 = vec![0u8; 65536];
+    let mut reconnect = Reconnect::new();
+    let mut connected_seen = connected.borrow().clone();
     broadcast(v4.as_ref(), v6.as_ref(), &config.identity).await?;
     loop {
+        let reconnect_deadline = reconnect.deadline();
         tokio::select! {
             accepted = listener.accept() => {
                 let Ok((stream, addr)) = accepted else { continue };
@@ -421,8 +468,37 @@ pub async fn run(
                     Err(_) => tracing::debug!("Connect handshake dropped"),
                 }
             }
+            changed = connected.changed() => {
+                if changed.is_err() { return Ok(()); }
+                let next = connected.borrow_and_update().clone();
+                let paired_now = paired.borrow().clone();
+                let dropped = connected_seen
+                    .iter()
+                    .any(|id| !next.contains(id) && paired_now.contains(id));
+                let linked = next
+                    .iter()
+                    .any(|id| !connected_seen.contains(id) && paired_now.contains(id));
+                if dropped {
+                    reconnect.start(Instant::now());
+                    tracing::debug!("Connect paired link lost; retrying discovery");
+                } else if linked {
+                    reconnect.reset();
+                }
+                connected_seen = next;
+            }
             changed = refresh.changed() => {
                 if changed.is_err() { return Ok(()); }
+                broadcast(v4.as_ref(),v6.as_ref(),&config.identity).await?;
+            }
+            _ = async {
+                match reconnect_deadline {
+                    Some(deadline) => tokio::time::sleep_until(
+                        tokio::time::Instant::from_std(deadline),
+                    ).await,
+                    None => std::future::pending().await,
+                }
+            } => {
+                reconnect.fired(Instant::now());
                 broadcast(v4.as_ref(),v6.as_ref(),&config.identity).await?;
             }
         }
@@ -493,6 +569,30 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn reconnect_runs_a_bounded_backoff_and_resets() {
+        let start = Instant::now();
+        let mut reconnect = Reconnect::new();
+        assert_eq!(reconnect.deadline(), None);
+        reconnect.start(start);
+        let mut time = start;
+        for delay in RECONNECT_DELAYS {
+            let deadline = reconnect.deadline().unwrap();
+            assert_eq!(deadline, time + delay);
+            time = deadline;
+            reconnect.fired(time);
+        }
+        assert_eq!(reconnect.deadline(), None);
+        reconnect.start(time);
+        reconnect.reset();
+        assert_eq!(reconnect.deadline(), None);
+        reconnect.start(time);
+        assert_eq!(
+            reconnect.deadline(),
+            Some(time + RECONNECT_DELAYS[0])
+        );
+    }
+
     #[test]
     fn full_link_queue_drops_link_and_closed_queue_stops_loop() {
         let link = |id: &str| Link {
