@@ -309,16 +309,19 @@ export class AgentsFeature {
     _bindPrompt(session) {
         const window = global.display.focus_window;
         const app = this._windowApp(window);
-        if (!window || (!session.ancestors.includes(window.get_pid()) && !isTerminal(app)))
+        if (!window || (!session.ancestors.includes(window.get_pid()) && (session.app || !isTerminal(app))))
             return;
         const entry = this._watchWindow(window, app);
-        this._locations.set(session, {window, tab: this._focusedTab || entry.tab});
+        this._locations.set(session, {window, tab: session.app ? null : this._focusedTab || entry.tab});
         session.tabTitle = '';
     }
 
     _onScreen(session) {
+        const window = global.display.focus_window;
+        if (session.app)
+            return window && session.ancestors.includes(window.get_pid()) && !Main.overview.visible;
         const location = this._locations.get(session);
-        return location && location.window === global.display.focus_window &&
+        return location && location.window === window &&
             (!location.tab || location.tab === this._focusedTab) && !Main.overview.visible;
     }
 
@@ -327,7 +330,7 @@ export class AgentsFeature {
             return;
         const window = global.display.focus_window;
         for (const session of this._sessions.items) {
-            if (!this._onScreen(session))
+            if (session.app || !this._onScreen(session))
                 continue;
             const {tab} = this._locations.get(session);
             if (tab || !isPtyxis(this._windows.get(window).app))
@@ -452,16 +455,21 @@ export class AgentsFeature {
 
     _target(session) {
         let location = this._locations.get(session);
-        if (!location && session.parent)
-            location = [...this._locations].findLast(([candidate]) =>
-                candidate.agent === 'claude' && candidate.pid === session.parent)?.[1];
+        if (!location && session.parent) {
+            const parent = this._sessions.items.findLast(candidate =>
+                candidate.agent === 'claude' && candidate.pid === session.parent);
+            if (parent) {
+                location = this._locations.get(parent);
+                session = parent;
+            }
+        }
         if (location) {
             const {window, tab} = location;
             return {window, tab, app: this._windows.get(window).app};
         }
         for (const pid of session.ancestors) {
             const app = this._tracker.get_app_from_pid(pid);
-            if (isTerminal(app))
+            if (session.app ? app?.get_n_windows() : isTerminal(app))
                 return {app};
         }
         return null;

@@ -13,8 +13,14 @@ const worktrees = ['/tmp/first worktree', '/tmp/second worktree'];
 equal(parse({}), {
     agent: 'claude', event: 'SessionStart', session: 'first', cwd: '/home/me/andromeda',
     title: null, background: false, question: false, pid: 123, start: 456789, ancestors: [100, 50], at: 500000,
-    parent: 0, worktrees: [],
+    parent: 0, worktrees: [], app: '',
 }, 'wire format');
+equal(parse({app: ''}).app, '', 'explicit empty app');
+const t3 = parse({app: 't3code'});
+equal(t3.app, 't3code', 'T3 Code report');
+equal(new AgentSessions().apply(t3, 1).session.app, 't3code', 'session keeps the app');
+for (const app of [null, true, 1, ['t3code'], {}, 't3', 't3code-x'])
+    equal(parse({app}), null, 'invalid app');
 equal([parse({question: true}).question, parse({question: 'true'}), parse({question: null})], [true, null, null], 'question flag');
 const longest = '/' + '😀'.repeat(198) + ' ';
 const eight = [longest, ...Array.from({length: 7}, (_, index) => `/tmp/tree-${index}`)];

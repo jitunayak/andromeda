@@ -1072,7 +1072,9 @@ async function drawerFilletsUndimmed(ext, check) {
         const after = await pixelAt(...windowPoint);
         const matchesBar = pixel => pixel.every((value, i) => Math.abs(value - barColor[i]) <= 2);
         check(`${step}: fillet matches the bar`, matchesBar(filletColor), {filletColor, barColor});
-        check(`${step}: seam matches the bar`, matchesBar(seamColor), {seamColor, barColor});
+        const rimColor = barColor.map(value => Math.round(value * 0.89));
+        check(`${step}: seam matches the light bar's rim`,
+            seamColor.every((value, i) => Math.abs(value - rimColor[i]) <= 4), {seamColor, rimColor});
         // Light scrim: black at 20%.
         check(`${step}: window is dimmed by the scrim`,
             after.every((value, i) => Math.abs(value - Math.round(before[i] * 0.8)) <= 2), {before, after});
@@ -1084,7 +1086,7 @@ async function drawerFilletsUndimmed(ext, check) {
         let arc = null;
         for (const [index, closed] of closedArc.entries()) {
             const background = undimmedBehindArc[index];
-            const contrast = barColor.map((value, channel) => value - background[channel]);
+            const contrast = rimColor.map((value, channel) => value - background[channel]);
             const channel = contrast.reduce((best, value, i) => Math.abs(value) > Math.abs(contrast[best]) ? i : best, 0);
             const strongest = Math.abs(contrast[channel]);
             if (strongest < 24)
@@ -1093,7 +1095,7 @@ async function drawerFilletsUndimmed(ext, check) {
             if (coverage < 0.25 || coverage > 0.75 || strongest <= (arc?.contrast ?? 0))
                 continue;
             const dimmed = dimmedBehindArc[index];
-            const expected = barColor.map((value, i) => Math.round(value * coverage + dimmed[i] * (1 - coverage)));
+            const expected = rimColor.map((value, i) => Math.round(value * coverage + dimmed[i] * (1 - coverage)));
             arc = {coverage, contrast: strongest, actual: openArc[index], expected};
         }
         check(`${step}: fillet arc is one blend over the dimmed window`,

@@ -93,6 +93,7 @@ import {topBarActor} from '../lib/topBars.js';
 import {TooltipTextLayout} from '../lib/tooltipTextLayout.js';
 import {trackPointerInside} from '../lib/quietHover.js';
 import {setReactiveQuiet} from '../lib/quietReactive.js';
+import {filletStyle, paintFillet} from '../lib/barFillet.js';
 
 // Shell 51 dash.js: DASH_ITEM_HOVER_TIMEOUT (not exported).
 const LABEL_DELAY = 300;
@@ -3759,7 +3760,7 @@ class Taskbar extends St.Widget {
         this._menuAnchor.add_accessible_state(this._orientation);
         background.add_child(this._menuAnchor);
         // Cover fractional client rounding with one surface extending into the seam.
-        this._surface = new St.Widget({style_class: 'andromeda-taskbar-surface',
+        this._surface = new St.Widget({style_class: `andromeda-taskbar-surface andromeda-taskbar-surface-${this._edgeName}`,
             x: 0, y: -1, width: monitor.width, height: height + 1});
         if (this._side) {
             this._surface.set({x: this._edgeName === 'left' ? 0 : -1, y: 0,
@@ -4023,8 +4024,8 @@ class Taskbar extends St.Widget {
             this._restingStrut = null;
         });
         this._glass = registerGlassProvider(update => update(this._background, () => ({
-            // Liquid glass lights the rim that faces the screen, and the corner pieces that continue it.
-            anchor: this, clear: true, sources: [{actor: this._surface, edge: 'liquid', notches: () => this._glassFillets(),
+            // The rim faces the screen and continues around the corner pieces.
+            anchor: this, clear: true, sources: [{actor: this._surface, edge: 'faint', notches: () => this._glassFillets(),
                 side: {left: [1, 0], right: [-1, 0], bottom: [0, -1]}[this._edgeName]}],
             solid: this._screenFilled(global.display.list_all_windows()),
             onAttach: effect => this._trackGlassWindows(effect),
@@ -4059,7 +4060,8 @@ class Taskbar extends St.Widget {
     _glassFillets() {
         const overlap = St.ThemeContext.get_for_stage(global.stage).scale_factor;
         const notches = [...this._tileFillets?.values() ?? []].filter(actor => actor.visible).map(actor =>
-            filletNotch({corner: actor._corner, x: actor.x, y: actor.y}, this._edgeName, this._tileFilletRadius, overlap));
+            filletNotch({corner: actor._corner, x: actor.x + actor._leftOverlap, y: actor.y},
+                this._edgeName, this._tileFilletRadius, overlap));
         // While desks slide, the pieces are copies that move with them.
         const {x, y, width} = this._restingRect;
         const sliding = addonSlot(this.feature._extension._features, 'tiling')?.slidingCorners(this._surface) ?? [];
@@ -4080,36 +4082,35 @@ class Taskbar extends St.Widget {
             }
         }
         this._tileFilletRadius = radius;
+        const side = {bottom: St.Side.TOP, left: St.Side.RIGHT, right: St.Side.LEFT}[this._edgeName];
+        // Cover the part of the border inside the bar with the piece's own fill.
+        const overlap = St.ThemeContext.get_for_stage(global.stage).scale_factor - 1;
         for (const [key, {corner, x, y}] of rects) {
             let actor = fillets.get(key);
             if (!actor) {
+                const piece = filletNotch({corner, x: 0, y: 0}, this._edgeName, radius, overlap);
                 actor = new St.DrawingArea({name: `andromeda-taskbar-fillet-${corner}`,
-                    reactive: false, width: radius, height: radius});
+                    reactive: false, width: piece.width, height: piece.height});
                 actor._corner = corner;
+                actor._leftOverlap = -piece.x;
                 Shell.util_set_hidden_from_pick(actor, true);
                 const surface = this._surface;
-                const surfaceColor = () => surface.get_theme_node().get_background_color();
-                // On glass the surface's own color is transparent. The last solid one stays for the fade.
-                let color = surfaceColor();
-                let solid = color.alpha > 0;
+                const readStyle = () => filletStyle(surface.get_theme_node(), side);
+                // Keep the last solid fill and rim for the fade to glass.
+                let style = readStyle();
+                let solid = style.color.alpha > 0;
                 actor.opacity = solid ? 255 : 0;
                 actor.connect('repaint', () => {
                     const cr = actor.get_context();
-                    const {red, green, blue, alpha} = color;
-                    cr.setSourceRGBA(red / 255, green / 255, blue / 255, alpha / 255);
-                    cr.paint();
-                    cr.setOperator(Cairo.Operator.CLEAR);
-                    cr.arc(corner.endsWith('right') ? 0 : radius,
-                        corner.startsWith('bottom') ? 0 : radius, radius, 0, 2 * Math.PI);
-                    cr.fill();
+                    paintFillet(cr, style, ...piece.notch);
                     cr.$dispose();
                 });
                 surface.connectObject('style-changed', () => {
-                    const next = surfaceColor();
+                    const next = readStyle();
                     const wasSolid = solid;
-                    solid = next.alpha > 0;
+                    solid = next.color.alpha > 0;
                     if (solid) {
-                        color = next;
+                        style = next;
                         actor.queue_repaint();
                     }
                     if (solid === wasSolid)
@@ -4133,7 +4134,7 @@ class Taskbar extends St.Widget {
                 // fillets out of the tracked chrome's input and strut bounds.
                 this._background.add_child(actor);
             }
-            actor.set_position(x - this._restingRect.x, y - this._restingRect.y);
+            actor.set_position(x - this._restingRect.x - actor._leftOverlap, y - this._restingRect.y);
         }
     }
 

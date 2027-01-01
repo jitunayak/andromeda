@@ -201,3 +201,12 @@ pixel-shift translation on `_layer`/`_pinnedLayer` (spec 76; whole logical px).
   stage view scale, minus the monitor origin × view scale, is within 0.02 of a whole number on both axes,
   and the plate's mask size equals `round(48 × unit() × viewScale)`. Check again after a pixel-shift step
   moves `_layer` by an odd logical px. The existing clone circle measurement keeps passing at s2.
+
+## *Rev 5* (2027-01-01): icons without backgrounds are 85%
+User: "for those who toggle off the white background, make it 85% as well". With "App icon backgrounds" off, every icon is drawn at 0.85 of the
+plate's diameter instead of 1, also artwork that fills its circle (`full`), on the desktop, taskbar, drawer and widget picker. With backgrounds on, nothing
+changes: 0.7 on a plate, 1 for `full`.
+- The button, its pitch, the notification dot and the drag and launch visuals keep the plate's diameter.
+- The taskbar's device-scale picture (`_queueRaster()`) covers these icons too. 34 px at 1.667 isn't a whole number of pixels, and St.Icon alone
+  would be resampled and soft.
+- `PROBE_STEPS=iconShapes` checks the size.

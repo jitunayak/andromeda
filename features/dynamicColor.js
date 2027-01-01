@@ -2117,7 +2117,7 @@ function extensionRoleRules(c, scheme, light, dark, dotFiles = new Map()) {
         const prefix = isLight ? '.andromeda-themed-icons-light ' : '';
         css += rule(`${prefix}.andromeda-icon-plate.andromeda-themed-icon`,
             {'background-color': disc, '-andromeda-plate-color': disc});
-        // On Liquid glass a color icon has the same lens (lib/iconLens.js).
+        // The lens uses this color while a themed plate waits for a glyph, and for color icons in the light style.
         css += rule(`${prefix}.andromeda-icon-plate`, {'-andromeda-lens-color': disc});
         css += rule(`${prefix}.andromeda-themed-icon-glyph`, {'color': hex(glyph)});
     }

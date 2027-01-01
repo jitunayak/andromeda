@@ -7,7 +7,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 
-import {AGENTS_INTERFACE, AGENTS_PATH, processStart} from '../../lib/agentSessions.js';
+import {AGENTS_INTERFACE, AGENTS_PATH, processStart, sessionTitle} from '../../lib/agentSessions.js';
 import {glassFor} from '../../lib/glassRegistration.js';
 import {getShadeReveal} from '../../lib/shadeReveal.js';
 import {isLightShell} from '../../lib/shellStyle.js';
@@ -142,6 +142,44 @@ export async function agentsProbe(ext, check, {paintFrame, poll, shot, spawnTask
         await until('fixture terminal has focus', () => global.display.focus_window === window);
         await focusTab('agents-tab-a');
         await until('GTK notification updates the terminal tab', () => feature._focusedTab === 'agents-tab-a');
+        const t3Fields = {app: 't3code', cwd: '/tmp/t3-project'};
+        try {
+            await report('t3', 'UserPromptSubmit', {...t3Fields, ancestors: [pid, window.get_pid() + 1]});
+            const t3 = feature._sessions.items.find(session => session.key === 'claude:t3');
+            check('agents: T3 ignores an unrelated focused terminal', !feature._locations.has(t3));
+
+            const tracker = feature._tracker;
+            let activated = false;
+            const t3App = {
+                ...fakeApp,
+                get_id: () => 't3code.desktop',
+                get_n_windows: () => 1,
+                activate: () => { activated = true; },
+            };
+            try {
+                feature._tracker = {get_app_from_pid: ancestor => ancestor === pid ? null : t3App};
+                feature._show(t3);
+                check('agents: Show opens the T3 app without a bound window', activated);
+                t3App.get_n_windows = () => 0;
+                check('agents: Show has no target when no T3 ancestor has a window', !feature._target(t3));
+            } finally {
+                feature._tracker = tracker;
+            }
+
+            await report('t3', 'UserPromptSubmit', {...t3Fields, ancestors: [window.get_pid()]});
+            check('agents: T3 binds its focused window without a tab',
+                feature._target(t3)?.window === window && feature._onScreen(t3) && !feature._locations.get(t3).tab);
+            const location = feature._locations.get(t3);
+            feature._locations.delete(t3);
+            try {
+                check('agents: T3 is on screen with its window focused even without a binding', feature._onScreen(t3));
+            } finally {
+                feature._locations.set(t3, location);
+            }
+            check('agents: T3 keeps the folder name instead of the window title', sessionTitle(t3) === 't3-project');
+        } finally {
+            await report('t3', 'SessionEnd', t3Fields);
+        }
         await report('terminal', 'UserPromptSubmit', {ancestors: [window.get_pid()]});
         await until('working chip and ring', () => working() && feature._chipRing.visible && feature._pill.has_allocation());
         await chipAligned('icon-only working chip');

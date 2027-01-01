@@ -281,25 +281,32 @@ async function taskbarMaximizedSeam(ext, check, bar, window, scheme) {
         const bytes = image.get_pixels();
         const density = image.width / monitor.width;
         const edge = (bar.y - monitor.y) * density;
+        const start = Math.round(edge - density);
+        const end = Math.round(edge + (scale - 1) * density);
+        const dark = scheme === 'prefer-dark';
+        const line = dark ? 255 : 0;
+        const alpha = dark ? 0.13 : 0.11;
         const pixel = (x, y) => {
             const i = y * image.rowstride + x * image.n_channels;
             return [...bytes.slice(i, i + 3)];
         };
         const near = (a, b) => a.every((value, channel) => Math.abs(value - b[channel]) <= 4);
         const rows = [];
-        for (let y = Math.floor(edge) - 3; y <= Math.ceil(edge) + 2; y++) {
+        for (let y = start - 2; y < end + 2; y++) {
             let unexpected = 0;
             for (let x = Math.ceil(16 * scale * density); x < image.width - 16 * scale * density; x++) {
                 const rgb = pixel(x, y);
                 const client = pixel(x, Math.floor(edge - 8 * scale * density));
                 const surface = pixel(x, Math.ceil(edge + 2 * scale * density));
-                if (!near(rgb, client) && !near(rgb, surface))
+                const expected = y < start ? client : y >= end ? surface
+                    : surface.map(value => value + (line - value) * alpha);
+                if (!near(rgb, expected))
                     unexpected++;
             }
             rows.push({y, unexpected});
         }
-        check(`taskbar rev8: ${scheme} top-edge rows contain only client or bar color`,
-            rows.every(row => row.unexpected === 0), {density, edge, rows,
+        check(`taskbar rev33: ${scheme} only the border rows have the faint rim`,
+            rows.every(row => row.unexpected === 0), {density, edge, start, end, rows,
                 monitorScale: global.display.get_monitor_scale(bar.monitorIndex)});
         const after = Main.layoutManager.getWorkAreaForMonitor(bar.monitorIndex);
         check(`taskbar rev8: ${scheme} seam leaves the work area unchanged`,

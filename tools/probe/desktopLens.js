@@ -90,8 +90,11 @@ export async function desktopLensProbe(ext, check, {featureReady, pixelAt, poll,
                 settings.set_boolean('themed-icons', themed);
                 await wait(900);
                 const drawn = await redraw();
-                check(`desktop lens: every ${themed ? 'themed' : 'color'} mask is a lens, ${dark ? 'dark' : 'light'}`,
-                    icons().length === items.length && drawn >= plates().length && lenses().length === items.length &&
+                const folderOnly = dark && !themed;
+                const masks = folderOnly ? 'only the folder mask' : `every ${themed ? 'themed' : 'color'} mask`;
+                check(`desktop lens: ${masks} is a lens, ${dark ? 'dark' : 'light'}`,
+                    icons().length === items.length && (folderOnly ? drawn === 1 : drawn >= plates().length) &&
+                    lenses().length === items.length &&
                     lenses().every(effect => !effect._failed), {drawn, masks: plates().length, lenses: lenses().length});
                 await shot(`desktop-lens-${dark ? 'dark' : 'light'}-${themed ? 'themed' : 'color'}`, desktop._actors.get(items[0]), 260);
             }

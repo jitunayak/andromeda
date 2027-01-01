@@ -4549,8 +4549,16 @@
 .andromeda-taskbar-surface {
     /* Fallback primary #d0bcff (dark) / #6750a4 (light), layered at 8%. */
     background-color: #222129; border-radius: 0; box-shadow: none; transition-duration: 200ms;
+    /* Screen-facing rim, matching the faint edge in lib/glass.js (spec 136 Rev 33). */
+    border: 0 solid rgba(255, 255, 255, 0.13);
 }
-.andromeda-taskbar-light .andromeda-taskbar-surface { background-color: #eeecf4; }
+.andromeda-taskbar-surface-bottom { border-top-width: 1px; }
+.andromeda-taskbar-surface-left { border-right-width: 1px; }
+.andromeda-taskbar-surface-right { border-left-width: 1px; }
+.andromeda-taskbar-light .andromeda-taskbar-surface {
+    background-color: #eeecf4; border-color: rgba(0, 0, 0, 0.11);
+}
+.andromeda-taskbar-surface.andromeda-glass { border-color: transparent !important; }
 .andromeda-taskbar-row { spacing: 0; }
 .andromeda-taskbar-launcher {
     width: 68px; height: 48px; padding: 0; border: 0;
@@ -4613,6 +4621,7 @@
     width: 48px; height: 48px; padding: 0; border: 0; border-radius: 8px;
     background-color: transparent;
 }
+/* Themed plates need their lens color before the glyph's style class arrives. */
 .andromeda-icon-plate { border-radius: 999px; background-color: #ffffff; -andromeda-plate-color: #ffffff; -andromeda-lens-color: #283141; border: 0; box-shadow: none; }
 .andromeda-themed-icons-light .andromeda-icon-plate { -andromeda-lens-color: #d8e2ff; }
 .andromeda-icon-plate-edge { background-color: rgba(0, 0, 0, 0.24); -andromeda-plate-color: rgba(0, 0, 0, 0.24); }

@@ -136,7 +136,7 @@ def _agy_print_mode(args):
 
 
 def find_agent_process(proc_root, wanted=None):
-    """Find the nearest matching ancestor and, for a terminal-less child, its Claude parent."""
+    """Find the nearest agent and its terminal, Claude parent or T3 Code app."""
     self_stat = _read_stat(proc_root, 'self')
     if self_stat is None:
         return None
@@ -148,7 +148,10 @@ def find_agent_process(proc_root, wanted=None):
     agent_start = 0
     agent_tty = 0
     parent = 0
+    pending = 0
+    app = ''
     ancestors = []
+    t3_end = 0
 
     for _ in range(MAX_ANCESTORS * 2):
         if pid <= 1 or pid in seen:
@@ -164,7 +167,7 @@ def find_agent_process(proc_root, wanted=None):
                 agent, args = match
                 if agent == 'claude':
                     options = args[:args.index('--')] if '--' in args else args
-                    if not tty_nr or '-p' in options or '--print' in options:
+                    if '-p' in options or '--print' in options:
                         return None
                 if agent == 'agy' and tty_nr and _agy_print_mode(args):
                     return None
@@ -173,15 +176,32 @@ def find_agent_process(proc_root, wanted=None):
                 agent_tty = tty_nr
         else:
             ancestors.append(pid)
-            if not agent_tty and not parent and tty_nr and _agent_from_proc(proc_root, pid, comm, ('claude',)):
-                parent = pid
+            if comm == 't3code':
+                t3_end = len(ancestors)
+            if not agent_tty and not parent and not app:
+                if comm == 't3code':
+                    if pending:
+                        parent = pending
+                    elif agent != 'agy':
+                        app = 't3code'
+                    else:
+                        return None
+                elif _agent_from_proc(proc_root, pid, comm, ('claude',)):
+                    if agent == 'claude':
+                        return None
+                    if tty_nr:
+                        parent = pid
+                    elif not pending:
+                        pending = pid
             if len(ancestors) >= MAX_ANCESTORS:
                 break
         pid = ppid
 
-    if agent is None or (not agent_tty and not parent) or agent_pid <= 0 or agent_start < 0:
+    if agent is None or (not agent_tty and not parent and not app) or agent_pid <= 0 or agent_start < 0:
         return None
-    return agent, agent_pid, agent_start, ancestors, at, parent
+    if app:
+        ancestors = ancestors[:t3_end]
+    return agent, agent_pid, agent_start, ancestors, at, parent, app
 
 
 def _has_session_bus():
@@ -471,7 +491,7 @@ def _open_worktrees(path):
         return []
 
 
-def _build_payload(data, agent, pid, start, ancestors, at, parent=0):
+def _build_payload(data, agent, pid, start, ancestors, at, parent=0, app=''):
     agy = agent == 'agy'
     event = _agy_event(data) if agy else data.get('hook_event_name')
     if not isinstance(event, str) or event not in EVENTS:
@@ -517,6 +537,7 @@ def _build_payload(data, agent, pid, start, ancestors, at, parent=0):
         # When this hook started: background hooks can overtake each other.
         'at': at,
         'parent': parent,
+        'app': app,
         'worktrees': _open_worktrees(data.get('transcript_path')) if agent == 'claude' and event == 'Stop' else [],
     }
     encoded = json.dumps(payload, ensure_ascii=False, separators=(',', ':'))
@@ -540,7 +561,7 @@ def _run():
     found = find_agent_process(proc_root, wanted)
     if found is None:
         return
-    agent, pid, start, ancestors, at, parent = found
+    agent, pid, start, ancestors, at, parent, app = found
 
     raw = sys.stdin.buffer.read(MAX_STDIN + 1)
     if not raw or len(raw) > MAX_STDIN:
@@ -549,7 +570,7 @@ def _run():
     if not isinstance(data, dict):
         return
 
-    built = _build_payload(data, agent, pid, start, ancestors, at, parent)
+    built = _build_payload(data, agent, pid, start, ancestors, at, parent, app)
     if built is None:
         return
     event, session, payload_json = built

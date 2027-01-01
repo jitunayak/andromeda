@@ -216,7 +216,7 @@ def test_events_and_privacy():
                 report = json.loads(raw_json)
                 assert set(report.keys()) == {
                     'v', 'agent', 'event', 'session', 'cwd', 'title', 'background', 'question', 'pid', 'start', 'ancestors', 'at',
-                    'parent', 'worktrees',
+                    'parent', 'app', 'worktrees',
                 }
                 assert report['v'] == 1
                 assert report['agent'] == agent
@@ -229,7 +229,7 @@ def test_events_and_privacy():
                 assert report['start'] == 456789
                 assert report['ancestors'] == [300, 200]
                 assert report['at'] == 900
-                assert report['parent'] == 0 and report['worktrees'] == []
+                assert report['parent'] == 0 and report['app'] == '' and report['worktrees'] == []
 
         # A last message that ends with a question waits for the user. Only the answer yes or no is sent.
         for message, asks in [('Do you want me to run it?', True), ('Done.\n\n**Ship it?**\n', True), ('Which one ("a" or "b?")', True),
@@ -415,7 +415,7 @@ def test_agy_events_and_transcript():
     assert build('SessionStart') == {
         'v': 1, 'agent': 'agy', 'event': 'SessionStart', 'session': 'agy-1', 'cwd': '/tmp/project',
         'title': None, 'background': False, 'question': False, 'pid': 400, 'start': 456789,
-        'ancestors': [300], 'at': 900, 'parent': 0, 'worktrees': [],
+        'ancestors': [300], 'at': 900, 'parent': 0, 'app': '', 'worktrees': [],
     }
     for value in (0, 0.0):
         assert build('PreInvocation', invocationNum=value)['event'] == 'UserPromptSubmit'
@@ -545,12 +545,67 @@ def test_child_processes():
             assert reporter.find_agent_process(proc, wanted) is None, 'terminal-less Claude cannot be the parent'
             write_stat(proc, 200, 'node', 100, 34816, 123456, ['node', '/fixture/bin/claude'])
             write_stat(proc, 100, 'claude', 1, 34816, 100000)
-            assert reporter.find_agent_process(proc, wanted) == (agent, 400, 456789, [300, 200, 100], 900, 200)
+            assert reporter.find_agent_process(proc, wanted) == (agent, 400, 456789, [300, 200, 100], 900, 200, '')
 
         for tty in (0, 34816):
             make_proc_tree(proc, agent_comm='claude', tty_nr=tty, agent_cmdline=['claude', '-p', 'fixture'])
             write_stat(proc, 300, 'claude', 200, 34816, 234567)
             assert reporter.find_agent_process(proc) is None, 'a Claude print hook is dropped'
+
+
+def test_t3_processes():
+    reporter = load_reporter()
+    with TemporaryDirectory(prefix='andromeda-agents-t3-') as tmp:
+        proc = Path(tmp)
+        for agent, chain, expected in (
+            ('claude', ['t3code'], (0, 't3code')),
+            ('claude', ['t3', 't3code'], (0, 't3code')),
+            ('codex', ['t3code'], (0, 't3code')),
+            ('codex', ['t3', 't3code'], (0, 't3code')),
+            ('codex', ['t3code', 't3code'], (0, 't3code')),
+            ('claude', ['claude', 't3code'], None),
+            ('codex', ['claude', 't3code'], (300, '')),
+            ('codex', ['claude', 'claude', 't3code'], (300, '')),
+            ('codex', ['claude'], None),
+            ('agy', ['t3code'], None),
+            ('agy', ['claude', 't3', 't3code'], (300, '')),
+            ('claude', ['t3code-x'], None),
+            ('claude', ['t3'], None),
+        ):
+            make_proc_tree(proc, agent_comm=agent, tty_nr=0)
+            ancestors = [300 - 100 * i for i in range(len(chain))]
+            for pid, comm in zip(ancestors, chain):
+                write_stat(proc, pid, comm, pid - 100 if pid > ancestors[-1] else 1, 0, 123456)
+            found = reporter.find_agent_process(proc, 'agy' if agent == 'agy' else None)
+            if expected is None:
+                assert found is None, (agent, chain)
+            else:
+                assert found == (agent, 400, 456789, ancestors, 900, *expected), (agent, chain)
+
+        for flag in ('-p', '--print'):
+            make_proc_tree(proc, tty_nr=0, agent_cmdline=['claude', flag, 'fixture'])
+            write_stat(proc, 300, 't3code', 1, 0, 234567)
+            assert reporter.find_agent_process(proc) is None, flag
+
+        make_proc_tree(proc)
+        write_stat(proc, 300, 't3code', 1, 0, 234567)
+        assert reporter.find_agent_process(proc) == ('claude', 400, 456789, [300], 900, 0, '')
+
+        make_proc_tree(proc, tty_nr=0)
+        write_stat(proc, 300, 't3code', 200, 0, 234567)
+        found = reporter.find_agent_process(proc)
+        assert found == ('claude', 400, 456789, [300], 900, 0, 't3code'), 'T3 excludes the launching terminal'
+        data = {'hook_event_name': 'UserPromptSubmit', 'session_id': 't3', 'cwd': '/tmp'}
+        assert json.loads(reporter._build_payload(data, *found)[2])['app'] == 't3code'
+
+        write_stat(proc, 400, 'claude', 300, 34816, 456789)
+        assert reporter.find_agent_process(proc) == ('claude', 400, 456789, [300, 200], 900, 0, '')
+        write_stat(proc, 400, 'claude', 300, 0, 456789)
+        write_stat(proc, 300, 'claude', 200, 34816, 234567)
+        write_stat(proc, 200, 't3code', 1, 0, 123456)
+        assert reporter.find_agent_process(proc) is None, 'a terminal-less Claude under Claude is dropped'
+        write_stat(proc, 400, 'codex', 300, 0, 456789)
+        assert reporter.find_agent_process(proc) == ('codex', 400, 456789, [300, 200], 900, 300, '')
 
 
 def test_open_worktrees():
@@ -704,6 +759,7 @@ def main():
     test_agy_events_and_transcript()
     test_agy_process_and_fork()
     test_child_processes()
+    test_t3_processes()
     test_open_worktrees()
     test_worktree_report_size()
     print('Agents reporter: all three agents, child processes, worktrees, event mapping, privacy, transcript tail, markers, filtering, fork and silence PASS')

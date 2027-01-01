@@ -1,8 +1,7 @@
 use crate::Result;
 use andromeda_connect_proto::{
     der::certificate_fields, encode_packet, identity_packet, parse_discovery_identity,
-    parse_identity, parse_packet,
-    validate_device_id, IdentityBody, Packet, MAX_LINE_BYTES,
+    parse_identity, parse_packet, validate_device_id, IdentityBody, Packet, MAX_LINE_BYTES,
 };
 use rustls::{
     client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier},
@@ -346,7 +345,12 @@ pub(crate) mod tests {
         (params.self_signed(&key).unwrap().pem(), key.serialize_pem())
     }
     fn identity(byte: char) -> IdentityBody {
-        crate::lan::our_identity(byte.to_string().repeat(32), "Test".into(), "laptop".into(), false)
+        crate::lan::our_identity(
+            byte.to_string().repeat(32),
+            "Test".into(),
+            "laptop".into(),
+            false,
+        )
     }
     pub async fn duplex_links() -> (Link, Link) {
         let a = identity('a');

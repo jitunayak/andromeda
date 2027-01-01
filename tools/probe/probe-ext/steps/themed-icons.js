@@ -130,6 +130,12 @@ async function themedIcons(ext, check) {
         Main.uiGroup.add_child(shortcut);
         extras.push(shortcut);
         check('themed-icons: file icons do not opt in', !shortcut._themable && normal(shortcut));
+        const laptop = Gio.File.new_for_path(`${ext.path}/icons/andromeda-laptop.svg`);
+        const laptopView = new IconPlate(new Gio.FileIcon({file: laptop}), 48, {themable: true, allowThemedGicon: true});
+        Main.uiGroup.add_child(laptopView);
+        extras.push(laptopView);
+        check('themed-icons: My Computer uses the drawn laptop glyph', await poll(() =>
+            laptopView._glyphResult?.name === 'andromeda-laptop-symbolic', 5000));
         const drag = taskbar._bars[Main.layoutManager.primaryIndex].buttons.get(webId).getDragActor();
         Main.uiGroup.add_child(drag);
         extras.push(drag);

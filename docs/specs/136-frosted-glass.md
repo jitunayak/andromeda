@@ -105,7 +105,8 @@ Draw order inside one masked draw: blurred backdrop, luminance curve, tint, edge
   - dark: if `L > 90`, `n = 90 + 60 * (1 - exp(-(L - 90) / 60))`, `rgb *= n / L`
   - light: if `L < 140`, `n = 140 - 50 * (1 - exp(-(140 - L) / 50))`, `rgb += (255 - rgb) * (n - L) / (255 - L)`
 - Light or dark follows the luminance of the surface's own color, not the global theme.
-- The taskbar has no edge (only Liquid glass lights its rim, Rev 13). Every other surface has one.
+- The taskbar has only a faint line on the side that faces the screen (Rev 33), brighter on Liquid glass (Rev 13). Every other surface has the
+  edge all round.
 - Tiles, cards, buttons and list rows inside a surface stay exactly as opaque as today (not with Liquid glass, Rev 16). The textless plates under a collapsed phone
   section are translucent (spec 39 J), so they fade into the glass.
 - Selected rows (user, 2026-12-16: "do you think the selection looks a little weird?"; it read as a dark slab on the glass). In the desktop
@@ -292,6 +293,37 @@ grays (#D6D6D6 dark, #323232 light). Thumbnails, the checked microphone and the 
   instead of 34%, so the plus keeps 3:1 on a white wallpaper. Hovering adds white: 14% dark, 38% light; pressed 20% / 62%.
   Without Liquid glass the pill keeps its accent, with 16% / 24% layers instead of 8% / 12%, which hardly showed. The round button had no
   hover or pressed color and has the usual 8% / 12%. `PROBE_STEPS=liquidOverview` checks it.
+- *Rev 30 (2027-01-01, user: "do you think the taskbar app icons look weird with the lens?", then from a mockup "Lets keep the googlebook white
+  icons"):* in the dark style a color icon has the plain white mask again on Liquid glass, in the taskbar and on the desktop, as on a Googlebook,
+  whose color icons look the same in light and dark. The dark lens of Rev 25 was hardly darker than the bar, so only a thin ring showed around each logo.
+  - It follows the Themed icons setting, not the icon: with it on, an app without a themed glyph keeps the dark lens, so a themed bar
+    looks the same all over. A symbolic icon with Themed icons off has the plain white mask too.
+  - The same on a bar that is solid for a window (Rev 28): plain white, with no rim.
+  - Not changed: themed icons, folders, and everything in the light style (Rev 26).
+  - `PROBE_STEPS=iconLens,desktopLens` checks it.
+- *Rev 32 (2027-01-01, user: "we need to make the glass adaptive behind the widget so that when you change virtual desks it doesn't look
+  disconnected from the background"):* during a desk switch the glass of widgets and the lenses of desktop icons follow their desk's wallpaper.
+  The wallpaper lags behind its desk (spec 12 Rev 55), but the glass kept showing the part behind it at rest, up to 180 px off in mid-slide.
+  - Each desk's copy of the desktop layer is a `WallpaperLayerClone` (`lib/wallpaperGlass.js`). While it paints, `WallpaperGlass` gives its picture
+    moved by that desk's wallpaper translation. Two desks paint the same layer in one frame, so the shift holds only during one copy's paint.
+  - Nothing is captured or blurred again. At 1.667, with 24 icons, a frame of the switch takes 0 to 2 ms more, because each lens is drawn anew per desk.
+  - `PROBE_STEPS=widgetGlass` holds a switch in the middle and checks both desks.
+- *Rev 33 (2027-01-01, user: "add a very faint rim to the top of the taskbar to distinguish between the edge of the taskbar to app, including when
+  the app is maximized. Should apply to all including liquid glass", then "do b" to the mockup's three strengths):* the taskbar has a faint line
+  in every style, solid too.
+  - 1 logical px along the side that faces the screen (top of a bottom bar, inner side of a side bar): white 13% in the dark style, black 11% in
+    the light one. It is the outermost row of `andromeda-taskbar-surface`, which already covers the window's last pixel, so nothing moves and
+    the bar's size, strut and input stay.
+  - Solid bar, which is also every bar with a maximized window or tiles that fill the screen: a CSS border on that one side of the surface. The
+    corner pieces of a tiled window continue it round their curve (`syncTileFillets()` in `features/taskbar.js`, `lib/windowFillets.js` while
+    desks slide), and no line crosses a piece's base at rest.
+  - Glass: the class makes the border transparent and the glass draws the line, so the corner pieces get it too. Frosted glass has exactly the faint
+    line. With Liquid glass it goes over to Rev 13's highlight with the same `shine` that fades that in: at Strength 50 and up it looks as before,
+    and at 0 it is the faint line.
+  - Going solid and back, the line fades with the bar's own 200 ms.
+  - Where the glass has no picture yet, or can't blend on that view, its solid fallback has the faint line too.
+  - No setting, and the same with Dynamic Color off. Known limit: while desks slide over a solid bar, the straight line can show across the base
+    of a sliding corner piece.
 - The small corner pieces between a tiled window and the taskbar always look like the bar. They copied its own fill, which is transparent on
   glass, so bare wallpaper showed. The taskbar's glass now draws them too (`notches`, from the same capture and in the same tint), reaching
   one logical px under the bar so no seam shows. When the bar turns solid, or glass again, they fade with it.

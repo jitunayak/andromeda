@@ -13,7 +13,7 @@ import {WEB_ASSISTANTS} from '../lib/assistants.js';
 import {FLATPAK_BROWSERS} from '../lib/compatibility.js';
 import {LOCAL_APPLICATION_ID} from '../lib/localModelHandoff.js';
 import {providerDesktopId} from '../lib/magicPointerDesktopEntry.js';
-import {chromiumMonochromeDirectory, findChromiumMonochrome, isDeveloperIcon, isWebApp, lawnicon, shippedThemedIcon, solidIcon, themedIconNames, tracesWell} from '../lib/themedIconLookup.js';
+import {bundledGlyph, chromiumMonochromeDirectory, findChromiumMonochrome, isDeveloperIcon, isWebApp, lawnicon, shippedThemedIcon, solidIcon, themedIconNames, tracesWell} from '../lib/themedIconLookup.js';
 
 const root = Gio.File.new_for_uri(import.meta.url).get_parent().get_parent();
 let checks = 0;
@@ -769,15 +769,27 @@ assert(complete(outlineMask(normalDisc.mask.map(a => a / 2), {monochrome: true, 
     'a solid glyph keeps its lighter tones');
 assert(discOutline.outlined && !solidDisc.outlined && solidDisc.mask[128 * 256 + 128] === 255,
     'a solid glyph keeps its filled center where the default outlines it');
-const photosHandle = Rsvg.Handle.new_from_file(shippedPhotos.file.get_path());
-photosHandle.set_size_callback(() => [256, 256]);
-const photosPixbuf = photosHandle.get_pixbuf();
-const photosResult = generate(photosPixbuf, 40 * 0.60, {monochrome: true});
+function shippedMask(file) {
+    const handle = Rsvg.Handle.new_from_file(file.get_path());
+    handle.set_size_callback(() => [256, 256]);
+    return generate(handle.get_pixbuf(), 40 * 0.60, {monochrome: true});
+}
+
+const laptop = bundledGlyph(root.resolve_relative_path('icons/andromeda-laptop.svg'));
+assert(laptop?.equal(root.resolve_relative_path('icons/themed/andromeda-laptop-symbolic.svg')),
+    'the bundled laptop resolves to its drawn glyph');
+assert(bundledGlyph(bundledSettingsFile) === null, 'a bundled icon without a themed glyph keeps its trace');
+assert(bundledGlyph(root.get_child('andromeda-laptop.svg')) === null,
+    'a laptop icon outside icons/ keeps its trace');
+const laptopResult = shippedMask(laptop);
+fitted(laptopResult);
+assert(regions(laptopResult.mask, laptopResult.size).length === 2,
+    'the laptop screen and base line are separate');
+
+const photosResult = shippedMask(shippedPhotos.file);
 assert(!photosResult.outlined, 'the shipped Photos half-discs remain line art');
 fitted(photosResult, {full: false});
-const sheetsHandle = Rsvg.Handle.new_from_file(shippedSheets.file.get_path());
-sheetsHandle.set_size_callback(() => [256, 256]);
-const sheetsResult = generate(sheetsHandle.get_pixbuf(), 40 * 0.60, {monochrome: true});
+const sheetsResult = shippedMask(shippedSheets.file);
 assert(!sheetsResult.outlined, 'the shipped Sheets card remains line art');
 fitted(sheetsResult);
 assert(JSON.stringify(webNames('Docs (PWA)')) === JSON.stringify(['docs-symbolic', 'google-docs-symbolic']),

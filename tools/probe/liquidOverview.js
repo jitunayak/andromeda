@@ -47,6 +47,13 @@ export async function liquidOverviewProbe(ext, check, {featureReady, pixelAt, po
         const rows = [await brighter(0), ...side ? [await brighter(Math.sign(step))] : []];
         return rows.reduce((best, row) => row.rise > best.rise ? row : best);
     };
+    // Without the highlight the bar has the faint line: white 13% in dark style, black 11% in light (spec 136 Rev 33).
+    const isFaint = ({rise, b}, dark) => {
+        const inside = b.reduce((sum, value) => sum + value, 0) / 3;
+        // At a fractional scale the sampled row can be the line's second, which it covers only in part.
+        const share = rise / (dark ? 0.13 * (255 - inside) : -0.11 * inside);
+        return share > 0.45 && share < 1.25;
+    };
     try {
         await probeDesktop(ext, check, 'liquid overview');
         restoreScale = await probeScale(check);
@@ -66,7 +73,7 @@ export async function liquidOverviewProbe(ext, check, {featureReady, pixelAt, po
                 await features.get('dynamic-color')?.whenIdle();
                 await shot(`${style}-desktop-${scheme}`, global.stage, 0);
                 const line = await rim();
-                check(`liquid overview: ${style} ${scheme} taskbar rim`, liquid ? line.rise > 14 : line.rise < 12, line);
+                check(`liquid overview: ${style} ${scheme} taskbar rim`, liquid ? line.rise > 14 : isFaint(line, scheme === 'prefer-dark'), line);
                 Main.overview.show();
                 check(`liquid overview: ${style} ${scheme} opens`, await poll(() => Main.overview.visible &&
                     !Main.overview.animationInProgress, 8000, 20));
@@ -190,7 +197,7 @@ export async function liquidOverviewProbe(ext, check, {featureReady, pixelAt, po
         settings.set_int('liquid-glass-strength', 0);
         await wait(500);
         const none = await rim();
-        check('liquid overview: strength 0 has no taskbar rim, like Frosted glass', none.rise < 12, none);
+        check('liquid overview: strength 0 has the faint taskbar rim of Frosted glass', isFaint(none, false), none);
         settings.set_int('liquid-glass-strength', 50);
         for (const side of ['left', 'right']) {
             settings.set_string('taskbar-position', side);

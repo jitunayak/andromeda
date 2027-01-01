@@ -182,6 +182,7 @@ class Actor extends Signals {
     set_style(style) { this.alive(); this.style = style; }
     add_effect(effect) { this.alive(); (this.effects ??= []).push(effect); effect.actor = this; }
     queue_relayout() { this.alive(); this.relayouts = (this.relayouts ?? 0) + 1; }
+    queue_redraw() { this.alive(); }
     set_allocation(box) { this.alive(); this.allocation = box; }
     get allocation() {
         this.alive();
@@ -625,7 +626,7 @@ const {DesktopFeature: Host, PROPERTIES_LAUNCH, setShellVariant} = new Function(
     'desktopCall', 'deleteTree', 'validName', 'nearestFreeCells', 'DesktopDropTarget', 'DesktopSnackbar', 'ShellMountOperation', 'widgetResize', 'groupDragCells', 'subtractBar', 'taskbarEdge', 'showClockFaces', 'showBadgeShapes', 'disposeSoundTheme', 'ShortcutChooser', 'syncDesktop', 'toDisplay', 'fromDisplay', 'appIcon', 'quickShareAvailable', 'shareWithQuickShare', 'DesktopDragSurface', 'MAX_WIDGET_COPIES', 'canAddWidget', 'widgetCount',
     'ABOUT_COMPUTER_DESKTOP_ID', 'aboutComputerDesktopEntry',
     'PendingLaunches', 'acquireWindowEffects', 'WindowIconMotion', 'monitorForIconRect', 'isIconMotionWindow', 'physicalPixelNudge',
-    'appLauncherName', 'planAppFiles', 'desktopComputerIcon', 'setReactiveQuiet', 'QuietFocusWidget', 'DeskIcon', 'glassFor',
+    'appLauncherName', 'planAppFiles', 'desktopComputerIcon', 'setReactiveQuiet', 'QuietFocusWidget', 'DeskIcon', 'glassFor', 'WallpaperLayerClone',
     shellStyleBindings + folderValues + '\n' + widgetGeometrySource + '\n' +
     launchValues + '\n' +
     source.slice(source.indexOf('export class DesktopFeature')).replace('export class', 'class') +
@@ -663,7 +664,7 @@ const {DesktopFeature: Host, PROPERTIES_LAUNCH, setShellVariant} = new Function(
     ABOUT_COMPUTER_DESKTOP_ID, aboutComputerDesktopEntry, PendingLaunches,
     () => ({hasMap: false, release() {}}),
     class { finishFullscreen() {} finishAll() {} }, monitorForIconRect, window => window.eligible !== false, physicalPixelNudge,
-    appLauncherName, planAppFiles, desktopComputerIcon, (actor, reactive) => { actor.reactive = reactive; }, st.Widget, st.Icon, () => null);
+    appLauncherName, planAppFiles, desktopComputerIcon, (actor, reactive) => { actor.reactive = reactive; }, st.Widget, st.Icon, () => null, Actor);
 Host.prototype._wallpaperGlass = {setMonitor() {}, destroy() {}};
 Host.prototype._widgetGlass = {setMonitor() {}, sync() {}, destroy() {}};
 const Item = new Function('GObject', 'St', 'Clutter', 'DND', 'global', 'accessible', 'unit', 'guardAppDrag', 'watchAppIdentity', 'addIconGrow',
@@ -1825,8 +1826,8 @@ for (const [type, width, col, anchor, savedCol] of [
                 plates.setThemedIcons(true);
                 assert(plate._glyphKey && plate._plate.visible, 'Computer enters the shared themed-icon path');
                 plates.setIconCircles(false);
-                assert(!plate._plate.visible && !plate._glyphKey && plate._icon.icon_size === 48,
-                    'circles off restores the full-color Computer glyph at full size');
+                assert(!plate._plate.visible && !plate._glyphKey && plate._icon.icon_size === 41,
+                    'circles off restores the full-color Computer glyph at 85%');
                 plates.setIconCircles(true);
                 assert(plate._plate.visible && plate._glyphKey, 'circles on restores Computer theming live');
                 plates.setThemedIcons(false);
@@ -8222,9 +8223,9 @@ try {
                 plate._icon.icon_size === (kind === 'plate' ? 34 : 48),
             'app and gicon inputs share classification, circle visibility and glyph sizing');
             plates.setIconCircles(false);
-            assert(plate.kind === kind && !plate._plate.visible && plate._icon.icon_size === 48 &&
+            assert(plate.kind === kind && !plate._plate.visible && plate._icon.icon_size === 41 &&
                 !plate._icon.has_style_class_name('andromeda-icon-plate-glyph'),
-            'circles off retains classification and draws either input at the full diameter');
+            'circles off retains classification and draws either input at 85% of the diameter');
             plates.setIconCircles(true);
             assert(plate._plate.visible === (kind === 'plate'), 'circles on restores either input live');
         }

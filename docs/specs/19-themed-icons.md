@@ -802,3 +802,13 @@ entries have no `--app-id`, so they are looked up as native apps, and no map kne
   `<browser>.AndromedaGlint.<name>`; `reviewedKeys()` reads it as the normal id.
 - The local model and the fallback window have our own drawings in `icons/themed/`: the chip with a sparkle, the pointer with a sparkle.
 - `tools/themed-icons-test.js` checks every assistant with every supported browser id. The downloaded pack needs no new revision.
+
+## *Rev 22* A drawn laptop for My Computer (user, 2027-01-01)
+
+The user, with a screenshot: "the 'my computer' icon for laptops looks bad". On a laptop the desktop item shows our own color file
+`icons/andromeda-laptop.svg`, and a file icon without an app always got a trace. The screen and the keyboard deck ran together like an open book.
+- New drawing `icons/themed/andromeda-laptop-symbolic.svg`: a screen over a base line, like the laptop in the Files sidebar.
+- `bundledGlyph(file)` in `lib/themedIconLookup.js` returns `icons/themed/<name>-symbolic.svg` for one of our own `icons/<name>.svg`
+  files, else null. `resolveGlyph()` uses it for a file icon without an app, before the trace. Files from anywhere else, also with the
+  same name, are traced as before, and so is a user's own artwork for an app.
+- The color laptop (Themed icons off, Files, About) does not change. Other computers keep the icon theme's `computer-symbolic`.

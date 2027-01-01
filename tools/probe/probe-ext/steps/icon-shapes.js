@@ -221,6 +221,22 @@ async function iconShapes(ext, check) {
                 }
             }
         }
+        settings.set_boolean('app-icon-circles', false);
+        const uiScale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+        const deviceScale = global.display.get_monitor_scale(Main.layoutManager.primaryIndex);
+        for (const [where, view] of [['desktop', desktopView()], ['taskbar', button()._iconPlate]]) {
+            const name = `icon-shapes-no-background-${where}`;
+            const ready = await poll(() => !view._plate.visible && !view._rasterRequest &&
+                (view._raster ?? view._icon).has_allocation(), 5000);
+            await paintFrame();
+            const icon = view._raster ?? view._icon;
+            const size = icon.width * icon.scale_x * deviceScale / uiScale;
+            const expected = view._diameter * 0.85 * deviceScale;
+            check(`${name}: hidden plate and 85% icon`, ready && !view._plate.visible &&
+                Math.abs(size - expected) <= 1, {size, expected, raster: !!view._raster});
+            await shot(name, view, 0);
+        }
+        settings.set_boolean('app-icon-circles', true);
     } finally {
         drawer?.close(false);
         if (items) {

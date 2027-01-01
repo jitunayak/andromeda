@@ -515,6 +515,43 @@ async function frostedGlass(ext, check) {
             await close();
         }
     };
+    const checkBarRim = async () => {
+        const effect = glassFor(bar()._background);
+        const {dark} = effect._sources[0].style;
+        if (!effect._solid && effect._liquid(dark)?.shine)
+            return;
+        await paintFrame();
+        const {x, y, width} = allocatedBounds(bar()._surface);
+        const column = Math.round(x + width * 0.85);
+        const line = await pixelAt(column, Math.round(y));
+        const below = await pixelAt(column, Math.round(y) + 3);
+        const difference = glassLuminance(line) - glassLuminance(below);
+        check(`frosted glass: ${dark ? 'dark' : 'light'} ${effect._solid ? 'solid' : 'glass'} taskbar has a faint rim`,
+            dark ? difference > 0 : difference < 0, {line, below});
+        if (effect._solid)
+            return;
+        // Without a picture the glass paints the solid color, with the same line.
+        const renderer = effect._renderer;
+        renderer.colorsAllowed = () => false;
+        effect._queueFill = () => {};
+        try {
+            effect.queue_repaint();
+            await paintFrame();
+            const fallback = {line: await pixelAt(column, Math.round(y)), below: await pixelAt(column, Math.round(y) + 3)};
+            const {rgb} = effect._sources[0].style;
+            check(`frosted glass: ${dark ? 'dark' : 'light'} taskbar keeps the faint rim on its solid fallback`,
+                fallback.below.every((value, i) => Math.abs(value - rgb[i]) <= 2) && fallback.line.every((value, i) => {
+                    // At a fractional scale the sampled row can be the line's second, which it covers only in part.
+                    const share = (value - rgb[i]) / (dark ? (255 - rgb[i]) * 0.13 : rgb[i] * -0.11);
+                    return share > 0.45 && share < 1.15;
+                }), {...fallback, rgb});
+        } finally {
+            delete renderer.colorsAllowed;
+            delete effect._queueFill;
+            effect.queue_repaint();
+        }
+        await until('the taskbar is glass again after the fallback', () => captureReady(bar()._background));
+    };
     const checkTiledBar = async () => {
         const tiling = await featureReady(ext, 'window-tiling');
         const monitor = Main.layoutManager.primaryIndex;
@@ -557,12 +594,14 @@ async function frostedGlass(ext, check) {
             item.notches = notches;
             check('frosted glass: the corner above a glass taskbar is glass too',
                 apart(glassCorner) <= 8 && apart([glassCorner[0], bareCorner[0]]) > 4, {glassCorner, bareCorner});
+            await checkBarRim();
             await tiling.tile(window, 'left', monitor);
             await until('two halves make the taskbar solid', () => settled('right') && tiling.getTile(window) === 'left' &&
                 barEffect()._solid && !bar()._surface.has_style_class_name(GLASS_CLASS));
             await until('the solid taskbar and its corner have faded in', () => !barEffect()._fadeId && fillet()?.opacity === 255);
             const solidCorner = await corner();
             check('frosted glass: the corner above a solid taskbar has its exact color', apart(solidCorner) <= 2, solidCorner);
+            await checkBarRim();
             const divider = () => tiling._dividers.get(monitor);
             await until('divider joins the halves', () => divider()?.hasPair(window, second));
             watch = global.stage.connect('after-paint', () => flips.push(barEffect()._solid));
@@ -1117,6 +1156,9 @@ async function frostedGlass(ext, check) {
                         await until('static colors follow Dynamic Color',
                             () => Main.uiGroup.has_style_class_name(staticClass) === !dynamic);
                         const variant = `${dynamic ? 'dynamic' : 'static'} ${light ? 'light' : 'dark'}`;
+                        await until('taskbar glass follows the scheme', () => captureReady(bar()._background) &&
+                            glassFor(bar()._background)._sources[0].style.dark === !light);
+                        await checkBarRim();
                         await menuInk(`${variant} quick-settings`, () => qs);
                         await checkInk(`${variant} Active apps page`, async () => {
                             menuOpen(qs);

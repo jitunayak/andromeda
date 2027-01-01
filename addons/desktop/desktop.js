@@ -60,7 +60,7 @@ import {DesktopDropTarget} from '../../lib/desktopDrop.js';
 import {DesktopDragSurface} from '../../lib/desktopDragSurface.js';
 import {glassFor, registerGlassProvider, unregisterGlassProvider} from '../../lib/glassRegistration.js';
 import {IconLensEffect} from '../../lib/iconLens.js';
-import {WallpaperGlass} from '../../lib/wallpaperGlass.js';
+import {WallpaperGlass, WallpaperLayerClone} from '../../lib/wallpaperGlass.js';
 import {WidgetGlass} from '../../lib/widgetGlass.js';
 import {showBadgeShapes, showClockFaces, showWidgetPicker} from './widgetPicker.js';
 import {motionTime, easeActor, STANDARD, STANDARD_ACCELERATE, EMPHASIZED_DECELERATE} from '../../lib/motion.js';
@@ -1018,7 +1018,7 @@ export class DesktopFeature {
             if (feature._enabled && feature._layer?.visible && area &&
                 this._monitor.index === feature._areaMonitor?.index) {
                 const clone = feature._createLayerClone(area.x - this._monitor.x, area.y - this._monitor.y,
-                    area.width, area.height);
+                    area.width, area.height, this.get_first_child());
                 feature._switchClones.add(clone);
                 clone.connect('destroy', () => feature._switchClones.delete(clone));
                 this.add_child(clone);
@@ -1932,8 +1932,8 @@ export class DesktopFeature {
             !global.display.get_monitor_in_fullscreen(monitor.index);
     }
 
-    _createLayerClone(x, y, width, height) {
-        const clone = new Clutter.Clone({source: this._layer, x, y, width, height});
+    _createLayerClone(x, y, width, height, wallpaper = null) {
+        const clone = new WallpaperLayerClone({source: this._layer, x, y, width, height, wallpaper});
         // Clutter.Clone ignores its source's transform.
         const bindings = ['translation-x', 'translation-y'].map(property =>
             this._layer.bind_property(property, clone, property, GObject.BindingFlags.SYNC_CREATE));

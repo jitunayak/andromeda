@@ -1951,7 +1951,7 @@ async function splitDivider(ext, check) {
                 const rect = {x, y, width: fillet?.width, height: fillet?.height};
                 check(`split-divider: ${edge}-${side} cutout and bar overlap`, matches(rect, {
                     x: edgeX - (i === 0 ? 0 : filletRadius), y: barEdge - (top ? scale : filletRadius),
-                    width: filletRadius, height: top ? filletRadius + scale : filletRadius,
+                    width: filletRadius, height: filletRadius + scale - (top ? 0 : 1),
                 }, 0) && !fillet.reactive, rect);
                 const pixel = await pixelAt(sampleX, barEdge + (top ? scale : -scale - 1));
                 // Sample the top bar above the overlap because its black fill is painted by an effect.

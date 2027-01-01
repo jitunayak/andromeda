@@ -386,10 +386,7 @@ mod tests {
             receive(json!({"id":"a","payloadHash":"two"})),
             (false, false)
         );
-        assert_eq!(
-            receive(json!({"id":"a","conversation":[]})),
-            (false, false)
-        );
+        assert_eq!(receive(json!({"id":"a","conversation":[]})), (false, false));
         assert_eq!(receive(json!({"id":"a"})), (false, false));
         assert_eq!(
             receive(json!({"id":"b","payloadHash":"two"})),

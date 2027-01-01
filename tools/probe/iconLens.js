@@ -8,7 +8,7 @@ const APPS = ['org.gnome.Nautilus', 'org.gnome.Epiphany', 'org.gnome.Ptyxis', 'o
     'org.gnome.Settings', 'org.gnome.DiskUtility', 'org.gnome.Logs', 'org.gnome.Yelp', 'org.gnome.Extensions', 'org.gnome.Calculator',
     'org.gnome.Characters', 'org.gnome.clocks', 'org.gnome.Weather', 'org.gnome.Maps', 'org.gnome.Loupe'];
 
-// Icon masks in the taskbar are lenses on Liquid glass, behind themed and color icons (spec 136 Rev 18, 20), and keep the lens's light on a solid bar (Rev 28).
+// In the dark style with Themed icons off, the taskbar uses plain white masks on both Liquid glass and a solid bar (spec 136 Rev 30).
 // PROBE_LIQUID_WALLPAPER=<file> uses a wallpaper of your own. PROBE_ICON_LENS_COST=1 also times frames with and without lenses.
 export async function iconLensProbe(ext, check, {log, poll, probeDesktop, probeScale, shot, wait}) {
     const {glassStats} = await import(`file://${ext.path}/lib/glass.js`);
@@ -26,6 +26,10 @@ export async function iconLensProbe(ext, check, {log, poll, probeDesktop, probeS
     const effects = () => plates().flatMap(plate => plate._plateLayer.get_effects().filter(effect => effect._lens));
     // An icon that fills its shape has no mask to draw.
     const lensed = () => plates().filter(plate => plate._plate.mapped);
+    const plainWhite = () => lensed().length > 0 && lensed().every(({_plate}) => {
+        const [found, color] = _plate.get_theme_node().lookup_color('-andromeda-plate-color', false);
+        return found && color.red === 255 && color.green === 255 && color.blue === 255 && color.alpha === 255;
+    }) && effects().every(effect => !effect._drawn && !effect._solidDrawn);
     const glyphs = () => plates().filter(plate => plate.hasGlyph).length;
     const redraw = async () => {
         const before = glassStats.lenses;
@@ -73,7 +77,6 @@ export async function iconLensProbe(ext, check, {log, poll, probeDesktop, probeS
                 check(`icon lens: a screenshot has them too, ${dark ? 'dark' : 'light'} ${shape}`, glassStats.lenses - live >= lensed().length,
                     {drawn: glassStats.lenses - live});
             }
-            // The same icons in their own colors, on lenses as light or dark as the themed ones (Rev 25).
             settings.set_boolean('themed-icons', false);
             for (const shape of ['circle', 'square']) {
                 settings.set_string('app-icon-shape', shape);
@@ -81,20 +84,26 @@ export async function iconLensProbe(ext, check, {log, poll, probeDesktop, probeS
                 await wait(700);
                 const masks = lensed().length;
                 const drawn = await redraw();
-                check(`icon lens: color icons on ${shape} lenses, ${dark ? 'dark' : 'light'}`, color && drawn >= masks &&
+                check(`icon lens: color icons on ${shape} ${dark ? 'white masks' : 'light lenses'}`,
+                    color && (dark ? drawn === 0 && plainWhite() : drawn >= masks) &&
                     effects().every(effect => !effect._failed), {drawn, plates: plates().length, masks});
-                // Rec. 709 luma of the color each lens is tinted with; a symbolic icon keeps the white mask's.
-                const lumas = effects().filter(effect => effect._plate.mapped && !effect._icon.isSymbolic).map(({_colors: {lens: [r, g, b]}}) =>
-                    r * 0.2126 + g * 0.7152 + b * 0.0722);
-                check(`icon lens: color icons on ${shape} lenses are ${dark ? 'dark' : 'light, not white'}`, lumas.length > 0 &&
-                    lumas.every(luma => dark ? luma < 0.4 : luma > 0.6 && luma < 0.97), {lumas});
+                if (!dark) {
+                    // Rec. 709 luma of the tint.
+                    const lumas = effects().filter(effect => effect._plate.mapped && !effect._icon.isSymbolic)
+                        .map(({_colors: {lens: [r, g, b]}}) => r * 0.2126 + g * 0.7152 + b * 0.0722);
+                    check(`icon lens: light tint on ${shape} lenses`, lumas.length > 0 &&
+                        lumas.every(luma => luma > 0.6 && luma < 0.97), {lumas});
+                }
                 const symbolics = effects().filter(effect => effect._plate.mapped && effect._icon.isSymbolic);
-                check(`icon lens: symbolic icons on ${shape} keep a white lens only in the dark style, ${dark ? 'dark' : 'light'}`,
-                    symbolics.length > 0 && symbolics.every(effect => effect._colors.symbolic === dark), {symbolic: symbolics.length});
+                check(`icon lens: symbolic icons on ${shape} ${dark ? 'white masks' : 'light lenses'}`,
+                    symbolics.length > 0 && (dark ? plainWhite() : symbolics.every(effect => !effect._colors.symbolic)),
+                    {symbolic: symbolics.length});
                 await shot(`icon-lens-color-${dark ? 'dark' : 'light'}-${shape}`, bar(), 40);
             }
             settings.set_boolean('themed-icons', true);
             await poll(() => glyphs() > 0, 5000, 50);
+            if (dark)
+                check('icon lens: turning Themed icons back on restores dark lenses', await redraw() >= lensed().length);
             settings.set_string('app-icon-shape', 'circle');
             await wait(700);
         }
@@ -140,12 +149,16 @@ export async function iconLensProbe(ext, check, {log, poll, probeDesktop, probeS
                 await wait(1500);
                 const name = `${themed ? 'themed' : 'color'} icons, ${dark ? 'dark' : 'light'}`;
                 const drawn = await redrawSolid();
-                check(`icon lens: solid disks keep their light, ${name}`, drawn >= lensed().length &&
+                const plain = dark && !themed;
+                check(`icon lens: ${plain ? 'plain white disks' : 'solid disks keep their light'}, ${name}`,
+                    (plain ? drawn === 0 && plainWhite() : drawn >= lensed().length) &&
                     effects().every(effect => !effect._failed), {drawn, masks: lensed().length});
-                const drawnDisks = effects().filter(effect => effect._plate.mapped && !effect._icon.isSymbolic);
-                const whites = drawnDisks.filter(effect => effect._colors.solid.every(value => value === 1)).length;
-                check(`icon lens: only color icons in the light style have a white disk, ${name}`,
-                    drawnDisks.length > 0 && whites === (!themed && !dark ? drawnDisks.length : 0), {whites, disks: drawnDisks.length});
+                if (!plain) {
+                    const drawnDisks = effects().filter(effect => effect._plate.mapped && !effect._icon.isSymbolic);
+                    const whites = drawnDisks.filter(effect => effect._colors.solid.every(value => value === 1)).length;
+                    check(`icon lens: only color icons have a white disk, ${name}`,
+                        drawnDisks.length > 0 && whites === (themed ? 0 : drawnDisks.length), {whites, disks: drawnDisks.length});
+                }
                 await shot(`icon-lens-maximized-${dark ? 'dark' : 'light'}-${themed ? 'themed' : 'color'}`, bar(), 40);
             }
         }

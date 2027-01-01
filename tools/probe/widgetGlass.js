@@ -1,6 +1,7 @@
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
@@ -8,6 +9,141 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 const CARDS = ['volume-mixer', 'quick-toggles', 'clipboard', 'note'];
 const DRAWN = ['system-monitor', 'disk-space', 'network-monitor', 'battery', 'calendar-schedule'];
 const PLAIN = ['clock-digital', 'clock-analog', 'eyes'];
+
+async function switchGlass(ext, check, {featureReady, log, poll, shot}, desktop, effect, glassFor) {
+    const {_settings: settings} = ext.stateObj;
+    const mutter = new Gio.Settings({schema_id: 'org.gnome.mutter'});
+    const wm = new Gio.Settings({schema_id: 'org.gnome.desktop.wm.preferences'});
+    const manager = global.workspace_manager;
+    const controller = Main.wm._workspaceAnimation;
+    const animation = St.Settings.get();
+    const slowdown = animation.slow_down_factor;
+    const active = manager.get_active_workspace_index();
+    const saved = [[settings, 'desks-enabled'], [settings, 'wallpaper-parallax'],
+        [settings, 'desks-saved-dynamic'], [settings, 'desks-saved-count'], [settings, 'themed-icons'],
+        [mutter, 'dynamic-workspaces'], [wm, 'num-workspaces']]
+        .map(([source, key]) => [source, key, source.get_user_value(key)]);
+    const settled = () => poll(() => !controller._switchData && !Main.wm._switchInProgress, 8000);
+    const monitor = Main.layoutManager.primaryMonitor;
+    const lens = () => glassFor(desktop._wallpaperGlass).lensBackdrop(null)?.state;
+    const resting = layout => layout?.x === monitor.x && layout.y === monitor.y;
+    const layouts = [], lenses = [], after = [];
+    let iconLens;
+    const draw = effect._draw;
+    let desks;
+    try {
+        settings.set_boolean('desks-enabled', true);
+        settings.set_boolean('wallpaper-parallax', true);
+        desks = await featureReady(ext, 'desks');
+        await featureReady(ext, 'wallpaper-parallax');
+        if (manager.n_workspaces < 2)
+            wm.set_int('num-workspaces', 2);
+        if (!await poll(() => manager.n_workspaces >= 2, 5000) || !await settled())
+            throw new Error('Widget glass needs two settled desks');
+        // An app icon in the place of a widget without a card. In the dark style only themed icons are lenses (Rev 30).
+        settings.set_boolean('themed-icons', true);
+        const app = ['org.gnome.Nautilus.desktop', 'org.gnome.TextEditor.desktop'].find(id => desktop._appSystem.lookup_app(id));
+        const {anchor, col, row} = desktop._store.items.find(({kind}) => PLAIN.includes(kind));
+        const item = {type: 'app', app, anchor, col, row};
+        desktop._store.items = [...desktop._store.items.filter(({kind}) => !PLAIN.includes(kind)), item];
+        desktop._render();
+        // Where the lens samples the picture, in its first uniform after the rectangle (drawLens() in lib/iconLens.js).
+        const sampled = () => iconLens?._drawn?.key[4];
+        let last, still = 0;
+        const drawn = await poll(() => {
+            iconLens = desktop._actors.get(item)?._content._desktopIcon?._lens;
+            still = sampled() !== undefined && sampled() === last ? still + 1 : 0;
+            last = sampled();
+            global.stage.queue_redraw();
+            return still >= 10;
+        }, 5000, 50);
+        check('widget glass: an app icon is a lens at rest', drawn, {app});
+        if (!drawn)
+            return;
+        const rest = sampled();
+        animation.slow_down_factor = 8;
+        manager.get_workspace_by_index(active === 0 ? 1 : active - 1).activate(global.get_current_time());
+        const primary = () => controller._switchData?.monitors.find(group => group.index === monitor.index);
+        const held = await poll(() => primary()?.progress > 0.3 && primary().progress < 0.7, 5000);
+        check('widget glass: the desk switch reaches mid-slide', held);
+        if (!held)
+            return;
+        const group = primary();
+        for (const other of controller._switchData.monitors)
+            other.remove_transition('progress');
+        animation.slow_down_factor = slowdown;
+        const shifts = group._workspaceGroups.map(desk => desk._background.get_first_child().translation_x);
+        const clones = [...desktop._switchClones];
+        check('widget glass: both desks have a layer copy', clones.length === 2, {copies: clones.length});
+        if (clones.length !== 2)
+            return;
+        effect._draw = (context, source, geometry, state, direct) => {
+            if (state && effect.get_actor().is_in_clone_paint())
+                layouts.push(state.layout);
+            else if (state && !controller._switchData)
+                after.push(state.layout);
+            draw.call(effect, context, source, geometry, state, direct);
+        };
+        const findLens = iconLens._lens;
+        iconLens._lens = (...args) => {
+            const result = findLens.apply(iconLens, args);
+            if (result && iconLens.get_actor().is_in_clone_paint()) {
+                const {chain: {capture}, scale} = lens();
+                lenses.push((rest - sampled()) * capture.width / scale);
+            }
+            return result;
+        };
+        // Both desk copies are in every one of these frames.
+        let frames = 0, started = 0;
+        const times = [];
+        const signals = [global.stage.connect('before-paint', () => { started = GLib.get_monotonic_time(); }),
+            global.stage.connect('after-paint', () => {
+                times.push((GLib.get_monotonic_time() - started) / 1000);
+                if (++frames < 60)
+                    global.stage.queue_redraw();
+            })];
+        try {
+            global.stage.queue_redraw();
+            if (!await poll(() => frames >= 60, 8000))
+                throw new Error(`Widget glass painted ${frames} of 60 frames`);
+        } finally {
+            for (const id of signals)
+                global.stage.disconnect(id);
+        }
+        times.sort((a, b) => a - b);
+        log(`widget glass: frames with two desk copies, median ${times[30].toFixed(2)} ms, 90% ${times[54].toFixed(2)} ms`);
+        const matches = values => shifts.length === 2 && shifts.every(shift => Math.abs(shift) > 0.01 &&
+            values.some(value => Math.abs(value - shift) <= 0.01)) && Math.abs(shifts[0] - shifts[1]) > 0.01;
+        const cards = [...new Set(layouts.map(({x}) => x - monitor.x))], icons = [...new Set(lenses)];
+        check('widget glass: each desk samples its own moving wallpaper', matches(cards), {shifts, cards});
+        check('widget glass: the icon\'s lens samples each desk\'s moving wallpaper', matches(icons) && resting(lens().layout), {shifts, icons});
+        await shot('widget-glass-switch', group, 0);
+        desks._animation._complete();
+        const finished = await settled();
+        global.stage.queue_redraw();
+        const redrawn = await poll(() => after.length > 0 && Math.abs(sampled() - rest) < 1e-6, 2000);
+        check('widget glass: cards and lenses return to the monitor after the switch',
+            finished && redrawn && after.every(resting) && resting(lens().layout), {rest, sampled: sampled()});
+    } finally {
+        delete effect._draw;
+        if (iconLens)
+            delete iconLens._lens;
+        animation.slow_down_factor = slowdown;
+        desks?._animation._complete();
+        await settled();
+        if (manager.get_active_workspace_index() !== active) {
+            manager.get_workspace_by_index(active).activate(global.get_current_time());
+            await settled();
+        }
+        for (const [source, key, value] of saved) {
+            if (value)
+                source.set_value(key, value);
+            else
+                source.reset(key);
+        }
+        await featureReady(ext);
+    }
+}
 
 // Glass widgets (spec 136 Rev 22). PROBE_LIQUID_WALLPAPER=<file> uses a wallpaper of your own.
 export async function widgetGlassProbe(ext, check, {featureReady, log, poll, probeDesktop, probeScale, shot, wait}) {
@@ -186,6 +322,8 @@ export async function widgetGlassProbe(ext, check, {featureReady, log, poll, pro
         Main.overview.hide();
         await poll(() => !Main.overview.visible, 5000, 50);
         check('widget glass: cards keep their glass in the copy that fades with the overview', cloned);
+
+        await switchGlass(ext, check, {featureReady, log, poll, shot}, desktop, glassFor(plates().get(cards()[0])), glassFor);
 
         const renderer = glassFor(desktop._widgetGlass._wallpaper)._renderer;
         renderer.colorsAllowed = () => false;

@@ -98,7 +98,7 @@
       "secs": {"holdDrag": 60}
     },
     "widget-glass": {
-      "globs": ["addons/desktop/desktop.js", "lib/glass.js", "lib/glassMath.js", "lib/wallpaperGlass.js", "lib/widgetGlass.js",
+      "globs": ["addons/desktop/desktop.js", "addons/desktop/wallpaperParallax.js", "lib/glass.js", "lib/glassMath.js", "lib/wallpaperGlass.js", "lib/widgetGlass.js",
         "tools/probe/widgetGlass.js"],
       "css": ["andromeda-widget-on-glass"],
       "steps": ["widgetGlass"],
@@ -757,7 +757,7 @@
       "secs": {"appThemingReach": 5}
     },
     "themed-icons": {
-      "globs": ["lib/iconPlate.js", "lib/themedIconLookup.js", "lib/themedIconPack.js", "data/themed-icons.json"],
+      "globs": ["lib/iconPlate.js", "lib/themedIconLookup.js", "lib/themedIconPack.js", "data/themed-icons.json", "icons/themed/*"],
       "css": [],
       "steps": ["themedIcons"],
       "modes": ["themed-icons"],

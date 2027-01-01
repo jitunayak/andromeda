@@ -1370,3 +1370,11 @@ The user asked for everything finished to go to both, without a full probe or sw
 **In, Dev only:** 136 Rev 27 (clear glass on every surface). Fable kept it out of the public beta until the user has seen the pictures. The next public release comes from master again once they have.
 **Waiting for the user:** the lock signals (162 Rev 10), and dragging between desks in the overview, a new feature under the freeze.
 Dev's What's New drops its oldest entry (cap 10). Checked with unit tests, lint and targeted probes. OWED: a real phone.
+
+## *Rev 116* silent update, still version 74 nightly-12312026-4 (2027-01-01)
+The user asked for "a quiet push to beta and dev", then to wait until every open session was done, and for no full probe or sweep. Dev keeps its version name, and its What's New gets no new items.
+Public: a quiet update 20 that keeps "Public Beta", from the branch `beta-20261231` (`--branch`), with `--catalog` and not `--add-items`: one item was renamed, and both would have shown.
+**In, both:** 136 Rev 30 and 102 Rev 5 (white disks behind color icons in the dark style, 85% icons without backgrounds; the What's New item about them is corrected), 19 Rev 22 (a drawn laptop for My Computer),
+140 Rev 17 (Claude Code and Codex sessions in T3 Code; the user lifted the feature freeze for it), 136 Rev 32 (widget glass and icon lenses follow the wallpaper during a desk switch) and 136 Rev 33 (a faint line along the taskbar).
+**Still Dev only:** 136 Rev 27 (clear glass), until the user has seen it.
+Checked with unit tests, lint and targeted probes. OWED: a look at all five after update and logout, and T3 sessions with the real T3 Code app.

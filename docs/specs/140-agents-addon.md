@@ -345,3 +345,35 @@ activate the terminal, two runs ending one by one, remembered state, the cap wit
 **Known limits.**
 - With two or more runs the closed card says only how many; the names don't fit beside the time and the arrow.
 - A closed card doesn't show how long each run has been going.
+
+## Rev 17 — Agents in T3 Code show up (2027-01-01, the user lifted the feature freeze for this one item)
+User: "I have T3 installed. How can I integrate what we got going with T3?", then "yes" to adding T3 Code's sessions to the chip. T3 Code is a desktop app that runs Claude Code and Codex itself.
+
+**Checked (2027-01-01, T3 Code 0.1.18 as an AppImage, Claude Code 2.1.358, Codex 0.180.0; a throwaway T3 data folder, one turn each).**
+- Both run our plugin's hooks. Neither has a controlling terminal, which is the only reason the reporter drops them.
+- T3 is always above the agent: `claude` < `t3code` from its command line, `claude` < `t3` (its server) < `t3code` (the app, which owns the window) from the desktop app. It starts agents with `systemd-run --scope`, which keeps
+  that order. `T3CODE_THREAD_ID` is in Claude's environment but not in Codex's (`codex app-server`), so the process is the test, not the variable.
+- Claude Code gets the thread's title as `session_title`. Codex sends none.
+- T3's own helper runs (titles, model lists) report nothing: its Claude ones have `disableAllHooks`, its `codex exec` ones have plugins off.
+
+**Reporter.** A `claude` or `codex` without a controlling terminal counts when a process named exactly `t3code` is above it and no other Claude Code is in between. The report gets `app`: `"t3code"`, else `""`.
+- A T3 session's ancestors end at the outermost `t3code`.
+- A Codex or agy run without a terminal, started by a Claude that runs in T3, gets that Claude's pid as `parent`, as one in a terminal does (Rev 15), and is grouped in its card (Rev 16). Its `app` is `""`.
+- `claude -p` / `--print` stays out, also in T3. So does a Claude without a terminal under another Claude. agy directly under T3 stays out: not checked.
+- A session with a terminal is never a T3 one, so an agent in T3's own terminal panel reports as it did.
+
+**Wire.** `app` joins the report; missing counts as `""`, any other value drops the report. `hooks.json` and the plugin version don't change.
+
+**Shell.** The session keeps `app`. For a T3 session:
+- A prompt binds the focused window only if that window's pid is among the session's ancestors. Never the "focused terminal" rule: a thread can be prompted from a phone while a terminal has the focus.
+- Show without a known window activates the app of the nearest ancestor that has one, not only a terminal. T3 opens where it was; it can't be told which thread to show. T3 without a window: no Show button.
+- The T3 window's title is never the session's title (it names the app, not the thread): the reported title, else the folder's name.
+- "On screen" (no sound) is the T3 window having the focus, whichever thread it shows.
+- The rest is as for other sessions: states, sounds, tint, place (`Claude Code, ${desk}`), dismissing, grouping.
+
+**Checks.** `tools/agents-report-test.py`: the rules above, with both process orders. `tools/agent-sessions-test.js`: `app` parsed, missing, wrong. Probe `agents`: a T3 session isn't bound to a focused terminal, is bound
+to its own window, keeps the folder's name as its title, and Show without a known window opens its app.
+
+**Known limits.**
+- While T3 has the focus, a finish in another of its threads makes no sound; the chip still shows it.
+- An agent T3 runs on another computer, or T3 under another process name, doesn't show.
