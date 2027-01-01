@@ -38,10 +38,14 @@ same({}, 'phone', false, 'nothing known');
 same({app: true, appThemed: true, name: 'Chat'}, 'app', false, 'themed app icon while notification theming is on');
 same({app: true, appThemed: true, name: 'Chat', tinted: false}, 'letter', false,
     'themed app icon ignored while notification theming is off');
-same({app: true, appThemed: true, look: 'glyph', name: 'Chat', tinted: false}, 'image', false,
-    'phone status icon replaces the ignored themed app icon');
-same({app: true, appThemed: false, name: 'Chat', tinted: false}, 'app', false,
-    'installed app color icon stays with notification theming off');
+same({look: 'glyph', name: 'Paytm', tinted: false}, 'letter', false,
+    'a phone status mask falls back to the app letter when notification theming is off');
+same({look: 'glyph', name: '', tinted: false}, 'phone', false,
+    'a phone status mask without an app name falls back to the phone glyph when notification theming is off');
+same({app: true, appThemed: true, look: 'glyph', name: 'Chat', tinted: false}, 'letter', false,
+    'phone status icon replaces the ignored themed app icon with the letter');
+same({app: true, appThemed: false, look: 'glyph', name: 'Chat', tinted: false}, 'app', false,
+    'installed app color icon stays over the phone status mask with notification theming off');
 same({look: 'picture', photo: true, app: true, appThemed: true, name: 'Chat', tinted: false}, 'letter', true,
     'photo stays on the right when the themed app icon is off');
 

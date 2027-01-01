@@ -429,9 +429,10 @@ Phone Link cards follow the `themed-icons-notifications` switch (spec 19 Rev 22)
 `PhoneNotifications.syncCards`.
 - While on, the circle order above is unchanged: installed app icon, themed icon set, phone status icon in the
   circle foreground, letter, phone glyph.
-- While off, the themed icon set is skipped and the pre-rendered ink mask is not applied to a phone status icon,
-  so a local app's own color icon or the phone image as sent stays; without one, the card falls back to the letter
-  or phone glyph. Photos and daemon cards are unchanged.
+- While off, the themed icon set is skipped, and so is a one-color phone status icon (the phone never sends the
+  launcher icon, so it is only a mask and would still look tinted). A local app's own color icon or a multi-color
+  image still shows; without one, the card falls back to the letter or phone glyph. Photos and daemon cards are
+  unchanged.
 
 ## J. Collapsed phone section is a stack (Rev 2026-11-13, user chose "Newest card + plates")
 

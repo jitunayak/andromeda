@@ -598,8 +598,9 @@ export async function phoneShellTests(root, assert, Signals) {
     notificationTints = false;
     settings.emit('changed::themed-icons-notifications');
     const untintedImages = feature.cardImages(card);
-    assert(cardSyncs === 1 && untintedImages.circle === 'image' && untintedImages.glyph && !untintedImages.tint,
-        'turning notification theming off restyles phone cards and leaves the status icon untinted');
+    assert(cardSyncs === 1 && untintedImages.circle === 'letter' && untintedImages.letter === 'C' &&
+        !untintedImages.glyph && !untintedImages.tint,
+    'turning notification theming off restyles phone cards and skips the tinted status mask');
     notificationTints = true;
     settings.emit('changed::themed-icons-notifications');
     assert(iconLookups.join() === 'org.example.chat', 'the app icon is looked up once');

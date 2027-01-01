@@ -806,7 +806,7 @@ Tinted apps already looks good, but since not all apps have the tinted icon, hav
   the app's own icon, keeping the circle and any symbolic fallback readable.
 - Applies live to tray cards, groups, banners, the lock screen and the other notification rows that use the
   notification app icon style, and to Phone Link cards (spec 39): while off, Phone Link ignores themed glyphs and
-  the circle's ink mask, keeping installed app icons, photos and letters.
+  one-color phone status masks, keeping installed app icons, photos and letters.
 
 ## *Rev 21* Glint's apps are tinted too (user, 2026-12-31)
 
