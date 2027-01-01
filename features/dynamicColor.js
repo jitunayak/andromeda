@@ -5164,9 +5164,11 @@ export class DynamicColorFeature {
                 if (!canWrite())
                     return;
                 const current = stripAppBlocks(text ?? '');
-                const windowImport = windowShape ? `@import url("${WINDOW_FILE}");\n` : '';
-                const previewImport = dir === gtk4 ? `@import url("${PREVIEW_CSS_FILE}");\n` : '';
-                const block = `${GTK_BLOCK_START}\n@import url("${GTK_FILE}");\n${windowImport}${previewImport}${GTK_BLOCK_END}\n`;
+                // Snaps link only gtk.css into their own config folder.
+                const colorImport = `@import url("${dir.get_child(GTK_FILE).get_uri()}");`;
+                const windowImport = windowShape ? `@import url("${windowFile.get_uri()}");\n` : '';
+                const previewImport = dir === gtk4 ? `@import url("${dir.get_child(PREVIEW_CSS_FILE).get_uri()}");\n` : '';
+                const block = `${GTK_BLOCK_START}\n${colorImport}\n${windowImport}${previewImport}${GTK_BLOCK_END}\n`;
                 // @import must come before any other rule.
                 const wanted = current ? `${block}\n${current}` : block;
                 if (wanted !== text && await writeText(gtkCss, wanted, etag) && dir === gtk4)

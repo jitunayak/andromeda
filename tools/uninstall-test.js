@@ -588,7 +588,7 @@ write(`${config}/gtk-4.0/gtk.css`, block('chromeos-gnome') + block('andromeda') 
 for (const gtk of ['gtk-3.0', 'gtk-4.0']) {
     for (const name of ['andromeda', 'tonal', 'chromeos-gnome'])
         write(`${config}/${gtk}/${name}-colors.css`, 'generated');
-    for (const name of [WINDOW_FILE, ...WINDOW_GLYPH_FILES])
+    for (const name of [WINDOW_FILE, 'andromeda-window.css', ...WINDOW_GLYPH_FILES])
         write(`${config}/${gtk}/${name}`, 'generated window shape');
 }
 await syncFirefoxGlyphs(true);
@@ -884,7 +884,7 @@ for (const path of [`${data}/andromeda`, `${data}/tote`, `${cache}/andromeda`, `
 assert(read(`${servicesDir}/org.example.User.service`) === 'user service', 'Uninstall changed an unrelated D-Bus service');
 assert(read(browserEntry) === 'browser desktop entry', 'Uninstall changed the browser’s own desktop entry');
 for (const gtk of ['gtk-3.0', 'gtk-4.0']) {
-    for (const name of [WINDOW_FILE, ...WINDOW_GLYPH_FILES])
+    for (const name of [WINDOW_FILE, 'andromeda-window.css', ...WINDOW_GLYPH_FILES])
         assert(!exists(`${config}/${gtk}/${name}`), `${gtk} window shape file survived: ${name}`);
 }
 assert(FIREFOX_GLYPHS.every(([path]) => !exists(`${GLib.get_home_dir()}/${path}`)), 'Firefox window buttons survived');

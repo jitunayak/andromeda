@@ -1168,3 +1168,31 @@ held them until the screen locked. `xdg-desktop-portal-gnome`, behind "Set as ba
 `~/.config/background`, and dconf sends no change for the same value, so from the second time on only the file monitor fired.
 Wallpaper apps that overwrite one file also restyle right away now.
 Probe: `dynamic-color: an overwritten wallpaper file applies without locking`.
+
+## Rev 21 (2026-12-31): snaps load the app theme; Electron's own window buttons can't be styled
+User report: T3 Code (an AppImage) doesn't show Andromeda's window buttons; fix that, and Snaps too.
+
+**T3 Code: not fixable from CSS, and not caused by the AppImage.** It runs unsandboxed with the real home folder and
+loads the system's GTK 3. Its window uses Electron's `titleBarOverlay`. In Electron 44 (checked in the v44.13.3 source,
+`shell/browser/ui/views/freedesktop_nav_button_provider.cc`; added by electron/electron#52461) those buttons are painted by
+Electron itself: a fixed 24 px circle of the app's `symbolColor` at 10 / 15 / 30%, fixed spacing and no red Close. It reads only the GTK theme
+name (a name starting with `Breeze` picks another fixed style) and the icon theme's `window-*-symbolic` glyphs, never GTK CSS.
+Replacing those icons would change them in every app and still leave the circles, so Andromeda doesn't.
+Electron windows with a normal frame use Chromium's GTK buttons, which the window sheet already covers.
+
+**Snaps: every import failed.** Snapcraft's desktop launcher links `gtk-3.0/gtk.css` and `gtk-4.0/gtk.css` from the real
+config folder into the snap's own `$XDG_CONFIG_HOME`, and nothing else. GTK resolves `@import url("andromeda-colors.css")`
+beside the link, where the file doesn't exist. Checked with `Gtk.CssProvider` in GTK 3 and 4 on a linked `gtk.css`: all imports
+fail with relative names, none with absolute URIs. The absolute path also exists inside Flatpaks (checked in Calculator).
+
+- The `gtk.css` block imports each file by its full URI (`dir.get_child(name).get_uri()`), in the same order as before.
+- `WINDOW_FILE` becomes `andromeda-window.style`, and `andromeda-window.css` joins the legacy files that are deleted on
+  apply, off and uninstall. On Ubuntu, AppArmor lets a snap read only `*.css` in the real GTK config folders (snapd
+  `interfaces/builtin/desktop.go`), so the sheet would load but its SVG glyphs wouldn't, leaving blank circles for
+  window buttons. `data:` URIs don't work in `-gtk-recolor()` in either GTK version. With the other ending the whole sheet is refused, GTK
+  skips that import, and the snap keeps its theme's title bar. Both GTK versions keep the other imports when one fails.
+- Known limits: strict snaps on Ubuntu get the colors but not the window shape. Snaps whose launcher doesn't link `gtk.css` (older snapcraft
+  helpers, some Electron packages) keep their own look. Running apps need a restart.
+
+Tests: `tools/dynamic-color-test.js` checks that a `gtk.css` linked from another folder names every import by absolute URI,
+and that applying removes an old `andromeda-window.css`. The `appWindowShape` probe step expects the URIs.

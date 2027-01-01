@@ -181,12 +181,23 @@ for (const hue of [0, 140, 269, 359]) {
             'The portal receives the exact light primary in both schemes');
 
         const inputs = {gtk3Dark: true, windowShape: true, leftButtons: false};
+        const legacyWindow = 'andromeda-window.css';
+        for (const dir of [gtk4, gtk3])
+            await writeText(dir.get_child(legacyWindow), 'old window shape');
         for (const leftButtons of [false, true, false]) {
             const options = {leftButtons};
             reloads.length = 0;
             await feature._applyApps(light, dark, {...inputs, ...options});
             for (const [dir, css] of [[gtk4, gtk4WindowCss(options)], [gtk3, gtk3WindowCss(true, options)]]) {
                 assert(await readText(dir.get_child(WINDOW_FILE)) === css, 'Both app sheets use the selected button side');
+                const gtkCss = await readText(dir.get_child('gtk.css'));
+                const sheets = [GTK_FILE, WINDOW_FILE];
+                if (dir === gtk4)
+                    sheets.push(WallpaperPreview.PREVIEW_CSS_FILE);
+                const imports = sheets.map(name => `@import url("${dir.get_child(name).get_uri()}");`).join('\n');
+                assert(gtkCss.includes(imports) && !gtkCss.includes('url("andromeda-'),
+                    'gtk.css imports the sheets in order by absolute URI from its own folder');
+                assert(await readText(dir.get_child(legacyWindow)) === null, 'Applying removes the old window sheet');
                 for (const file of WINDOW_GLYPH_FILES)
                     assert(await readText(dir.get_child(file)) === windowGlyphSvg(file), `Writes ${file} beside the stylesheet`);
             }
@@ -195,6 +206,10 @@ for (const hue of [0, 140, 269, 359]) {
         }
         await feature._applyApps(light, dark, inputs);
         assert(reloads.length === 1, 'Reapplying identical shape files skips the GTK reload');
+        await writeText(gtk4.get_child(legacyWindow), 'old window shape');
+        await feature._applyApps(light, dark, inputs);
+        assert(await readText(gtk4.get_child(legacyWindow)) === null && reloads.length === 1,
+            'Removing only the old window sheet skips the GTK reload');
         await feature._applyApps(light, dark, {...inputs, windowShape: false});
         for (const dir of [gtk4, gtk3]) {
             for (const file of [WINDOW_FILE, ...WINDOW_GLYPH_FILES])

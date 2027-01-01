@@ -144,7 +144,7 @@ async function appThemingReach(ext, check) {
         const gtk4 = Gio.File.new_for_path(`${GLib.get_user_config_dir()}/gtk-4.0`);
         const gtk4Colors = gtk4.get_child('andromeda-colors.css');
         check('app-theming: GTK import shares the lifecycle',
-            read(gtk4.get_child('gtk.css'))?.includes('@import url("andromeda-colors.css")'));
+            read(gtk4.get_child('gtk.css'))?.includes(`@import url("${gtk4Colors.get_uri()}");`));
         check('app-theming: Chromium text fields are colored in both schemes',
             (read(gtk4Colors) ?? '').match(/\.background\.chromium textview\.view \{/g)?.length === 2);
         const standardFolder = read(folder);

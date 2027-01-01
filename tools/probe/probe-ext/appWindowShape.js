@@ -21,11 +21,12 @@ export async function appWindowShape(ext, check, {featureReady, motionPreference
     const stateFile = Gio.File.new_for_path(`${data}/andromeda/window-shape.json`);
     const iface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
     const toolkits = ['gtk-4.0', 'gtk-3.0'];
-    const colorImport = `@import url("${GTK_FILE}");`;
-    const windowImport = `@import url("${WINDOW_FILE}");`;
+    const sheetImport = (toolkit, name) => `@import url("${Gio.File.new_for_path(`${config}/${toolkit}/${name}`).get_uri()}");`;
+    const colorImport = toolkit => sheetImport(toolkit, GTK_FILE);
+    const windowImport = toolkit => sheetImport(toolkit, WINDOW_FILE);
     // GTK 4 also imports the Set Background preview (spec 82 Rev 11), whatever the window shape.
-    const previewImport = `@import url("${PREVIEW_CSS_FILE}");`;
-    const block = (shape, toolkit) => [GTK_BLOCK_START, colorImport, ...(shape ? [windowImport] : []),
+    const previewImport = sheetImport('gtk-4.0', PREVIEW_CSS_FILE);
+    const block = (shape, toolkit) => [GTK_BLOCK_START, colorImport(toolkit), ...(shape ? [windowImport(toolkit)] : []),
         ...(toolkit === 'gtk-4.0' ? [previewImport] : []), GTK_BLOCK_END].join('\n');
     const settings = ext.stateObj._settings;
     const wm = new Gio.Settings({schema_id: 'org.gnome.desktop.wm.preferences'});
@@ -106,7 +107,7 @@ export async function appWindowShape(ext, check, {featureReady, motionPreference
                 check(`app window shape: off removes ${toolkit} ${name}`, await read(`${config}/${toolkit}/${name}`) === null);
             const css = await read(`${config}/${toolkit}/gtk.css`);
             check(`app window shape: off keeps the ${toolkit} colors import`,
-                css?.includes(block(false, toolkit)) && !css.includes(windowImport));
+                css?.includes(block(false, toolkit)) && !css.includes(windowImport(toolkit)));
         }
         await toggle(shapeKey, true);
         await checkStylesheets('back on');
