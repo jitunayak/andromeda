@@ -259,6 +259,39 @@ grays (#D6D6D6 dark, #323232 light). Thumbnails, the checked microphone and the 
 - *Rev 24 (2026-12-31, user: yes to glass on the Quick Share panel):* Quick Share's send and receive panels are glass surfaces, registered by
   `QuickSharePanelBase`. A receive panel's cards are clear, like the update card; the send panel's device rows, tiles and buttons stay opaque.
   `PROBE_MODE=quick-share` checks it.
+- *Rev 25 (2026-12-31, user: "the app icons (colored, white disk) now looks out of place when liquid glass is turned on", "keep their colored
+  icons, but the disk uses the same lens effect from light/dark"):* a color icon's lens has the color and the strength of a themed icon's, dark
+  or light, in the taskbar and on the desktop. This replaces Rev 20's white lens at 62%. Folders have the same strength in their own color.
+  - The color is `-andromeda-lens-color` on the mask, so the solid mask stays white wherever there is no lens: a solid bar, Frosted glass,
+    strength 0 and a dragged taskbar icon.
+  - A symbolic icon without a themed glyph is drawn in dark ink, so it keeps a white lens at 62% (`IconPlate.isSymbolic`).
+  - Known limit: a color icon that is itself nearly black has less contrast on the dark lens than on white.
+  - `PROBE_STEPS=iconLens,desktopLens` checks it.
+- *Rev 26 (2026-12-31, user: "the original doesn't look great on a light taskbar, how does macOS do it?", then "Agreed" to mockup C in light and
+  today's lens in dark):* in the light style an icon's mask is a nearly solid disk with glass only at its edge, in the taskbar and on the
+  desktop. A half see-through disk was as gray as the bar behind it. The dark style keeps the lens of Rev 18 and 25.
+  - Light: 88% of the mask's color, 3 px bend in a 7 px rim, a white sheen of 30% at the top that fades to none at the bottom, a light line
+    at the edge, and a black shadow of 20%, 1 px down with a soft edge of 2.6 px. Strength 0 is still the solid mask without any of it.
+  - A mask is light when its lens color's luma is at least 0.5, so a folder follows its own color. A symbolic icon has the same disk in
+    the light style, and keeps the white lens at 62% in the dark one.
+  - The lens is drawn 1/8 larger than the mask on every side for the shadow, and the effect grows its paint volume to match.
+    The map per shape is 72 px instead of 64, so the mask in it keeps its resolution.
+- *Rev 28 (2026-12-31, user: "do you think it looks weird that app icons on the taskbar lose its shine when an app is maximized?", then "I like it"
+  to the mockups):* on a bar that is solid for a window, an icon's mask is an opaque disk that keeps the lens's light: the rim in the dark
+  style, the sheen, line and shadow of Rev 26 in the light one. Before, it went flat, and a color icon's dark disk turned white.
+  - The disk has the lens's color. In the light style a color icon's is white (its mask), because a tint only suits glass of the same color.
+    In the dark style a symbolic icon's is the bar's color under 62% white, the gray it has on glass.
+  - `IconLensEffect` draws it with the same shader and nothing behind it, under the lens while the bar fades. Its shadow fades as
+    the lens's own comes in.
+  - Flat as before: Frosted glass, strength 0, Power Saver, high contrast, a dragged icon, and a view whose colors rule out glass.
+  - It costs CPU only when the solid bar repaints, and nothing at rest. `PROBE_ICON_LENS_COST=1` measures it.
+  - `PROBE_STEPS=iconLens` checks it.
+- *Rev 29 (2026-12-31, user: "the new desk button isn't glassy, and there's no hover effects"):* with Liquid glass on, the overview's New desk
+  buttons (the pill beside the strip and the round one beside the last desk) have the translucent fill and lit edge of Rev 16 instead of a solid
+  color. The wallpaper under them is already blurred, so they need no glass source. The dark fill is 60%
+  instead of 34%, so the plus keeps 3:1 on a white wallpaper. Hovering adds white: 14% dark, 38% light; pressed 20% / 62%.
+  Without Liquid glass the pill keeps its accent, with 16% / 24% layers instead of 8% / 12%, which hardly showed. The round button had no
+  hover or pressed color and has the usual 8% / 12%. `PROBE_STEPS=liquidOverview` checks it.
 - The small corner pieces between a tiled window and the taskbar always look like the bar. They copied its own fill, which is transparent on
   glass, so bare wallpaper showed. The taskbar's glass now draws them too (`notches`, from the same capture and in the same tint), reaching
   one logical px under the bar so no seam shows. When the bar turns solid, or glass again, they fade with it.

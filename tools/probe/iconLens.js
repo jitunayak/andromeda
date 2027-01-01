@@ -8,7 +8,7 @@ const APPS = ['org.gnome.Nautilus', 'org.gnome.Epiphany', 'org.gnome.Ptyxis', 'o
     'org.gnome.Settings', 'org.gnome.DiskUtility', 'org.gnome.Logs', 'org.gnome.Yelp', 'org.gnome.Extensions', 'org.gnome.Calculator',
     'org.gnome.Characters', 'org.gnome.clocks', 'org.gnome.Weather', 'org.gnome.Maps', 'org.gnome.Loupe'];
 
-// Icon masks in the taskbar are lenses on Liquid glass, behind themed and color icons (spec 136 Rev 18, 20), and plain on a solid bar.
+// Icon masks in the taskbar are lenses on Liquid glass, behind themed and color icons (spec 136 Rev 18, 20), and keep the lens's light on a solid bar (Rev 28).
 // PROBE_LIQUID_WALLPAPER=<file> uses a wallpaper of your own. PROBE_ICON_LENS_COST=1 also times frames with and without lenses.
 export async function iconLensProbe(ext, check, {log, poll, probeDesktop, probeScale, shot, wait}) {
     const {glassStats} = await import(`file://${ext.path}/lib/glass.js`);
@@ -73,7 +73,7 @@ export async function iconLensProbe(ext, check, {log, poll, probeDesktop, probeS
                 check(`icon lens: a screenshot has them too, ${dark ? 'dark' : 'light'} ${shape}`, glassStats.lenses - live >= lensed().length,
                     {drawn: glassStats.lenses - live});
             }
-            // The same icons in their own colors, on white masks.
+            // The same icons in their own colors, on lenses as light or dark as the themed ones (Rev 25).
             settings.set_boolean('themed-icons', false);
             for (const shape of ['circle', 'square']) {
                 settings.set_string('app-icon-shape', shape);
@@ -83,6 +83,14 @@ export async function iconLensProbe(ext, check, {log, poll, probeDesktop, probeS
                 const drawn = await redraw();
                 check(`icon lens: color icons on ${shape} lenses, ${dark ? 'dark' : 'light'}`, color && drawn >= masks &&
                     effects().every(effect => !effect._failed), {drawn, plates: plates().length, masks});
+                // Rec. 709 luma of the color each lens is tinted with; a symbolic icon keeps the white mask's.
+                const lumas = effects().filter(effect => effect._plate.mapped && !effect._icon.isSymbolic).map(({_colors: {lens: [r, g, b]}}) =>
+                    r * 0.2126 + g * 0.7152 + b * 0.0722);
+                check(`icon lens: color icons on ${shape} lenses are ${dark ? 'dark' : 'light, not white'}`, lumas.length > 0 &&
+                    lumas.every(luma => dark ? luma < 0.4 : luma > 0.6 && luma < 0.97), {lumas});
+                const symbolics = effects().filter(effect => effect._plate.mapped && effect._icon.isSymbolic);
+                check(`icon lens: symbolic icons on ${shape} keep a white lens only in the dark style, ${dark ? 'dark' : 'light'}`,
+                    symbolics.length > 0 && symbolics.every(effect => effect._colors.symbolic === dark), {symbolic: symbolics.length});
                 await shot(`icon-lens-color-${dark ? 'dark' : 'light'}-${shape}`, bar(), 40);
             }
             settings.set_boolean('themed-icons', true);
@@ -92,7 +100,7 @@ export async function iconLensProbe(ext, check, {log, poll, probeDesktop, probeS
         }
         const allocations = glassStats.allocations;
 
-        // A maximized window makes the bar solid, and the masks plain with it.
+        // A maximized window makes the bar solid, and the masks solid disks that keep the lens's light.
         const launcher = new Gio.SubprocessLauncher({flags: Gio.SubprocessFlags.NONE});
         const display = global.context.get_wayland_compositor()?.get_wayland_display() ?? GLib.getenv('WAYLAND_DISPLAY');
         if (display)
@@ -114,9 +122,39 @@ export async function iconLensProbe(ext, check, {log, poll, probeDesktop, probeS
         Main.uiGroup.queue_redraw();
         const before = glassStats.lenses;
         await wait(200);
-        check('icon lens: plain masks on the solid bar of a maximized window', solid && glassStats.lenses === before,
+        check('icon lens: no glass behind the masks on the solid bar of a maximized window', solid && glassStats.lenses === before,
             {solid, lenses: glassStats.lenses - before});
-        await shot('icon-lens-maximized', bar(), 40);
+        const redrawSolid = async () => {
+            const count = glassStats.solidLenses;
+            bar().queue_redraw();
+            await wait(200);
+            return glassStats.solidLenses - count;
+        };
+        for (const dark of [true, false]) {
+            iface.set_string('color-scheme', dark ? 'prefer-dark' : 'default');
+            await poll(() => bar()._glassEffect?._sources[0].style.dark === dark, 15000, 50);
+            await features.get('dynamic-color')?.whenIdle();
+            for (const themed of [true, false]) {
+                settings.set_boolean('themed-icons', themed);
+                await poll(() => glyphs() > 0 === themed, 5000, 50);
+                await wait(1500);
+                const name = `${themed ? 'themed' : 'color'} icons, ${dark ? 'dark' : 'light'}`;
+                const drawn = await redrawSolid();
+                check(`icon lens: solid disks keep their light, ${name}`, drawn >= lensed().length &&
+                    effects().every(effect => !effect._failed), {drawn, masks: lensed().length});
+                const drawnDisks = effects().filter(effect => effect._plate.mapped && !effect._icon.isSymbolic);
+                const whites = drawnDisks.filter(effect => effect._colors.solid.every(value => value === 1)).length;
+                check(`icon lens: only color icons in the light style have a white disk, ${name}`,
+                    drawnDisks.length > 0 && whites === (!themed && !dark ? drawnDisks.length : 0), {whites, disks: drawnDisks.length});
+                await shot(`icon-lens-maximized-${dark ? 'dark' : 'light'}-${themed ? 'themed' : 'color'}`, bar(), 40);
+            }
+        }
+        settings.set_boolean('themed-icons', true);
+        settings.set_int('liquid-glass-strength', 0);
+        await wait(300);
+        check('icon lens: plain masks on a solid bar at strength 0', await redrawSolid() === 0);
+        settings.set_int('liquid-glass-strength', 50);
+        await wait(300);
         window.unmaximize();
         const glass = await settled(false);
         const back = await redraw();
@@ -159,10 +197,10 @@ export async function iconLensProbe(ext, check, {log, poll, probeDesktop, probeS
         settings.set_int('liquid-glass-strength', 50);
         await wait(500);
         await redraw();
-        const held = effects().filter(effect => effect._chain).length;
+        const held = effects().filter(effect => effect._drawn).length;
         bar().hide();
         check('icon lens: hidden icons keep no picture of the glass', held > 0 && [...bar().buttons.values()].every(button =>
-            button._iconPlate._plateLayer.get_effects().every(effect => !effect._chain)), {held});
+            button._iconPlate._plateLayer.get_effects().every(effect => !effect._drawn && !effect._solidDrawn)), {held});
         bar().show();
         await wait(500);
 
@@ -202,6 +240,10 @@ export async function iconLensProbe(ext, check, {log, poll, probeDesktop, probeS
                     let tick = 0;
                     return () => (plate._plateLayer.translation_y = ++tick % 8);
                 },
+                'a solid bar repaints': () => {
+                    bar()._glassEffect.setSolid(true);
+                    return () => bar().queue_redraw();
+                },
                 'nothing on the bar changes': () => {
                     patch = new St.Widget({x: x + 200, y: y + 200, width: 300, height: 200, style: 'background-color: #e04040;'});
                     global.window_group.add_child(patch);
@@ -231,6 +273,7 @@ export async function iconLensProbe(ext, check, {log, poll, probeDesktop, probeS
                 tickId = 0;
                 patch?.destroy();
                 patch = null;
+                bar()._glassEffect.setSolid(false);
                 plates()[0]._plateLayer.translation_y = 0;
                 const summary = Object.fromEntries(Object.entries(results).map(([kind, frames]) => [kind, {frames: frames.length,
                     cpuUs: median(frames.map(([cpu]) => cpu)), totalUs: median(frames.map(([, total]) => total)),

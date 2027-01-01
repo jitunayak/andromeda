@@ -78,14 +78,21 @@ async function phoneClipboard(ext, check) {
         check('phone clipboard: text from the phone is on the clipboard', await clipboardText() === 'probe from phone');
         await wait(250);
         check('phone clipboard: text from the phone is not sent back', !sent.length);
-        const {pinned, recent} = getClipboardEntries();
-        check('phone clipboard: text from the phone is not in clipboard history',
-            [...pinned, ...recent].every(entry => entry.text !== 'probe from phone'));
+        const fromPhone = () => getClipboardEntries().recent.filter(entry => entry.text === 'probe from phone');
+        check('phone clipboard: text from the phone is the newest item in clipboard history',
+            getClipboardEntries().recent[0]?.text === 'probe from phone' && fromPhone().length === 1);
+        receive(devices, 'phone', 'probe from phone');
+        await wait(250);
+        check('phone clipboard: the same text again stays one item and is not sent back',
+            fromPhone().length === 1 && !sent.length);
         receive(devices, 'away', 'probe stranger');
         settings.set_boolean('phone-clipboard-sync', false);
         receive(devices, 'phone', 'probe while off');
         check('phone clipboard: text is refused from other devices and while sync is off',
             await clipboardText() === 'probe from phone');
+        await wait(250);
+        check('phone clipboard: refused text is not in clipboard history', getClipboardEntries().recent.every(entry =>
+            !['probe stranger', 'probe while off', 'probe from phone while locked'].includes(entry.text)));
     } finally {
         sync.disable();
         if (saved)

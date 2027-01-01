@@ -18,13 +18,12 @@ copy to another device.
 ## What stays on the computer
 - Copies marked `x-kde-passwordManagerHint`, and any copy `isClipboardSecret` knows.
 - Sign-in codes copied by the Copy chip or automatically (`isOwnCopy`), pasted text and restored clipboards
-  (`isPrivateClipboardOwner`). These rules also work while clipboard history is off.
+  (`isUnsharedClipboardOwner`). These rules also work while clipboard history is off.
 - Everything while the session is locked, in both directions.
 - Not covered: a password from an app that doesn't mark it, and a sign-in code the user selects and copies by hand.
 
 ## Text from the phone
-KDE Connect's packet doesn't say whether the text was marked as sensitive, so all of it is set with `copyPrivateText`. That
-keeps it out of clipboard history and stops it from being sent back.
+The text goes in clipboard history like any other copy (Rev 3). `copyPhoneText` marks its owner, so it isn't sent back.
 
 `kdeconnect.clipboard.connect`, the phone's clipboard from before it linked, is ignored, so connecting never replaces what
 is on the computer's clipboard.
@@ -37,6 +36,14 @@ shows **Text from your phone copied** with the copy icon, the same on-screen mes
   connected.
 - It doesn't show on a monitor in fullscreen.
 - A new arrival replaces the message on screen, so they don't stack.
+
+### Rev 3: in clipboard history (user approved, 2026-12-31)
+History left the text out because KDE Connect's packet doesn't say whether it is sensitive. The user sends each item on purpose
+and people looked for it there (issue #18), so it is now recorded like a copy made on the computer. The message stays.
+- Refused text (sync off, locked, phone not connected) is never recorded.
+- Known limit: a password sent from the phone shows as plain text in history until newer copies push it out or the user removes it.
+- Choosing the item in history is a new copy on the computer, so it does go to connected phones.
+- Known limit: choosing text in history within 2 s of Quick Insert restoring that same text doesn't send it (`isOwnCopy`).
 
 ## Phone service (connectd)
 - `ClipboardSync` (`b`, read and write) on `org.gnome.Andromeda.Connect1`. It's stored as `clipboardSync` in `state.json`

@@ -60,6 +60,8 @@ const ignoredCopies = [];
 const ownCopies = new Map();
 const privateOwners = new WeakSet();
 const restoredOwners = new WeakSet();
+// Text from a phone: in history like any copy, but never sent back.
+const phoneOwners = new WeakSet();
 const entryWatchers = new Map();
 let entryWatchId = 0;
 let activeClipboard = null;
@@ -187,7 +189,9 @@ export function isOwnCopy(text) {
     return ownCopies.has(textChecksum(text));
 }
 
-export const isPrivateClipboardOwner = owner => privateOwners.has(owner) || restoredOwners.has(owner);
+// Phone clipboard sync never sends what these owners hold.
+export const isUnsharedClipboardOwner = owner =>
+    privateOwners.has(owner) || restoredOwners.has(owner) || phoneOwners.has(owner);
 
 export function ignoreNextCopy(textOrMime, bytes = null, {ownerChange = false} = {}) {
     if (!bytes) {
@@ -203,11 +207,19 @@ export function ignoreNextCopy(textOrMime, bytes = null, {ownerChange = false} =
     ignoredCopies.push({textOrMime, hash, until: GLib.get_monotonic_time() + 2000000});
 }
 
+const textOwner = text => Meta.SelectionSourceMemory.new('text/plain;charset=utf-8',
+    new GLib.Bytes(new TextEncoder().encode(text)));
+
 export function copyPrivateText(text) {
-    const bytes = new GLib.Bytes(new TextEncoder().encode(text));
-    const owner = Meta.SelectionSourceMemory.new('text/plain;charset=utf-8', bytes);
+    const owner = textOwner(text);
     setPrivateClipboardOwner(owner, {restored: false});
     return owner;
+}
+
+export function copyPhoneText(text) {
+    const owner = textOwner(text);
+    phoneOwners.add(owner);
+    global.display.get_selection().set_owner(Meta.SelectionType.SELECTION_CLIPBOARD, owner);
 }
 
 // For copies nobody made by hand. A new message replaces the one on screen.

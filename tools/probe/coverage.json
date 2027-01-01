@@ -109,7 +109,7 @@
     },
     "liquid-overview": {
       "globs": ["features/desksOverview.js", "features/frostedGlass.js", "features/taskbar.js", "lib/glass.js", "tools/probe/liquidOverview.js"],
-      "css": ["andromeda-desks-card", "andromeda-taskbar-surface"],
+      "css": ["andromeda-desks-card", "andromeda-desks-add", "andromeda-desks-thumbnail-add", "andromeda-taskbar-surface"],
       "steps": ["liquidOverview"],
       "modes": [],
       "needs": [],

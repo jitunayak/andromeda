@@ -89,8 +89,8 @@ anything about you. It goes online or talks to other devices only for the things
   Copies that a password manager marks as passwords, sign-in codes copied with Andromeda's Copy button and
   text Andromeda copies for itself aren't sent. A password you copy from an app that doesn't mark it is
   sent like other text. Files and pictures aren't sent, and nothing is sent or received while the
-  computer is locked. Your phone doesn't say whether its text is a password, so that text stays out of
-  clipboard history.
+  computer is locked. Text from your phone goes in clipboard history like any other copy. Your phone
+  doesn't say whether it's a password, so a password you send from your phone shows there as plain text.
 - **Swoop Share** sends and receives files directly with nearby devices over your local network.
   When Bluetooth is on, it also scans for nearby devices that are sharing, so it can tell you about
   them. You can turn that scan off in Andromeda's Devices preferences. You're hidden by default, and

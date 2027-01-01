@@ -2222,11 +2222,11 @@ for (const style of ['standard', 'vivid', 'neutral']) {
                 for (const icon of ['andromeda-desks-thumbnail-add-icon', 'andromeda-desk-label-add-icon'])
                     assert(computed(actor(icon, ancestor), pillSheet)['icon-size'] === '18px',
                         'strip and desk menu New desk icons use 18 CSS px in every scheme and stylesheet order');
-                for (const [state, alpha] of [['', 0], ['hover', 0.08], ['active', 0.12], ['focus', 0]]) {
+                for (const [state, alpha] of [['', 0], ['hover', 0.16], ['active', 0.24], ['focus', 0]]) {
                     const values = computed(actor(`andromeda-desks-thumbnail-add ${state ? `test-${state}` : ''}`, ancestor), pillSheet);
                     assert(values['background-color'] === layer(roles.primary, roles.onPrimary, alpha) &&
                         values.color === deps.hexFromArgb(roles.onPrimary),
-                    'desks New desk pill: primary/onPrimary with 8%/12% state layers in both schemes and stylesheet orders');
+                    'desks New desk pill: primary/onPrimary with 16%/24% state layers in both schemes and stylesheet orders');
                     assert(values['border-radius'] === '999px' && !values.width && !values.height,
                         'desks New desk pill: allocation owns the dimensions and CSS keeps fully rounded ends');
                     if (state === 'focus')
@@ -2390,6 +2390,23 @@ for (const style of ['standard', 'vivid', 'neutral']) {
                 for (const state of ['test-focus', 'test-focus test-hover', 'test-focus test-active'])
                     assert(drawerRow(state)['box-shadow'] === `inset 0 0 0 2px ${deps.hexFromArgb(roles.primary)}`,
                         `liquid glass: a drawer result keeps its focus ring ${state}`);
+                for (const name of ['andromeda-desks-thumbnail-add', 'andromeda-desks-add']) {
+                    const [rest, hover, press, focus] = ['', 'test-hover', 'test-active', 'test-focus'].map(state =>
+                        computed(actor(`${name} ${state}`, liquid), hoverSheet));
+                    assert(channels(rest['background-color'])[3] <= 0.6 && rest['box-shadow'].startsWith('inset 0 0.3px') &&
+                        rest.color === popupInk(scheme).text, `liquid glass: ${name} is translucent with a lit edge`);
+                    assert(new Set([rest, hover, press].map(style => style['background-color'])).size === 3,
+                        `liquid glass: ${name} lights up`);
+                    // On a white wallpaper in dark style and a black one in light style, under the overview's 16% scrim.
+                    const scrim = scheme.isDark ? [33, 33, 33] : [239, 240, 247];
+                    const wall = scrim.map(channel => channel * 0.16 + (scheme.isDark ? 255 : 0) * 0.84);
+                    for (const style of [rest, hover, press]) {
+                        const [r, g, b, alpha] = channels(style['background-color']);
+                        const contrast = ratio(channels(style.color), wall.map((channel, i) => channel * (1 - alpha) + [r, g, b][i] * alpha));
+                        assert(contrast >= 3, `liquid glass: the plus of ${name} stays visible (${contrast.toFixed(2)})`);
+                    }
+                    assert(focus['box-shadow'].startsWith('0 0 0 2px'), `liquid glass: ${name} keeps its focus ring`);
+                }
                 const clipGroup = actor('andromeda-clipboard-group', actor('andromeda-clipboard-panel andromeda-glass', liquid));
                 const clipRow = state => computed(actor(`andromeda-clipboard-row ${state}`, clipGroup), liquidSheet.map(entry =>
                     ({...entry, selector: entry.selector.replaceAll(/:(hover|highlighted|active|selected)/g, '.test-$1')})));

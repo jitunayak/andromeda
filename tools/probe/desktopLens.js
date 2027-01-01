@@ -55,8 +55,8 @@ export async function desktopLensProbe(ext, check, {featureReady, pixelAt, poll,
             const own = lenses();
             for (const effect of own) {
                 const lens = effect._lens;
-                effect._lens = context => {
-                    const result = lens.call(effect, context);
+                effect._lens = (...args) => {
+                    const result = lens.call(effect, ...args);
                     counted.drawn += Number(!!result);
                     return result;
                 };

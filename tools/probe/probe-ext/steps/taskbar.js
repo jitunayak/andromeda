@@ -102,6 +102,7 @@ async function iconPlateFixtures(ext, check) {
             return original.call(this, icon, ...args);
         lookups++;
         return {
+            is_symbolic: () => false,
             load_icon_async(cancellable, callback) {
                 loads++;
                 cancelled = cancellable;

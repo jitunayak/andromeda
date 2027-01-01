@@ -26,6 +26,8 @@ export async function liquidOverviewProbe(ext, check, {featureReady, pixelAt, po
         }
     };
     let restoreScale, dialog, source;
+    const pointer = global.stage.get_context().get_backend().get_default_seat()
+        .create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
     const {glassFor} = await import(`file://${ext.path}/lib/glassRegistration.js`);
     // How much brighter the taskbar's first row is than the glass a little further in, near an empty corner.
     const rim = async () => {
@@ -75,6 +77,29 @@ export async function liquidOverviewProbe(ext, check, {featureReady, pixelAt, po
                     effect._sources.length > 1 && effect._sources.every(item => item.filled) : !effect,
                 {cards: cards.length, sources: effect?._sources.map(item => item.filled), failed: effect?._failed, last: !!effect?._last});
                 await shot(`${style}-overview-${scheme}`, global.stage, 0);
+                // The round New desk button is only live beside the last desk, so look at both buttons from there.
+                const manager = global.workspace_manager;
+                const first = manager.get_active_workspace();
+                manager.get_workspace_by_index(manager.n_workspaces - 1).activate(global.get_current_time());
+                const ui = features.get('desks')._overview;
+                const roundButton = () => [...ui._cards.values()].map(({chrome}) => chrome.add).find(button => button.reactive);
+                check(`liquid overview: ${style} ${scheme} round New desk button`, await poll(roundButton, 8000, 20));
+                for (const [name, button] of [['pill', ui._thumbnailAdds.get(Main.overview._overview.controls._thumbnailsBox)],
+                    ['round', roundButton()]]) {
+                    const fill = () => button.get_theme_node().get_background_color();
+                    const rest = fill();
+                    const {origin, size} = button.get_transformed_extents();
+                    pointer.notify_absolute_motion(GLib.get_monotonic_time(), origin.x + size.width / 2, origin.y + size.height / 2);
+                    const hovered = await poll(() => button.hover, 3000, 20);
+                    await wait(200);
+                    check(`liquid overview: ${style} ${scheme} ${name} New desk button lights up`, hovered && !fill().equal(rest) &&
+                        (liquid ? rest.alpha < 160 : rest.alpha === 255), {hovered, rest: rest.to_string(), lit: fill().to_string()});
+                    await shot(`${style}-overview-hover-${name}-${scheme}`, global.stage, 0);
+                }
+                const {x, y, height} = Main.layoutManager.primaryMonitor;
+                pointer.notify_absolute_motion(GLib.get_monotonic_time(), x + 5, y + height / 2);
+                first.activate(global.get_current_time());
+                await wait(700);
                 // Held partway, the desks are larger and the wallpaper behind them is only partly blurred.
                 const progress = Main.overview._overview.controls._stateAdjustment;
                 progress.gestureInProgress = true;

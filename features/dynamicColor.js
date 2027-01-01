@@ -1490,15 +1490,18 @@ function desksRules(c, scheme) {
     css += rule(`${current}:hover ${pill}, ${current}:focus ${pill}`, {'background-color': layer(fill, text, 0.08)});
     css += rule(`${current}:active ${pill}`, {'background-color': layer(fill, text, 0.12)});
     css += rule(`${field}${prefix}-name-editing`, {'background-color': tile, 'border-color': hex(c.primary), 'color': ink.text});
-    css += rule(`${prefix}-add${prefix}-add`, {'background-color': hex(c.surfaceContainerHigh), 'color': hex(c.onSurface)});
+    const cardAdd = `${prefix}-add${prefix}-add`;
+    css += rule(cardAdd, {'background-color': hex(c.surfaceContainerHigh), 'color': hex(c.onSurface)});
+    css += rule(`${cardAdd}:hover`, {'background-color': layer(c.surfaceContainerHigh, c.onSurface, 0.08)});
+    css += rule(`${cardAdd}:active`, {'background-color': layer(c.surfaceContainerHigh, c.onSurface, 0.12)});
     css += rule(`${prefix}-rename${prefix}-rename`, {'border-color': hex(c.primary)});
     css += rule(`${prefix}-card-close${prefix}-card-close, ${prefix}-thumbnail-close${prefix}-thumbnail-close, ${prefix}-thumbnail-merge${prefix}-thumbnail-merge`,
         {'background-color': hex(c.primary), 'color': hex(c.onPrimary)});
-    // ChromeOS's tall New desk pill uses the accent pair.
+    // ChromeOS's tall New desk pill uses the accent pair. The usual 8% and 12% hardly show on a fill this strong.
     const add = `${prefix}-thumbnail-add${prefix}-thumbnail-add`;
     css += rule(add, {'background-color': hex(c.primary), 'color': hex(c.onPrimary)});
-    css += rule(`${add}:hover`, {'background-color': hex(layer(c.primary, c.onPrimary, 0.08))});
-    css += rule(`${add}:active`, {'background-color': hex(layer(c.primary, c.onPrimary, 0.12))});
+    css += rule(`${add}:hover`, {'background-color': hex(layer(c.primary, c.onPrimary, 0.16))});
+    css += rule(`${add}:active`, {'background-color': hex(layer(c.primary, c.onPrimary, 0.24))});
     css += rule(`${add}:focus`, {'box-shadow': `0 0 0 2px ${hex(c.onSurface)}`});
     css += rule(`${prefix}-strip-arrow${prefix}-strip-arrow:focus`, {'border-color': hex(c.primary)});
     // Overview outlines match the New desk pill's primary fill.
@@ -1911,6 +1914,16 @@ function liquidRules(css, c, scheme) {
     }
     // An open group's header and rows are the cards.
     out += rule(any([open], ['', ...hovered, ...pressed]), {'background-color': 'transparent', '-andromeda-rim': 'transparent'});
+    // The overview's New desk buttons are glass like the desks beside them. They lie on the wallpaper, not on a panel,
+    // so highlighting adds more light than on a tile, and the dark fill is stronger to keep the plus clear on a bright one.
+    const newDesk = ['.andromeda-desks-thumbnail-add', '.andromeda-desks-add'].map(name => `.andromeda-liquid ${name}${name}`);
+    const deskFill = scheme.isDark ? [hex(scheme.secondaryPalette.tone(4)), 0.6] : ['#ffffff', 0.42];
+    for (const [state, light, shadow] of [['', 0, edge], [':hover', scheme.isDark ? 0.14 : 0.38, highlightEdge(false)],
+        [':active', scheme.isDark ? 0.2 : 0.62, highlightEdge(true)]]) {
+        const [fill, alpha] = veil(deskFill, '#ffffff', light);
+        out += rule(any(newDesk, [state]), {'background-color': rgba(argbOf(fill), alpha), 'color': ink.text, 'box-shadow': shadow});
+    }
+    out += rule(any(newDesk, [':focus']), {'box-shadow': `0 0 0 2px ${hex(c.onSurface)}`});
     // Focus rings that only the stylesheet has.
     const compact = '.andromeda-liquid .andromeda-taskbar.andromeda-taskbar-compact .andromeda-taskbar-launcher';
     out += rule(`${compact}:focus .andromeda-taskbar-launcher-pill, ${compact}:drop .andromeda-taskbar-launcher-pill`,
@@ -2104,6 +2117,8 @@ function extensionRoleRules(c, scheme, light, dark, dotFiles = new Map()) {
         const prefix = isLight ? '.andromeda-themed-icons-light ' : '';
         css += rule(`${prefix}.andromeda-icon-plate.andromeda-themed-icon`,
             {'background-color': disc, '-andromeda-plate-color': disc});
+        // On Liquid glass a color icon has the same lens (lib/iconLens.js).
+        css += rule(`${prefix}.andromeda-icon-plate`, {'-andromeda-lens-color': disc});
         css += rule(`${prefix}.andromeda-themed-icon-glyph`, {'color': hex(glyph)});
     }
     // Outrank the light fallbacks on the shared panels.

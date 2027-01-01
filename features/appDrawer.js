@@ -2885,12 +2885,22 @@ export class AppDrawerFeature {
         }
     }
 
+    // Another animation, such as the closing overview, can take every idle turn on a fast display.
+    // The opening waits for this work, so give it the priority of a redraw: the two take turns.
+    _hurryPendingWork() {
+        const ids = [this._refreshId, this._gridBuildId, this._layoutId, this._fastScroller._syncId].filter(id => id);
+        for (const id of ids)
+            GLib.MainContext.default().find_source_by_id(id).set_priority(GLib.PRIORITY_HIGH_IDLE + 50);
+        return ids.length > 0;
+    }
+
     _waitForPaint(ready) {
         this._afterPaint = ready;
         if (this._paintId || this._animationLater)
             return;
+        this._hurryPendingWork();
         this._paintId = global.stage.connect('after-paint', () => {
-            const pending = this._refreshId || this._gridBuildId || this._layoutId || this._fastScroller._syncId;
+            const pending = this._hurryPendingWork();
             global.stage.disconnect(this._paintId);
             this._paintId = 0;
             this._animationLater = global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {

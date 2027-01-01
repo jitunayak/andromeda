@@ -157,7 +157,7 @@ console.log('App icon edges: grown mask coverage, straight widths and arch arc w
 
 // A lens map gives each shape its outline, its depth and a direction that points out of it.
 {
-    const size = 64, margin = 1 / 16;
+    const size = 72, margin = 1 / 8;
     for (const shape of ICON_SHAPES) {
         const map = generateIconLensMap(shape, size, margin);
         assert(map.length === size * size * 4, `${shape}: lens map size`);
@@ -184,8 +184,12 @@ console.log('App icon edges: grown mask coverage, straight widths and arch arc w
     const solid = iconLensParams(0, 40), usual = iconLensParams(0.5, 40), strong = iconLensParams(1, 40);
     assert(solid.tint === 1 && solid.bend === 0 && solid.shine === 0, 'strength 0 is the solid mask');
     assert(usual.tint === 0.5 && usual.bend === 10 && usual.rim === 20, 'the usual lens');
-    assert(strong.tint === 0.46 && strong.bend === 10, 'a strong lens keeps the glyph readable');
-    const color = [0, 0.5, 1].map(strength => iconLensParams(strength, 40, false));
-    assert(color.map(({tint}) => tint).join() === '1,0.62,0.62', 'a lens behind a color icon keeps more of the mask');
-    assert(color[1].bend === usual.bend && color[1].rim === usual.rim, 'a color icon has the same lens');
+    assert(strong.tint === 0.46 && strong.bend === 10, 'a strong lens keeps the icon readable');
+    const symbolic = [0, 0.5, 1].map(strength => iconLensParams(strength, 40, {symbolic: true}));
+    assert(symbolic.map(({tint}) => tint).join() === '1,0.62,0.62', 'a lens behind a symbolic icon keeps more of the mask');
+    assert(symbolic[1].bend === usual.bend && symbolic[1].rim === usual.rim, 'a symbolic icon has the same lens');
+    const light = [0, 0.5, 1].map(strength => iconLensParams(strength, 40, {light: true}));
+    assert(light.map(({tint}) => tint).join() === '1,0.88,0.88', 'the light style has a nearly solid disk');
+    assert(light[0].bend === 0 && light[0].shadow === 0 && light[1].bend === 3 && light[1].shadow === 0.2, 'its edge and shadow');
+    assert(usual.shadow === 0 && symbolic[1].shadow === 0, 'only the light style has a shadow');
 }

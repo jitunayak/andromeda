@@ -1636,3 +1636,7 @@ Stock `Overview.hide()` waits for a running open to finish, so the overview kept
   launcher or Super, after a click, a shortcut or a released swipe, and with desks on or off.
 - Unchanged: typing in the overview opens the drawer over it (Rev 26), and Ctrl+click keeps the overview.
 - Probe `drawerDuringOverview`: the overview never opens further once the drawer is open, and the drawer keeps its input after `hidden`.
+- *Rev 2 (2026-12-31, user: "it waits for overview mode to end before launching the app drawer. The app drawer should be instant"):* the sheet's
+  motion waits for pending grid, layout and fast scroller work, which ran as default idles. At 4K 240 Hz the closing overview's frames left no turn
+  for them, so the sheet started up to 290 ms late, as the overview ended. While the opening waits, that work gets the priority of a redraw.
+  The probe keeps a busy source above the default idles until the sheet moves, and allows 12 painted frames from the open.

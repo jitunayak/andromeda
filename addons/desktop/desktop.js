@@ -2586,13 +2586,12 @@ export class DesktopFeature {
     syncLens(icon) {
         if (!(icon instanceof IconPlate || icon instanceof IconPlateBackground))
             return;
-        const actor = icon._plateLayer ?? icon;
         const glass = glassFor(this._wallpaperGlass);
         if (glass && !icon._lens) {
             icon._lens = new IconLensEffect(icon, () => glassFor(this._wallpaperGlass), {wallpaper: true});
-            actor.add_effect(icon._lens);
+            (icon._plateLayer ?? icon).add_effect(icon._lens);
         } else if (!glass && icon._lens) {
-            actor.remove_effect(icon._lens);
+            icon._lens.detach();
             icon._lens = null;
         }
     }

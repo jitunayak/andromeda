@@ -4613,7 +4613,8 @@
     width: 48px; height: 48px; padding: 0; border: 0; border-radius: 8px;
     background-color: transparent;
 }
-.andromeda-icon-plate { border-radius: 999px; background-color: #ffffff; -andromeda-plate-color: #ffffff; border: 0; box-shadow: none; }
+.andromeda-icon-plate { border-radius: 999px; background-color: #ffffff; -andromeda-plate-color: #ffffff; -andromeda-lens-color: #283141; border: 0; box-shadow: none; }
+.andromeda-themed-icons-light .andromeda-icon-plate { -andromeda-lens-color: #d8e2ff; }
 .andromeda-icon-plate-edge { background-color: rgba(0, 0, 0, 0.24); -andromeda-plate-color: rgba(0, 0, 0, 0.24); }
 .andromeda-taskbar-light .andromeda-icon-plate-edge { background-color: rgba(0, 0, 0, 0.12); -andromeda-plate-color: rgba(0, 0, 0, 0.12); }
 .andromeda-icon-plate-glyph { color: #1f1f1f; }
@@ -6198,6 +6199,8 @@
 .andromeda-tidy-name:rtl, .andromeda-tidy-title:rtl, .andromeda-tidy-origin:rtl { text-align: right; }
 .andromeda-desks-card-close { width: 20px; height: 20px; padding: 0; border: 0; border-radius: 10px; background-color: #596400; color: white; }
 .andromeda-desks-add { width: 48px; height: 48px; padding: 0; border: 0; border-radius: 24px; background-color: #e8e9d6; color: #1b1c15; }
+.andromeda-desks-add:hover { background-color: #d8d9c7; }
+.andromeda-desks-add:active { background-color: #cfd0bf; }
 .andromeda-desks-thumbnails.andromeda-desks-thumbnails .workspace-thumbnail {
     border-radius: 8px; background-color: rgba(232, 233, 214, 0.7);
 }
@@ -6210,8 +6213,8 @@
 .andromeda-desks-thumbnail-close,
 .andromeda-desks-thumbnail-merge { width: 20px; height: 20px; padding: 0; border: 0; border-radius: 10px; background-color: #596400; color: white; }
 .andromeda-desks-thumbnail-add { padding: 0; border: 0; border-radius: 999px; background-color: #596400; color: white; }
-.andromeda-desks-thumbnail-add:hover { background-color: #667014; }
-.andromeda-desks-thumbnail-add:active { background-color: #6d771f; }
+.andromeda-desks-thumbnail-add:hover { background-color: #747d29; }
+.andromeda-desks-thumbnail-add:active { background-color: #81893d; }
 .andromeda-desks-thumbnail-add:focus { box-shadow: 0 0 0 2px #1b1c15; }
 .andromeda-desks-thumbnail-add-icon { icon-size: 18px; }
 .andromeda-desks-header {

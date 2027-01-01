@@ -805,7 +805,13 @@ async function drawerDuringOverview(ext, check) {
         const ms = () => Math.round((now() - start) / 1000);
         const signals = ['shown', 'hiding', 'hidden'].map(name =>
             overview.connect(name, () => states.push(`${name}@${ms()}`)));
-        let last = adjustment.value, grew = 0, moving = 0;
+        let last = adjustment.value, grew = 0, moving = 0, frames = 0;
+        // A display that repaints without a pause leaves no turn for idle work. The opening can't wait for one.
+        let busyId = GLib.idle_add(GLib.PRIORITY_HIGH_IDLE + 60, () => GLib.SOURCE_CONTINUE);
+        const paintId = global.stage.connect('after-paint', () => {
+            if (drawer.isOpen && !drawer._openProgress)
+                frames++;
+        });
         const valueId = adjustment.connect('notify::value', () => {
             if (drawer.isOpen)
                 grew = Math.max(grew, adjustment.value - last);
@@ -816,19 +822,27 @@ async function drawerDuringOverview(ext, check) {
             press(route);
             await until(`${label}: drawer open`, () => {
                 moving ||= drawer._openProgress > 0 ? ms() : 0;
+                if (busyId && (moving || ms() > 2000)) {
+                    GLib.source_remove(busyId);
+                    busyId = 0;
+                }
                 return drawer.isOpen && drawer._openProgress === 1;
             });
             const done = ms();
             await until(`${label}: overview gone`, () => !overview.visible && !overview.animationInProgress);
-            const detail = {early, from, grew, moving, done, states};
+            const detail = {early, from, grew, moving, frames, done, states};
             log(`drawerDuringOverview: ${label} ${JSON.stringify(detail)}`);
             check(`drawerDuringOverview: ${label}: the overview stops opening once the drawer opens`, grew < 0.001, detail);
+            check(`drawerDuringOverview: ${label}: the drawer starts at once`, frames <= 12, detail);
             await wait(100);
             check(`drawerDuringOverview: ${label}: the drawer keeps its input`, drawer.isOpen && Main.modalCount === 1 &&
                 drawer._entry.contains(global.stage.key_focus), detail);
         } finally {
             signals.forEach(id => overview.disconnect(id));
             adjustment.disconnect(valueId);
+            global.stage.disconnect(paintId);
+            if (busyId)
+                GLib.source_remove(busyId);
         }
         drawer.close(false);
         await until(`${label}: closed`, () => !drawer._actor.visible && Main.modalCount === 0);

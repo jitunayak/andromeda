@@ -1361,3 +1361,12 @@ Checked with unit tests, lint, the private bus test and the tray and widget prob
 Dev: `"version": 74` stays, `"version-name": "nightly-12312026-3"`. Public: a quiet update 17 that keeps "Public Beta", with `--add-items`. The user said yes to releasing it once its parts are ready, and later that the lock signals (162 Rev 10) must not hold it up, so they wait for a later update.
 **In:** 39 section I (phone cards: the app's icon on the left, a photo on the right, issue #19), 12 Rev 81 (a new user starts with one desk), 32 Rev 55 (gray text on a hovered widget button) spec 60 (phone reply IDs that are notification keys; needs the rebuilt Connect service) and spec 169 (a message when text from the phone is copied; the report in #18 did not reproduce).
 Dev's What's New drops its oldest entry (cap 10). Checked with unit tests, lint, the Connect tests and targeted probes on the combined commit. OWED: a real phone.
+
+## *Rev 115* nightly-12312026-4, still version 74 (2026-12-31)
+Dev: `"version": 74` stays, `"version-name": "nightly-12312026-4"`. Public: a quiet update 18 that keeps "Public Beta", with `--add-items`, released from the branch `beta-20261231` (`--branch`).
+The user asked for everything finished to go to both, without a full probe or sweep, and left open questions to Fable while away.
+**In, both:** 136 Rev 25 and 26 (color icons on lenses, nearly solid disks in the light style), 28 (icon disks keep their light on a solid taskbar) and 29 (New desk buttons),
+10 (the app drawer starts at once from the overview on a fast display) and 169 Rev 3 (phone text in clipboard history).
+**In, Dev only:** 136 Rev 27 (clear glass on every surface). Fable kept it out of the public beta until the user has seen the pictures. The next public release comes from master again once they have.
+**Waiting for the user:** the lock signals (162 Rev 10), and dragging between desks in the overview, a new feature under the freeze.
+Dev's What's New drops its oldest entry (cap 10). Checked with unit tests, lint and targeted probes. OWED: a real phone.
