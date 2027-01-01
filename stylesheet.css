@@ -1059,6 +1059,10 @@
     -st-icon-style: symbolic;
     color: #fff;
 }
+/* Stock's .message .message-header .message-source-icon is more specific and sets symbolic. */
+.andromeda-notification-color-icons .andromeda-notification-app-icon {
+    -st-icon-style: requested !important;
+}
 .andromeda-static-dark .andromeda-notification-app-icon,
 .andromeda-static-light .andromeda-notification-app-icon { color: -st-accent-fg-color; }
 .andromeda-notification-phone-icon {

@@ -9457,10 +9457,20 @@ try {
         assert(themedSwitch.active === settings.get_boolean('themed-icons'), 'the Themed icons switch binds to themed-icons');
         const themedDrawer = rows.find(row => row.title === 'Themed icons in the app drawer');
         assert(rows.indexOf(themedDrawer) === rows.indexOf(themed) + 1, 'the app drawer switch follows Themed icons');
+        const themedNotifications = rows.find(row => row.title === 'Themed icons in notifications');
+        assert(rows.indexOf(themedNotifications) === rows.indexOf(themedDrawer) + 1,
+            'the notification switch follows the app drawer switch');
+        assert(themedNotifications instanceof PrefSwitch && themedNotifications.active === settings.get_boolean('themed-icons-notifications') &&
+            themedNotifications.sensitive, 'the notification switch binds and is independent of desktop theming');
+        settings.set_boolean('themed-icons-notifications', false);
+        assert(themedNotifications.active === false, 'the notification switch follows themed-icons-notifications');
+        themedNotifications.active = true;
+        assert(settings.get_boolean('themed-icons-notifications'), 'the notification switch writes themed-icons-notifications');
         for (const [circles, active] of [[true, true], [true, false], [false, true], [true, true]]) {
             settings.set_boolean('app-icon-circles', circles);
             themedSwitch.active = active;
             assert(themedDrawer.sensitive === (circles && active), 'the app drawer switch needs icon backgrounds and Themed icons');
+            assert(themedNotifications.sensitive, 'the notification switch stays usable without desktop themed icons');
         }
         const desktopRows = page.children[0].children.map(row => row.title);
         assert(desktopRows.indexOf('Mounted drives') === desktopRows.indexOf('Widgets') + 1,

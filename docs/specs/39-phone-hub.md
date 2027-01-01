@@ -423,6 +423,16 @@ computer cards and the lock screen, which doesn't show the phone's image.
 - The phone squeezes every picture into a small square, so wide artwork looks narrow. That happens on the phone.
 - A name and letter come from the phone. Only apps in `lib/phoneApps.js` get an icon from this computer.
 
+### Rev 2027-01-01: follows Themed icons in notifications
+
+Phone Link cards follow the `themed-icons-notifications` switch (spec 19 Rev 22) live through
+`PhoneNotifications.syncCards`.
+- While on, the circle order above is unchanged: installed app icon, themed icon set, phone status icon in the
+  circle foreground, letter, phone glyph.
+- While off, the themed icon set is skipped and the pre-rendered ink mask is not applied to a phone status icon,
+  so a local app's own color icon or the phone image as sent stays; without one, the card falls back to the letter
+  or phone glyph. Photos and daemon cards are unchanged.
+
 ## J. Collapsed phone section is a stack (Rev 2026-11-13, user chose "Newest card + plates")
 
 User (2026-11-13, screenshot): collapsing a phone section showed the header over an empty

@@ -9,7 +9,8 @@ Panel per README (376, radius 36, padding 16, popup shadow). All cards use the t
 the darker `:second-in-stack`/`:lower-in-stack` stacking.
 
 ## Card layout (every notification)
-- Min height 72. App icon in a **40px circle** at 16,16 (accent fill, themed icon in onPrimary).
+- Min height 72. App icon in a **40px circle** at 16,16 (accent fill, themed icon in onPrimary; the app's own
+  icon when Themed icons in notifications is off, spec 19 Rev 22).
 - Text starts at x 72, keeps 60 clear on the right. Top line: **title** (14 600) · app · time
   (12, onSurfaceVariant). Body 14 (one line collapsed, ellipsized).
 - Expand pill 26×18, radius 9, at top-right 16,16; shows the count for groups; chevron 14.

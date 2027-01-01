@@ -67,6 +67,7 @@ try {
     const from = computer();
     from.settings.set_boolean('themed-icons', true);
     from.settings.set_boolean('themed-icons-drawer', true);
+    from.settings.set_boolean('themed-icons-notifications', false);
     from.settings.set_string('taskbar-position', 'left');
     from.settings.set_double('animation-scale', 0.5);
     from.settings.set_strv('clipboard-shortcut', []);

@@ -1726,7 +1726,7 @@ export class NotificationsFeature {
         return {actor, image, letter, effect, ink};
     }
 
-    _syncPhoneAppIcon({image, letter, effect, ink}, {circle, gicon, glyph, size, letter: text}) {
+    _syncPhoneAppIcon({image, letter, effect, ink}, {circle, gicon, glyph, tint, size, letter: text}) {
         const fills = size === 40;
         letter.visible = circle === 'letter';
         letter.text = text;
@@ -1736,7 +1736,7 @@ export class NotificationsFeature {
         image.gicon = gicon;
         image.icon_size = size;
         effect.enabled = fills;
-        ink.enabled = glyph;
+        ink.enabled = tint;
         image[fills ? 'add_style_class_name' : 'remove_style_class_name']('andromeda-notification-phone-icon');
         image[glyph ? 'add_style_class_name' : 'remove_style_class_name']('andromeda-notification-phone-glyph');
     }

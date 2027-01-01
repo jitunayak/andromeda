@@ -794,6 +794,20 @@ drawer out; this brings it back as a choice.
 - `IconPlate` takes `drawer: true`; `wantsGlyph()` is the only place that decides. Switching restyles live icons, no rebuild.
 - Known limit: with it on, the first sign-in after an icon theme change makes a mask for every app in the drawer, in idle time.
 
+## *Rev 22* A switch for notifications (user, 2027-01-01)
+
+The user: "even if my app tinting is turned off for the entire desktop still some app icons the notification is
+coming themed or tinted. Maybe we can have a separate toggle for you to turn it on or off for notifications.
+Tinted apps already looks good, but since not all apps have the tinted icon, having an option would be really nice".
+- Key `themed-icons-notifications`, default true. Row "Themed icons in notifications" right after "Themed icons in
+  the app drawer". It is independent of desktop themed icons and App icon backgrounds, so it still works with
+  desktop app tinting off.
+- While on, notification app icons keep their symbolic, tinted glyph on the accent circle. While off, they request
+  the app's own icon, keeping the circle and any symbolic fallback readable.
+- Applies live to tray cards, groups, banners, the lock screen and the other notification rows that use the
+  notification app icon style, and to Phone Link cards (spec 39): while off, Phone Link ignores themed glyphs and
+  the circle's ink mask, keeping installed app icons, photos and letters.
+
 ## *Rev 21* Glint's apps are tinted too (user, 2026-12-31)
 
 The user: "the gemini logo app (for glint) is not tinted". Neither were ChatGPT, Claude, the local model or the fallback window: their desktop

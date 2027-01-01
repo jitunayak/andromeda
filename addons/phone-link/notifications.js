@@ -99,7 +99,8 @@ export class PhoneNotifications {
         this._active = true;
         this._bannerSettings = new Gio.Settings({schema_id: 'org.gnome.desktop.notifications'});
         const syncSilent = () => this._silent = this._settings.get_boolean('phone-silent');
-        this._settings.connectObject('changed::phone-silent', syncSilent, this);
+        this._settings.connectObject('changed::phone-silent', syncSilent,
+            'changed::themed-icons-notifications', () => this.syncCards?.(), this);
         syncSilent();
         const feature = this;
         Shell.AppSystem.get_default().connectObject('installed-changed', () => {
@@ -491,13 +492,15 @@ export class PhoneNotifications {
             this._appIcons.set(packageName, phoneAppIcon(packageName));
         const app = this._appIcons.get(packageName);
         const name = appCard ? notification.phoneApp : '';
-        const images = phoneCardImages({look: record?.look, app: Boolean(app), name,
-            photo: Boolean(notification.requestReplyId || phoneAppSendsPhotos(packageName) ||
+        const tinted = this._settings.get_boolean('themed-icons-notifications');
+        const images = phoneCardImages({look: record?.look, app: Boolean(app), appThemed: Boolean(app?.glyph),
+            name, tinted, photo: Boolean(notification.requestReplyId || phoneAppSendsPhotos(packageName) ||
                 notification._serialized?.lookup_value(CHAT_KEY, null)?.unpack())});
         // A one-color mask takes the circle's foreground color and keeps some room around it; a picture fills the circle.
         const glyph = images.circle === 'app' ? app.glyph : images.circle === 'image' && record.look === 'glyph';
+        const tint = glyph && tinted;
         const size = glyph ? 24 : images.circle === 'image' ? 40 : 20;
-        return {...images, glyph, size, letter: phoneAppLetter(name),
+        return {...images, glyph, tint, size, letter: phoneAppLetter(name),
             gicon: images.circle === 'app' ? app.gicon : images.circle === 'image' ? notification.gicon : PHONE_ICON};
     }
 

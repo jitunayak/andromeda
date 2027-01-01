@@ -35,6 +35,15 @@ same({look: 'glyph', photo: true, name: 'Chat'}, 'image', false, 'status icon, a
 same({app: true, name: 'Chat'}, 'app', false, 'no image, app found');
 same({name: 'Chat'}, 'letter', false, 'no image');
 same({}, 'phone', false, 'nothing known');
+same({app: true, appThemed: true, name: 'Chat'}, 'app', false, 'themed app icon while notification theming is on');
+same({app: true, appThemed: true, name: 'Chat', tinted: false}, 'letter', false,
+    'themed app icon ignored while notification theming is off');
+same({app: true, appThemed: true, look: 'glyph', name: 'Chat', tinted: false}, 'image', false,
+    'phone status icon replaces the ignored themed app icon');
+same({app: true, appThemed: false, name: 'Chat', tinted: false}, 'app', false,
+    'installed app color icon stays with notification theming off');
+same({look: 'picture', photo: true, app: true, appThemed: true, name: 'Chat', tinted: false}, 'letter', true,
+    'photo stays on the right when the themed app icon is off');
 
 assert(phoneAppLetter('messages') === 'M' && phoneAppLetter(' "élan"') === 'É' && phoneAppLetter('微信') === '微' &&
     phoneAppLetter('3CX') === '3' && phoneAppLetter('🪐 Space') === '🪐' && phoneAppLetter('--') === '' &&

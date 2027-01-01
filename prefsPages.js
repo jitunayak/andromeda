@@ -779,6 +779,9 @@ export class PreferencesPages {
         settings.bind('app-icon-circles', themedIcons, 'sensitive', Gio.SettingsBindFlags.GET);
         const themedDrawer = this._switch(settings, 'themed-icons-drawer', 'Themed icons in the app drawer',
             'App drawer icons take the wallpaper colors too');
+        const themedNotifications = this._switch(settings, 'themed-icons-notifications',
+            'Themed icons in notifications',
+            'Notification app icons use tinted symbols instead of each app\'s own icon');
         const syncThemedDrawer = () => {
             themedDrawer.sensitive = themedIcons.sensitive && themedSwitch.active;
         };
@@ -791,6 +794,7 @@ export class PreferencesPages {
             this._iconShapeRow(settings),
             themedIcons,
             themedDrawer,
+            themedNotifications,
             this._switch(settings, 'desktop-icon-labels', 'Icon labels', 'Show names below desktop icons'),
         ]));
         page.add(this._group('Windows', [

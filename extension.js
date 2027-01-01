@@ -17,6 +17,7 @@ import {enableReducedMotionHold, disableReducedMotionHold, holdReducedMotion, re
 import {repairMotionJournal} from './lib/motionJournal.js';
 import {releaseGreeterSoundTheme, soundThemeWrapper} from './lib/soundThemeWrapper.js';
 import {moveRetiredWallpapers} from './lib/retiredWallpapers.js';
+import {NOTIFICATION_COLOR_ICON_CLASS, tintedNotificationIcons} from './lib/notificationIconStyle.js';
 
 async function loadRuntime() {
     const modules = await Promise.all([
@@ -591,6 +592,14 @@ export default class Andromeda extends Extension {
         this._startFeatureTimings('startup');
         runtime.setAppColorIconSessionCheck(() => isUserSession(Main.sessionMode));
         const settings = this._settings;
+        const syncNotificationIcons = () => {
+            const color = !tintedNotificationIcons(settings);
+            const uiGroup = Main.layoutManager.uiGroup;
+            if (uiGroup.has_style_class_name(NOTIFICATION_COLOR_ICON_CLASS) !== color)
+                uiGroup[color ? 'add_style_class_name' : 'remove_style_class_name'](NOTIFICATION_COLOR_ICON_CLASS);
+        };
+        syncNotificationIcons();
+        this._settingsSignals.push(settings.connect('changed::themed-icons-notifications', syncNotificationIcons));
         // Dynamic color can be off at login or turned off while the session is locked.
         const restoreStockAppColorIcons = () => {
             const generation = this._loadGeneration;
@@ -1116,6 +1125,7 @@ export default class Andromeda extends Extension {
         if (this._runtimeStyle)
             Main.layoutManager.uiGroup.remove_style_class_name('andromeda-runtime');
         this._runtimeStyle = false;
+        Main.layoutManager.uiGroup.remove_style_class_name(NOTIFICATION_COLOR_ICON_CLASS);
         const pending = this._featureTimingBatch;
         if (pending && !pending.depth)
             this._finishFeatureTimings(pending);

@@ -362,8 +362,10 @@ export async function phoneShellTests(root, assert, Signals) {
     own.addNotification = function (...args) { resized++; return stockAdd.apply(this, args); };
     const trayWrapper = own.addNotification;
     const settings = new ObjectSignals();
-    let silent = false;
+    let silent = false, notificationTints = true;
     settings.get_boolean = key => {
+        if (key === 'themed-icons-notifications')
+            return notificationTints;
         assert(key === 'phone-silent', 'PhoneNotifications reads the Silent setting');
         return silent;
     };
@@ -587,8 +589,19 @@ export async function phoneShellTests(root, assert, Signals) {
     assert(valid.gicon instanceof Gio.BytesIcon && addBytes('cached-success', 1).gicon instanceof Gio.BytesIcon &&
         loads.length === 2, 'a successful check preserves the app icon and is reused');
     const card = Object.assign(valid, {remoteId: '0|org.example.chat|1|null|1', phoneApp: 'chat'});
-    assert(feature.cardImages(card).circle === 'image' && feature.cardImages(card).gicon === valid.gicon &&
-        !feature.cardImages(card).thumbnail, 'a status icon stays in the circle');
+    const tintedImages = feature.cardImages(card);
+    assert(tintedImages.circle === 'image' && tintedImages.gicon === valid.gicon &&
+        !tintedImages.thumbnail && tintedImages.glyph && tintedImages.tint,
+    'a status icon stays in the circle and takes the circle ink while notification theming is on');
+    let cardSyncs = 0;
+    feature.syncCards = () => cardSyncs++;
+    notificationTints = false;
+    settings.emit('changed::themed-icons-notifications');
+    const untintedImages = feature.cardImages(card);
+    assert(cardSyncs === 1 && untintedImages.circle === 'image' && untintedImages.glyph && !untintedImages.tint,
+        'turning notification theming off restyles phone cards and leaves the status icon untinted');
+    notificationTints = true;
+    settings.emit('changed::themed-icons-notifications');
     assert(iconLookups.join() === 'org.example.chat', 'the app icon is looked up once');
     const unpictured = feature.cardImages(Object.assign(addIcon('plain', new Gio.ThemedIcon({name: 'phone-symbolic'})),
         {remoteId: '0|org.example.chat|2|null|1', phoneApp: 'chat'}));

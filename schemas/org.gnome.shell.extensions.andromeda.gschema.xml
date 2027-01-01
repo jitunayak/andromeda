@@ -671,6 +671,10 @@
       <default>false</default>
       <summary>Themed app icons in the app drawer too</summary>
     </key>
+    <key name="themed-icons-notifications" type="b">
+      <default>true</default>
+      <summary>Themed app icons in notifications</summary>
+    </key>
     <key name="themed-icons-last-check" type="x">
       <default>0</default>
       <summary>Unix time of the last check for a newer themed icon pack</summary>
