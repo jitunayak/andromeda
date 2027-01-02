@@ -1,5 +1,6 @@
 use crate::{
     link::{self, Credentials, Link},
+    mdns,
     Result,
 };
 use andromeda_connect_proto::{
@@ -427,6 +428,13 @@ pub async fn run(
     }
     let mut monitor = JoinSet::new();
     monitor.spawn(network_changes(refresh_tx));
+    let (mdns_peers, mut mdns_incoming) = mpsc::channel(32);
+    monitor.spawn(mdns::run(
+        config.identity.clone(),
+        config.identity.tcp_port.unwrap_or(1716),
+        mdns_peers,
+    ));
+    let mut mdns_seen = BTreeMap::new();
     let mut handshakes = JoinSet::new();
     let mut budget = HandshakeBudget::new();
     let mut bytes4 = vec![0u8; 65536];
@@ -454,6 +462,10 @@ pub async fn run(
             datagram = receive(v6.as_ref(), &mut bytes6) => {
                 let Ok((len,addr)) = datagram else { continue };
                 discover(&bytes6[..len], addr, &config, &connected, &paired, &mut budget, &mut handshakes);
+            }
+            Some(peer) = mdns_incoming.recv() => {
+                mdns_seen.insert(peer.identity.device_id.clone(), peer.clone());
+                consider(peer.identity, peer.address, &config, &connected, &paired, &mut budget, &mut handshakes);
             }
             Some(result) = handshakes.join_next_with_id() => {
                 let (task, result) = match result {
@@ -489,6 +501,9 @@ pub async fn run(
             changed = refresh.changed() => {
                 if changed.is_err() { return Ok(()); }
                 broadcast(v4.as_ref(),v6.as_ref(),&config.identity).await?;
+                for peer in mdns_seen.values() {
+                    consider(peer.identity.clone(), peer.address, &config, &connected, &paired, &mut budget, &mut handshakes);
+                }
             }
             _ = async {
                 match reconnect_deadline {
@@ -500,13 +515,16 @@ pub async fn run(
             } => {
                 reconnect.fired(Instant::now());
                 broadcast(v4.as_ref(),v6.as_ref(),&config.identity).await?;
+                for peer in mdns_seen.values() {
+                    consider(peer.identity.clone(), peer.address, &config, &connected, &paired, &mut budget, &mut handshakes);
+                }
             }
         }
     }
 }
 fn discover(
     bytes: &[u8],
-    mut address: SocketAddr,
+    address: SocketAddr,
     config: &Config,
     connected: &watch::Receiver<BTreeSet<String>>,
     paired: &watch::Receiver<BTreeSet<String>>,
@@ -516,6 +534,18 @@ fn discover(
     let Ok(identity) = parse_packet(bytes).and_then(parse_discovery_identity) else {
         return;
     };
+    consider(identity, address, config, connected, paired, budget, handshakes);
+}
+
+fn consider(
+    identity: IdentityBody,
+    mut address: SocketAddr,
+    config: &Config,
+    connected: &watch::Receiver<BTreeSet<String>>,
+    paired: &watch::Receiver<BTreeSet<String>>,
+    budget: &mut HandshakeBudget<Id>,
+    handshakes: &mut JoinSet<Result<Link>>,
+) {
     if identity.device_id == config.identity.device_id
         || connected.borrow().contains(&identity.device_id)
     {
